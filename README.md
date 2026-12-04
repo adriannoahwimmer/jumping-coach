@@ -21,7 +21,7 @@ Built at the KA:IGNITE hardware hackathon (KIT nova, Karlsruhe, 04.–06.12.2026
 - Arduino Nano ESP32
 - Boardoza BNO055 9-axis IMU breakout (I2C)
 - Powerbank with an inline on/off switch, belt mount
-- Phone camera on a tripod, side view
+- Camera on a tripod, side view (Luxonis OAK-D Lite over USB; phone clips as an alternative)
 - Laptop (Surface Book 2), Hama USB speaker
 
 ## Repository layout
