@@ -23,9 +23,11 @@ Still to come: belt sensor (force curve), spoken feedback (ElevenLabs), LLM phra
 
 Requirements: Windows, [uv](https://docs.astral.sh/uv/), ffmpeg on PATH, an OAK-D Lite on a USB 3 port.
 
+On Windows, double-click `start.bat` (starts the app and opens the dashboard), or use the terminal:
+
 ```
 uv sync
-uv run python -m app.main            # dashboard on http://127.0.0.1:8000
+uv run python -m app.main            # dashboard on http://127.0.0.1:8000, stop with Ctrl+C
 uv run python -m app.cli check       # camera check: frame rates, test pictures
 uv run pytest                        # tests, no hardware needed (simulated and recorded jumps)
 ```
