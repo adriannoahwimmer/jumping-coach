@@ -13,10 +13,7 @@ from pathlib import Path
 from typing import Iterable
 
 import cv2
-import mediapipe as mp
 import numpy as np
-from mediapipe.tasks import python as mp_tasks
-from mediapipe.tasks.python import vision
 
 from app.config import MODELS_DIR
 
@@ -54,6 +51,12 @@ class PoseEstimator:
     """One MediaPipe pose model. Feed frames in time order."""
 
     def __init__(self, model: str = "full", min_confidence: float = 0.5):
+        # Imported here so that everything that only reads pose files stays lightweight.
+        import mediapipe as mp
+        from mediapipe.tasks import python as mp_tasks
+        from mediapipe.tasks.python import vision
+
+        self._mp = mp
         options = vision.PoseLandmarkerOptions(
             base_options=mp_tasks.BaseOptions(model_asset_path=str(ensure_model(model))),
             running_mode=vision.RunningMode.VIDEO,
@@ -79,7 +82,8 @@ class PoseEstimator:
             self._t0 = t
         ms = max(int(round((t - self._t0) * 1000.0)), self._last_ms + 1)  # must strictly increase
         self._last_ms = ms
-        result = self._landmarker.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), ms)
+        result = self._landmarker.detect_for_video(
+            self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb), ms)
         if not result.pose_landmarks:
             return None
         h, w = image.shape[:2]
@@ -154,14 +158,27 @@ class PoseSeries:
 
 
 def extract_pose(frames: Iterable[tuple[float, np.ndarray]], stream: str, model: str = "full",
-                 progress=None) -> PoseSeries:
-    """Run the pose model over (time, image) pairs and collect the result."""
+                 progress=None, max_side: int = 640) -> PoseSeries:
+    """Run the pose model over (time, image) pairs and collect the result.
+
+    Pictures larger than `max_side` are reduced first: the model looks at a 256-pixel crop
+    of the person anyway, so this costs no accuracy and roughly halves the time per frame.
+    Landmarks are reported in pixels of the original picture.
+    """
     times, xy, z, vis, valid = [], [], [], [], []
     width = height = 0
     with PoseEstimator(model) as estimator:
         for i, (t, image) in enumerate(frames):
             height, width = image.shape[:2]
-            lm = estimator.process(image, t)
+            scale = min(1.0, max_side / max(height, width))
+            if scale < 1.0:
+                small = cv2.resize(image, (int(round(width * scale)), int(round(height * scale))),
+                                   interpolation=cv2.INTER_AREA)
+                lm = estimator.process(small, t)
+                if lm is not None:
+                    lm[:, :3] /= scale
+            else:
+                lm = estimator.process(image, t)
             times.append(t)
             if lm is None:
                 xy.append(np.full((N_LANDMARKS, 2), np.nan, np.float32))

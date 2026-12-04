@@ -19,12 +19,32 @@ from app.config import Settings
 VIDEO_SUFFIXES = {".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v"}
 
 
-@dataclass(slots=True)
 class Frame:
-    stream: str        # "color", "mono" or "video"
-    seq: int           # running frame number within the stream
-    t: float           # seconds on the source's clock (device clock for the OAK)
-    image: np.ndarray  # BGR for colour streams, single channel for mono; already rotated
+    """One picture from a source.
+
+    Frames from the OAK arrive JPEG-compressed by the camera itself (`jpeg`); the pixel
+    array is only decoded when somebody asks for `image`. Frames from files and webcams
+    carry the pixel array directly.
+    """
+
+    __slots__ = ("stream", "seq", "t", "jpeg", "rotate", "color", "_image")
+
+    def __init__(self, stream: str, seq: int, t: float, image: np.ndarray | None = None,
+                 jpeg: bytes | None = None, rotate: int = 0, color: bool = True):
+        self.stream = stream      # "color", "mono" or "video"
+        self.seq = seq            # frame counter of the source; gaps mean dropped frames
+        self.t = t                # seconds on the source's clock (device clock for the OAK)
+        self.jpeg = jpeg          # camera-compressed picture, not yet rotated
+        self.rotate = rotate      # rotation still to apply to `jpeg`
+        self.color = color
+        self._image = image       # BGR or single channel, already rotated
+
+    @property
+    def image(self) -> np.ndarray:
+        if self._image is None:
+            flag = cv2.IMREAD_COLOR if self.color else cv2.IMREAD_GRAYSCALE
+            self._image = rotate_image(cv2.imdecode(np.frombuffer(self.jpeg, np.uint8), flag), self.rotate)
+        return self._image
 
 
 @dataclass(slots=True)
@@ -133,7 +153,7 @@ class VideoFileSource:
             t = i / self.streams[name].fps
         if name == "mono" and image.ndim == 3:
             image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-        return Frame(name, i, t, rotate_image(image, self.rotate))
+        return Frame(name, i, t, rotate_image(image, self.rotate), color=(name != "mono"))
 
     def read(self) -> list[Frame]:
         pending = [(f.t, name) for name, f in self._next.items() if f is not None]

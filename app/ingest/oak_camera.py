@@ -4,7 +4,8 @@ Two streams from one device, on one clock:
   "color"  the 13 MP colour camera, scaled to 720p, 30 fps, rolling shutter
   "mono"   one of the two global-shutter cameras, 640x480, 99 fps
 
-The skeleton is computed on the laptop; the camera only delivers timestamped frames.
+The camera compresses every picture to JPEG itself, so receiving and buffering costs the
+laptop almost nothing and its CPU stays free for the skeleton model.
 """
 from __future__ import annotations
 
@@ -13,7 +14,9 @@ import time
 import depthai as dai
 
 from app.config import CameraSettings
-from app.ingest.frame_source import Frame, StreamInfo, rotate_image, rotated_size
+from app.ingest.frame_source import Frame, StreamInfo, rotated_size
+
+JPEG_QUALITY = 92
 
 
 class OakCamera:
@@ -26,7 +29,6 @@ class OakCamera:
         self.usb_speed = ""
         self._pipeline: dai.Pipeline | None = None
         self._queues: dict[str, dai.MessageQueue] = {}
-        self._seq: dict[str, int] = {}
 
     def start(self) -> None:
         s = self.settings
@@ -41,29 +43,35 @@ class OakCamera:
         color.initialControl.setAutoFocusMode(dai.CameraControl.AutoFocusMode.AUTO)
         color.initialControl.setAutoFocusTrigger()
         out = color.requestOutput(tuple(s.color_size), type=dai.ImgFrame.Type.NV12, fps=s.color_fps)
-        self._queues["color"] = out.createOutputQueue(maxSize=16, blocking=False)
+        self._queues["color"] = self._encode(pipeline, out, s.color_fps).createOutputQueue(maxSize=90, blocking=False)
         w, h = rotated_size(*s.color_size, s.rotate)
         self.streams["color"] = StreamInfo("color", s.color_fps, w, h, True)
 
         if s.use_mono:
             mono = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
             mono.initialControl.setAutoExposureLimit(int(s.mono_max_exposure_us))
-            out = mono.requestOutput(tuple(s.mono_size), type=dai.ImgFrame.Type.GRAY8, fps=s.mono_fps)
-            self._queues["mono"] = out.createOutputQueue(maxSize=64, blocking=False)
+            out = mono.requestOutput(tuple(s.mono_size), type=dai.ImgFrame.Type.NV12, fps=s.mono_fps)
+            self._queues["mono"] = self._encode(pipeline, out, s.mono_fps).createOutputQueue(maxSize=300, blocking=False)
             w, h = rotated_size(*s.mono_size, s.rotate)
             self.streams["mono"] = StreamInfo("mono", s.mono_fps, w, h, False)
 
-        self._seq = {name: 0 for name in self._queues}
         pipeline.start()
         self._pipeline = pipeline
 
+    @staticmethod
+    def _encode(pipeline: dai.Pipeline, output, fps: float):
+        encoder = pipeline.create(dai.node.VideoEncoder).build(
+            output, frameRate=fps, profile=dai.VideoEncoderProperties.Profile.MJPEG, quality=JPEG_QUALITY)
+        return encoder.out
+
     def read(self) -> list[Frame]:
         frames: list[Frame] = []
+        rotate = self.settings.rotate
         for name, queue in self._queues.items():
             for msg in queue.tryGetAll():
-                image = rotate_image(msg.getCvFrame(), self.settings.rotate)
-                # The device's own frame counter, so dropped frames show up as gaps.
-                frames.append(Frame(name, msg.getSequenceNum(), msg.getTimestampDevice().total_seconds(), image))
+                # seq is the device's own frame counter, so dropped frames show up as gaps.
+                frames.append(Frame(name, msg.getSequenceNum(), msg.getTimestampDevice().total_seconds(),
+                                    jpeg=bytes(msg.getData()), rotate=rotate, color=(name == "color")))
         if not frames:
             time.sleep(0.002)
             return frames

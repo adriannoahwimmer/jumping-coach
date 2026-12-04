@@ -1,0 +1,139 @@
+# Coaching rules for the Jumping Coach.
+#
+# How it works
+#   - After every jump the rules are checked from top to bottom.
+#   - The first rule whose conditions hold picks the tip. So there is always exactly one tip,
+#     and the order of the rules is the priority.
+#   - A rule is skipped when a number it needs was not measured (for example force values
+#     while the belt sensor is not connected yet).
+#   - The language model never chooses a tip. It may only reword the "say" sentence.
+#
+# The thresholds are starting values chosen by us and tuned on our own jumps.
+# They are heuristics, NOT scientifically validated limits.
+#
+# Conditions
+#   all: every condition must hold        any: at least one must hold
+#   {metric: name, below: x}   {metric: name, above: x}
+#
+# Numbers that can be used (from the video unless noted)
+#   jump_height_cm, flight_time_s, time_to_takeoff_s, rsi_mod
+#   cm_depth_cm, knee_min_deg, trunk_lowest_deg
+#   hip_takeoff_deg, knee_takeoff_deg, ankle_takeoff_deg
+#   hip_rom_deg, knee_rom_deg, hip_share            (hip_share = hip part of hip+knee extension)
+#   arm_range_deg, arm_takeoff_deg, arm_peak_velocity_time_s   (negative = before takeoff)
+#   landing_knee_bend_deg, quality_low (1 when the measurement is not trustworthy)
+#   rel_peak_force_bw, peak_force_n, rfd_n_per_s    (belt sensor, not available yet)
+
+categories:
+  retry: Repeat the jump
+  technique: Technique cue
+  training: Next gym session
+
+tips:
+  retry_landing:
+    category: retry
+    title: Land with straight legs
+    say: "Land on the balls of your feet with your legs almost straight, then bend. That way I can measure your height properly."
+    why: "Your knees were bent {landing_knee_bend_deg:.0f}° more at landing than at takeoff, which makes the flight look longer than it was."
+
+  retry_view:
+    category: retry
+    title: Let's do that one again
+    say: "I could not see that jump clearly. Stand side-on to the camera with your whole body in the picture and jump again."
+    why: "The measurement of this jump is not trustworthy."
+
+  arm_swing:
+    category: technique
+    title: Use your arms
+    say: "Swing your arms back as you dip, then drive them up hard so they are high above your shoulders when you leave the ground."
+    why: "Your arms travelled {arm_range_deg:.0f}° and were at {arm_takeoff_deg:.0f}° at takeoff. A full swing reaches well above 120°."
+
+  arm_timing:
+    category: technique
+    title: Start the arm swing earlier
+    say: "Your arms are late. Start driving them up as soon as you begin to push, so they pull you off the ground."
+    why: "Your arms were fastest {arm_peak_velocity_time_ms:.0f} ms relative to takeoff; they should peak clearly before you leave the ground."
+
+  deeper_dip:
+    category: technique
+    title: Dip deeper and faster
+    say: "Drop quicker and a bit deeper before you jump. Think: sit down fast, then explode up."
+    why: "Your knees only bent to {knee_min_deg:.0f}° and your hips dropped {cm_depth_cm:.0f} cm."
+
+  full_extension:
+    category: technique
+    title: Finish the push
+    say: "Push all the way through. Hips and knees should be fully straight before your feet leave the ground."
+    why: "At takeoff your knee was at {knee_takeoff_deg:.0f}° and your hip at {hip_takeoff_deg:.0f}°; fully straight is about 180°."
+
+  hip_drive:
+    category: technique
+    title: Use your hips
+    say: "Push your hips back and lean your chest forward as you dip, then snap the hips through. In the gym, add hip thrusts and Romanian deadlifts."
+    why: "Your hips contributed {hip_share_pct:.0f} % of the leg extension and opened by only {hip_rom_deg:.0f}°."
+
+  max_strength:
+    category: training
+    title: Build maximum strength
+    say: "You are quick, but there is not much force behind the jump. Next gym session: heavy squats and hip thrusts, low reps."
+    why: "Peak force was {rel_peak_force_bw:.1f} times body weight."
+
+  plyometrics:
+    category: training
+    title: Get faster off the ground
+    say: "You take a long time to get off the ground. Next session, train fast: jump squats, drop jumps and bounding."
+    why: "Time to takeoff was {time_to_takeoff_s:.2f} s and your reactive strength index was {rsi_mod:.2f}."
+
+  solid:
+    category: training
+    title: Clean jump, now add power
+    say: "That was a clean jump. To go higher, build power: heavy squats on one day, loaded jumps on another."
+    why: "Arm swing, depth and extension all look good."
+
+rules:
+  # --- First make sure the measurement is worth coaching on ---
+  - tip: retry_landing
+    all:
+      - {metric: landing_knee_bend_deg, above: 25}
+
+  - tip: retry_view
+    all:
+      - {metric: quality_low, above: 0.5}
+
+  # --- Technique, largest effect first ---
+  - tip: arm_swing
+    any:
+      - {metric: arm_range_deg, below: 90}
+      - {metric: arm_takeoff_deg, below: 80}
+
+  - tip: arm_timing
+    all:
+      - {metric: arm_peak_velocity_time_s, above: -0.03}
+
+  - tip: deeper_dip
+    any:
+      - {metric: knee_min_deg, above: 115}
+      - {metric: cm_depth_cm, below: 15}
+
+  - tip: full_extension
+    any:
+      - {metric: knee_takeoff_deg, below: 160}
+      - {metric: hip_takeoff_deg, below: 160}
+
+  - tip: hip_drive
+    any:
+      - {metric: hip_share, below: 0.40}
+      - {metric: hip_rom_deg, below: 55}
+
+  # --- Training recommendation (force rules need the belt sensor) ---
+  - tip: max_strength
+    all:
+      - {metric: rel_peak_force_bw, below: 2.0}
+
+  - tip: plyometrics
+    any:
+      - {metric: time_to_takeoff_s, above: 1.0}
+      - {metric: rsi_mod, below: 0.30}
+
+  # --- Nothing stands out ---
+  - tip: solid

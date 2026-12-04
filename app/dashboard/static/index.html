@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jumping Coach</title>
+  <link rel="stylesheet" href="/static/vendor/uplot/uPlot.min.css">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Jumping Coach</div>
+    <div class="chips" id="chips" aria-live="polite"></div>
+  </header>
+
+  <main class="layout">
+    <aside class="side">
+      <section class="card live">
+        <div class="card-head">
+          <h2>Live</h2>
+          <span class="muted" id="live-state"></span>
+        </div>
+        <div class="live-frame" id="live-frame">
+          <img id="live-img" src="/live.mjpg" alt="Live camera picture with skeleton">
+          <div class="countdown" id="countdown" hidden></div>
+        </div>
+        <div class="controls">
+          <button class="primary" id="btn-record">Record jump</button>
+          <button id="btn-last" title="Save the last 8 seconds that the camera has seen">Save last 8 s</button>
+        </div>
+        <div class="controls minor">
+          <label class="switch" title="Save a clip automatically when a jump is seen">
+            <input type="checkbox" id="auto-trigger"> <span>Detect jumps automatically</span>
+          </label>
+          <button class="ghost" id="btn-rotate" title="Rotate the camera picture by 90°">Rotate 90°</button>
+        </div>
+      </section>
+
+      <section class="card history">
+        <div class="card-head">
+          <h2>Jumps</h2>
+          <span class="muted" id="history-count"></span>
+        </div>
+        <ul id="history"></ul>
+      </section>
+    </aside>
+
+    <section class="jump" id="jump">
+      <div class="empty">
+        <h1>No jump yet</h1>
+        <p>Stand side-on to the camera with your whole body in the picture, then press <b>Record jump</b>.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/vendor/uplot/uPlot.iife.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,369 @@
+"""Live engine: capture, live skeleton preview, recording, and analysis jobs.
+
+Background threads:
+  capture  reads frames from the source and keeps the rolling clip buffer filled
+  pose     runs the fast skeleton model on the newest frame and renders the live preview
+  worker   saves clips and hands them to the analysis process, one after the other
+
+The heavy analysis of a saved clip runs in a separate low-priority process, so it never
+slows down the camera or the live picture.
+
+The web server talks to this object only; it never touches the camera itself.
+"""
+from __future__ import annotations
+
+import queue
+import threading
+import time
+import traceback
+from datetime import datetime
+from typing import Callable, Iterator
+
+import cv2
+
+from app import pipeline
+from app.analysis.overlay import draw_skeleton, to_bgr
+from app.config import JUMPS_DIR, Settings, save_settings
+from app.ingest.clip_recorder import ClipRecorder, new_jump_folder, save_clip
+from app.ingest.frame_source import EndOfStream, Frame, open_source
+from app.worker import AnalysisWorker
+
+PREVIEW_SIDE = 640  # longest side of the live preview in pixels
+
+Listener = Callable[[dict], None]
+
+
+class Engine:
+    def __init__(self, source_spec: str, settings: Settings, live_pose: bool = True, loop_file: bool = False):
+        self.source_spec = source_spec
+        self.settings = settings
+        self.live_pose_enabled = live_pose
+        self.loop_file = loop_file
+        self.recorder = ClipRecorder(settings.recording.buffer_seconds, settings.recording.jpeg_quality)
+
+        self.latest: dict[str, Frame] = {}
+        self.stream_info: dict[str, dict] = {}
+        self.device = ""
+        self.usb = ""
+        self.camera_error: str | None = None
+        self.pose_error: str | None = None
+        self.person = False
+        self.state = "starting"       # starting | idle | countdown | recording | ended
+        self.processing: str | None = None
+        self.auto_trigger = True
+        self.detector = None           # set by enable_auto_trigger (video jump detection)
+
+        self._fps_count: dict[str, int] = {}
+        self._fps: dict[str, float] = {}
+        self._fps_t = time.monotonic()
+        self._preview: bytes | None = None
+        self._preview_seq = 0
+        self._preview_cond = threading.Condition()
+        self._listeners: set[Listener] = set()
+        self._listeners_lock = threading.Lock()
+        self._jobs: queue.Queue = queue.Queue()
+        self._stop = threading.Event()
+        self._restart = threading.Event()
+        self._threads: list[threading.Thread] = []
+        self.worker = AnalysisWorker()
+
+    # ---- lifecycle ---------------------------------------------------------------------
+
+    def start(self) -> None:
+        self.worker.start()   # loads the analysis process now, so the first jump is not slow
+        for target in (self._capture_loop, self._pose_loop, self._worker_loop, self._status_loop):
+            thread = threading.Thread(target=target, name=target.__name__, daemon=True)
+            thread.start()
+            self._threads.append(thread)
+
+    def stop(self) -> None:
+        self._stop.set()
+        with self._preview_cond:
+            self._preview_cond.notify_all()
+        for thread in self._threads:
+            thread.join(timeout=3.0)
+        self.worker.stop()
+
+    # ---- events ------------------------------------------------------------------------
+
+    def add_listener(self, listener: Listener) -> None:
+        with self._listeners_lock:
+            self._listeners.add(listener)
+
+    def remove_listener(self, listener: Listener) -> None:
+        with self._listeners_lock:
+            self._listeners.discard(listener)
+
+    def emit(self, message: dict) -> None:
+        with self._listeners_lock:
+            listeners = list(self._listeners)
+        for listener in listeners:
+            try:
+                listener(message)
+            except Exception:
+                pass
+
+    def status(self) -> dict:
+        return {
+            "type": "status",
+            "source": self.source_spec,
+            "device": self.device,
+            "usb": self.usb,
+            "streams": {name: {**info, "fps": round(self._fps.get(name, 0.0), 1)}
+                        for name, info in self.stream_info.items()},
+            "camera_error": self.camera_error,
+            "pose_error": self.pose_error,
+            "person": self.person,
+            "state": self.state,
+            "processing": self.processing,
+            "auto_trigger": self.auto_trigger and self.detector is not None,
+            "rotate": self.settings.camera.rotate,
+        }
+
+    def _status_loop(self) -> None:
+        while not self._stop.wait(1.0):
+            now = time.monotonic()
+            span = now - self._fps_t
+            if span > 0:
+                self._fps = {name: count / span for name, count in self._fps_count.items()}
+            self._fps_count = {name: 0 for name in self._fps_count}
+            self._fps_t = now
+            self.emit(self.status())
+
+    # ---- capture -----------------------------------------------------------------------
+
+    def _capture_loop(self) -> None:
+        offset = 0.0
+        while not self._stop.is_set():
+            self._restart.clear()
+            try:
+                source = open_source(self.source_spec, self.settings, realtime=True)
+                source.start()
+            except Exception as exc:
+                self.camera_error = f"{type(exc).__name__}: {exc}"
+                self.state = "starting"
+                self._stop.wait(2.0)
+                continue
+            self.camera_error = None
+            self.device = getattr(source, "device_name", "") or self.source_spec
+            self.usb = getattr(source, "usb_speed", "")
+            self.stream_info = {name: {"width": s.width, "height": s.height, "nominal_fps": round(s.fps, 1)}
+                                for name, s in source.streams.items()}
+            self._fps_count = {name: 0 for name in source.streams}
+            if self.state in ("starting", "ended"):
+                self.state = "idle"
+            raw_first = None
+            last_t = None
+            ended = False
+            try:
+                while not self._stop.is_set() and not self._restart.is_set():
+                    try:
+                        frames = source.read()
+                    except EndOfStream:
+                        ended = True
+                        break
+                    for frame in frames:
+                        if raw_first is None:
+                            raw_first = frame.t
+                        frame.t += offset
+                        last_t = frame.t
+                        self.recorder.push(frame)
+                        self.latest[frame.stream] = frame
+                        self._fps_count[frame.stream] = self._fps_count.get(frame.stream, 0) + 1
+            except Exception as exc:
+                self.camera_error = f"{type(exc).__name__}: {exc}"
+                traceback.print_exc()
+            finally:
+                source.stop()
+            if ended:
+                if self.loop_file and last_t is not None:
+                    offset = last_t + 0.05 - raw_first  # keep time running forwards across loops
+                    continue
+                self.state = "ended"
+                while not self._stop.is_set() and not self._restart.is_set():
+                    self._stop.wait(0.2)
+            elif self.camera_error:
+                self._stop.wait(2.0)
+
+    def set_rotation(self, degrees: int) -> None:
+        self.settings.camera.rotate = int(degrees) % 360
+        save_settings(self.settings)
+        self._restart.set()
+
+    # ---- live skeleton + preview -------------------------------------------------------
+
+    def _display_stream(self) -> str | None:
+        if "color" in self.latest:
+            return "color"
+        return next(iter(self.latest), None)
+
+    def _pose_loop(self) -> None:
+        estimator = None
+        if self.live_pose_enabled:
+            try:
+                from app.analysis.pose import PoseEstimator
+
+                estimator = PoseEstimator(self.settings.analysis.live_model)
+            except Exception as exc:
+                self.pose_error = f"{type(exc).__name__}: {exc}"
+        last_key = None
+        while not self._stop.is_set():
+            name = self._display_stream()
+            frame = self.latest.get(name) if name else None
+            if frame is None or (frame.stream, frame.seq, frame.t) == last_key or frame.seq % 2:
+                # Every second picture is enough for the live view and halves the CPU load.
+                time.sleep(0.004)
+                continue
+            last_key = (frame.stream, frame.seq, frame.t)
+            image = to_bgr(frame.image)
+            h, w = image.shape[:2]
+            scale = min(1.0, PREVIEW_SIDE / max(h, w))
+            if scale < 1.0:
+                small = cv2.resize(image, (int(round(w * scale)), int(round(h * scale))), interpolation=cv2.INTER_AREA)
+            else:
+                small = image.copy()
+            landmarks = None
+            # While a clip is analysed the live skeleton pauses, so the analysis gets the CPU
+            # and the result arrives sooner.
+            run_model = estimator is not None and self.processing is None
+            if run_model:
+                try:
+                    landmarks = estimator.process(small, frame.t)
+                except Exception as exc:
+                    self.pose_error = f"{type(exc).__name__}: {exc}"
+            if landmarks is not None:
+                draw_skeleton(small, landmarks[:, :2], landmarks[:, 3])
+                self.person = True
+                if self.detector is not None and self.auto_trigger and self.state == "idle":
+                    full = landmarks.copy()
+                    full[:, :3] /= scale
+                    self._on_live_pose(frame.t, full, w, h)
+            elif run_model:
+                self.person = False
+            ok, jpeg = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 72])
+            if ok:
+                with self._preview_cond:
+                    self._preview = jpeg.tobytes()
+                    self._preview_seq += 1
+                    self._preview_cond.notify_all()
+        if estimator is not None:
+            estimator.close()
+
+    def _on_live_pose(self, t: float, landmarks, width: int, height: int) -> None:
+        event = self.detector.update(t, landmarks, width, height)
+        if event is None:
+            return
+        rec = self.settings.recording
+        self.emit({"type": "jump_detected"})
+        self._jobs.put({"kind": "save", "t_start": event["t_takeoff"] - rec.pre_seconds,
+                        "t_end": event["t_landing"] + rec.post_seconds, "trigger": "auto"})
+
+    def preview_frames(self) -> Iterator[bytes]:
+        """Blocks until a new preview image exists, then yields it. Ends on shutdown."""
+        seen = -1
+        while not self._stop.is_set():
+            with self._preview_cond:
+                self._preview_cond.wait_for(lambda: self._preview_seq != seen or self._stop.is_set(), timeout=1.0)
+                jpeg, seen = self._preview, self._preview_seq
+            if jpeg is not None:
+                yield jpeg
+
+    # ---- recording ---------------------------------------------------------------------
+
+    def record_countdown(self, delay: float = 3.0, seconds: float = 5.0) -> bool:
+        """Count down, then record `seconds` of video and analyse it."""
+        if self.state != "idle":
+            return False
+        self.state = "countdown"
+        threading.Thread(target=self._countdown, args=(delay, seconds), daemon=True).start()
+        return True
+
+    def _countdown(self, delay: float, seconds: float) -> None:
+        try:
+            for n in range(int(round(delay)), 0, -1):
+                self.emit({"type": "countdown", "n": n})
+                if self._stop.wait(1.0):
+                    return
+            t_start = self.recorder.latest_time()
+            self.state = "recording"
+            self.emit({"type": "countdown", "n": 0, "seconds": seconds})
+            if self._stop.wait(seconds) or t_start is None:
+                return
+            t_end = self.recorder.latest_time()
+            self._jobs.put({"kind": "save", "t_start": t_start - 0.3, "t_end": t_end, "trigger": "button"})
+        finally:
+            self.state = "idle"
+            self.emit({"type": "countdown", "n": None})
+
+    def save_last(self, seconds: float = 8.0) -> bool:
+        """Save the most recent seconds of the rolling buffer and analyse them."""
+        t_end = self.recorder.latest_time()
+        if t_end is None:
+            return False
+        self._jobs.put({"kind": "save", "t_start": t_end - seconds, "t_end": t_end, "trigger": "last"})
+        return True
+
+    def reprocess(self, jump_id: str) -> None:
+        self._jobs.put({"kind": "analyse", "id": jump_id})
+
+    # ---- worker ------------------------------------------------------------------------
+
+    def _worker_loop(self) -> None:
+        while not self._stop.is_set():
+            try:
+                job = self._jobs.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            jump_id = job.get("id")
+            try:
+                if job["kind"] == "save":
+                    folder = self._save(job)
+                    if folder is None:
+                        continue
+                    jump_id = folder.name
+                else:
+                    folder = JUMPS_DIR / job["id"]
+                self._analyse(folder)
+            except Exception as exc:
+                traceback.print_exc()
+                self.emit({"type": "error", "id": jump_id, "message": f"{type(exc).__name__}: {exc}"})
+            finally:
+                self.processing = None
+
+    def _save(self, job: dict):
+        deadline = time.monotonic() + 5.0
+        while (self.recorder.latest_time() or 0.0) < job["t_end"] and time.monotonic() < deadline:
+            time.sleep(0.02)
+        frames = self.recorder.snapshot(job["t_start"], job["t_end"])
+        if not frames:
+            self.emit({"type": "error", "id": None, "message": "nothing in the video buffer to save"})
+            return None
+        folder = new_jump_folder()
+        self.processing = folder.name
+        summary = save_clip(frames, folder)
+        pipeline.write_meta(folder, {
+            "created": datetime.now().isoformat(timespec="seconds"),
+            "source": self.source_spec,
+            "device": self.device,
+            "trigger": job.get("trigger", "manual"),
+            "rotate": self.settings.camera.rotate,
+            "athlete": {"label": self.settings.athlete.label,
+                        "body_mass_kg": self.settings.athlete.body_mass_kg,
+                        "body_height_m": self.settings.athlete.body_height_m},
+            "streams": summary,
+        })
+        self.emit({"type": "jump_saved", "id": folder.name})
+        return folder
+
+    def _analyse(self, folder) -> None:
+        self.processing = folder.name
+
+        def progress(stage: str, fraction: float) -> None:
+            self.emit({"type": "progress", "id": folder.name, "stage": stage, "fraction": round(fraction, 3)})
+
+        def ready(kind: str) -> None:
+            self.emit({"type": "jump_updated", "id": folder.name, "what": kind})
+
+        progress("finding the skeleton", 0.0)
+        self.worker.run(folder, self.settings, progress, ready)
+        self.emit({"type": "jump_ready", "id": folder.name})

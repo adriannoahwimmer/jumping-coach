@@ -19,7 +19,7 @@ import cv2
 import numpy as np
 
 from app.config import JUMPS_DIR
-from app.ingest.frame_source import Frame
+from app.ingest.frame_source import Frame, rotate_image
 
 
 @dataclass(slots=True)
@@ -27,10 +27,11 @@ class EncodedFrame:
     seq: int
     t: float
     jpeg: bytes
+    rotate: int = 0   # rotation still to apply when the picture is used
 
     def decode(self, color: bool = True) -> np.ndarray:
         flag = cv2.IMREAD_COLOR if color else cv2.IMREAD_GRAYSCALE
-        return cv2.imdecode(np.frombuffer(self.jpeg, np.uint8), flag)
+        return rotate_image(cv2.imdecode(np.frombuffer(self.jpeg, np.uint8), flag), self.rotate)
 
 
 class ClipRecorder:
@@ -41,10 +42,14 @@ class ClipRecorder:
         self._lock = threading.Lock()
 
     def push(self, frame: Frame) -> None:
-        ok, jpeg = cv2.imencode(".jpg", frame.image, self._params)
-        if not ok:
-            return
-        item = EncodedFrame(frame.seq, frame.t, jpeg.tobytes())
+        if frame.jpeg is not None:
+            # Already compressed by the camera: just keep the bytes.
+            item = EncodedFrame(frame.seq, frame.t, frame.jpeg, frame.rotate)
+        else:
+            ok, jpeg = cv2.imencode(".jpg", frame.image, self._params)
+            if not ok:
+                return
+            item = EncodedFrame(frame.seq, frame.t, jpeg.tobytes())
         with self._lock:
             buf = self._buffers.setdefault(frame.stream, deque())
             buf.append(item)
@@ -87,12 +92,15 @@ def ffmpeg_path() -> str:
     return path
 
 
-def write_mp4(jpegs: list[bytes], path: Path, fps: float) -> None:
+_TRANSPOSE = {0: "", 90: "transpose=1,", 180: "hflip,vflip,", 270: "transpose=2,"}
+
+
+def write_mp4(jpegs: list[bytes], path: Path, fps: float, rotate: int = 0) -> None:
     """Encode a list of JPEG images as H.264 mp4 (even dimensions, browser playable)."""
     cmd = [
         ffmpeg_path(), "-loglevel", "error", "-y",
         "-f", "image2pipe", "-framerate", f"{fps:.3f}", "-c:v", "mjpeg", "-i", "-",
-        "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+        "-vf", _TRANSPOSE[int(rotate) % 360] + "pad=ceil(iw/2)*2:ceil(ih/2)*2",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
         "-movflags", "+faststart", str(path),
     ]
@@ -110,7 +118,7 @@ def save_clip(frames_by_stream: dict[str, list[EncodedFrame]], folder: Path) -> 
             continue
         duration = frames[-1].t - frames[0].t
         fps = (len(frames) - 1) / duration if duration > 0 else 30.0
-        write_mp4([f.jpeg for f in frames], folder / f"video_{name}.mp4", fps)
+        write_mp4([f.jpeg for f in frames], folder / f"video_{name}.mp4", fps, rotate=frames[0].rotate)
         with (folder / f"frames_{name}.csv").open("w", newline="", encoding="utf-8") as fh:
             writer = csv.writer(fh)
             writer.writerow(["index", "seq", "t"])

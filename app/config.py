@@ -35,8 +35,8 @@ class CameraSettings:
 @dataclass
 class RecordingSettings:
     buffer_seconds: float = 10.0  # rolling buffer kept in memory
-    pre_seconds: float = 2.5      # saved before takeoff
-    post_seconds: float = 1.5     # saved after landing
+    pre_seconds: float = 1.9      # saved before takeoff
+    post_seconds: float = 0.8     # saved after landing
     jpeg_quality: int = 90
 
 
@@ -72,6 +72,18 @@ def _apply(obj, values: dict) -> None:
         if isinstance(current, tuple) and isinstance(value, (list, tuple)):
             value = tuple(value)
         setattr(obj, key, value)
+
+
+def save_settings(settings: Settings, path: Path = SETTINGS_FILE) -> None:
+    """Write the current settings to settings.yaml (machine-local, git-ignored)."""
+    from dataclasses import asdict
+
+    data = asdict(settings)
+    for section in data.values():
+        for key, value in section.items():
+            if isinstance(value, tuple):
+                section[key] = list(value)
+    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
 
 
 def load_settings(path: Path = SETTINGS_FILE) -> Settings:
