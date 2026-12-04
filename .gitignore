@@ -1,0 +1,52 @@
+# --- Secrets: never commit ---
+.env
+.env.*
+!.env.example
+# Wi-Fi credentials for the firmware
+secrets.h
+!secrets.example.h
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+
+# --- Firmware build output ---
+firmware/**/build/
+*.bin
+*.elf
+*.map
+
+# --- Data ---
+# Raw videos stay local: they are large and show people (consent first).
+# Per-jump IMU logs and extracted skeletons (data/jumps/) ARE committed for replay.
+data/videos/*
+!data/videos/.gitkeep
+# Continuous full-session stream logs get large; per-jump windows are kept instead.
+data/sessions/
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+
+# Downloaded ML model files (fetched by a setup script)
+models/
+*.task
+*.tflite
+
+# --- Tools, editors, OS ---
+.claude/settings.local.json
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
