@@ -220,7 +220,7 @@ Total estimate 17–22 hours of work. **Cut lines if time runs short:** M4 shrin
 4. **Wiring:** confirm the table in section 5 against the board's printed labels (a photo of the wired board is enough), where the on/off switch sits, and which powerbank is used.
 5. **Phone:** model, and whether a tripod or a fixed stand is available.
 6. **Test videos** in `data/videos/` for the skeleton spike (see recording checklist below).
-7. **Decisions:** spoken language of the coach (English by default); per-jump tip only, or additionally a gym recommendation after a few jumps; licence for the public repository (MIT suggested); teammates to add on GitHub.
+7. **Decisions:** per-jump tip only, or additionally a gym recommendation after a few jumps; licence for the public repository (MIT suggested); teammates to add on GitHub. Decided on 04.12: the coach speaks English.
 8. **Permission to install** `arduino-cli`, the ESP32 board package (a large download, best started early) and the Python packages.
 
 ### Recording checklist for test videos
