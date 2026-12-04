@@ -1,56 +1,96 @@
 # Jumping Coach
 
-A belt-worn sensor and a camera that analyse a countermovement jump and tell the athlete, out loud, how to jump higher.
+A camera and a belt-worn sensor that analyse a countermovement jump and tell the athlete how to jump higher.
 
 Built at the KA:IGNITE hardware hackathon (KIT nova, Karlsruhe, 04.–06.12.2026), Track 03 "Personal Companion".
 
-## Status
+## Status (Sat 05.12, early morning)
 
-**Planning.** No firmware or application code exists yet. The build plan is in [docs/PLAN.md](docs/PLAN.md). This README is updated with every milestone.
+The **video track** runs end to end on the laptop: camera → clip → skeleton → metrics → one rule-chosen tip → dashboard. It has been tested on simulated jumps only; the first real jumps in front of the camera are the next step. The belt sensor and the voice are not built yet. The plan is in [docs/PLAN.md](docs/PLAN.md).
 
-## What it will do
+## What it does today
 
-1. A hip-mounted IMU (Arduino Nano ESP32 + BNO055) streams motion data to a laptop over Wi-Fi.
-2. The laptop detects the jump and computes jump height, a force–time curve, rate of force development, time to takeoff, RSImod and countermovement depth.
-3. A side-view video is turned into a skeleton (MediaPipe Pose) to measure joint angles and arm swing.
-4. Fixed, readable rules pick exactly one tip: a technique cue or a training recommendation.
-5. The tip is phrased in at most two sentences and spoken through a speaker (ElevenLabs).
+1. A Luxonis OAK-D Lite films the athlete from the side: colour at 30 pictures per second and a global-shutter camera at 99 pictures per second.
+2. The laptop watches the live skeleton, notices a jump by itself and saves the clip.
+3. The skeleton of the clip is extracted (MediaPipe Pose, on the laptop).
+4. From the skeleton it measures flight time and jump height, time to takeoff, RSImod, countermovement depth, hip, knee and ankle angles, and arm swing.
+5. Fixed, readable rules ([app/coaching/rules.yaml](app/coaching/rules.yaml)) pick exactly one tip.
+6. A dashboard in the browser shows the live picture, the jump height, the tip, key moments with joint angles, and curves linked to the video.
+
+Still to come: belt sensor (force curve), spoken feedback (ElevenLabs), LLM phrasing of the tip.
+
+## Running it
+
+Requirements: Windows, [uv](https://docs.astral.sh/uv/), ffmpeg on PATH, an OAK-D Lite on a USB 3 port.
+
+```
+uv sync
+uv run python -m app.main            # dashboard on http://127.0.0.1:8000
+uv run python -m app.cli check       # camera check: frame rates, test pictures
+uv run pytest                        # tests, no hardware needed
+```
+
+Other sources instead of the camera: `--source webcam` or `--source <video file>`.
+
+Camera set-up: side view, tripod at hip height, 3–4 m away, turned to portrait (use "Rotate 90°" in the dashboard), whole body in the picture including raised hands.
 
 ## Hardware
 
-- Arduino Nano ESP32
-- Boardoza BNO055 9-axis IMU breakout (I2C)
-- Powerbank with an inline on/off switch, belt mount
-- Camera on a tripod, side view (Luxonis OAK-D Lite over USB; phone clips as an alternative)
-- Laptop (Surface Book 2), Hama USB speaker
+- Luxonis OAK-D Lite on a tripod, USB 3 (borrowed at the event)
+- Laptop: Surface Book 2 (own hardware)
+- Planned: Arduino Nano ESP32 + Boardoza BNO055 IMU on a belt, powerbank with on/off switch; Hama USB speaker
 
 ## Repository layout
 
 | Folder | Content |
 |---|---|
-| `firmware/` | Arduino sketch for the belt unit |
-| `app/ingest/` | UDP receiver, raw logging, replay |
-| `app/analysis/` | Phase detection, IMU metrics, video pose and joint angles |
-| `app/coaching/` | `rules.yaml`, phrasing, text-to-speech |
-| `app/dashboard/` | Live web dashboard |
-| `data/` | Recorded jumps for replay without hardware |
-| `docs/` | Plan and demo notes |
+| `app/ingest/` | Camera, video-file and webcam sources; rolling clip recorder |
+| `app/analysis/` | Skeleton extraction, joint angles, jump events, video metrics |
+| `app/coaching/` | `rules.yaml` and the rule engine |
+| `app/dashboard/` | Web server and the dashboard page |
+| `app/engine.py`, `app/worker.py`, `app/pipeline.py` | Live engine, analysis process, clip-to-result pipeline |
+| `tests/` | Tests on a simulated stick-figure jump |
+| `firmware/` | Belt unit (not started) |
+| `data/` | Recorded jumps for replay; videos stay local |
+| `docs/` | Plan |
 
 ## Real vs. faked
 
-Nothing is implemented yet, so nothing is real and nothing is faked. From the first milestone on, this section lists precisely which parts run live on real sensor data and which parts, if any, are simulated or pre-recorded.
+**Real, running live:**
+- Camera capture from the OAK-D Lite, automatic jump detection, clip recording.
+- Skeleton extraction, all video metrics, the rule-based tip, the dashboard.
+
+**Real, but only verified on simulated data so far:**
+- The accuracy of jump height, angles and arm-swing values. The tests use a computer-generated stick figure with known numbers. No comparison against a reference measurement (force plate, jump mat) has been made.
+
+**Not built yet (nothing is faked in their place):**
+- Belt sensor, force curve, force-based tips (those rules are skipped while no force value exists).
+- Voice output and LLM phrasing. The tip text is a fixed sentence per tip.
+
+**By design, not a measurement:**
+- The tips come from thresholds we chose ourselves. They are heuristics, not validated limits.
 
 ## Known limitations
 
 - Recommendations are rule-based heuristics, not scientifically validated.
-- The BNO055 measures at most ±4 g in its fusion modes, so landing peaks clip. Only takeoff-side metrics are used.
-- Jump height from flight time is overestimated when landing with bent knees. Land with straight legs.
-- The force curve is estimated from a sensor at the sacrum, not measured with a force plate.
-- The hip sensor cannot see the arms; arm analysis comes from video only.
-- Phrasing and speech need internet; there is an offline fallback with template sentences and pre-generated audio.
+- Jump height is computed from flight time. Landing with bent knees makes the flight longer and the height too large; the system flags this and asks for a repeat.
+- Joint angles are measured in the picture plane and are only meaningful in a true side view.
+- The colour camera delivers 30 pictures per second; the 99-pictures-per-second camera is used only to time the flight.
+- The laptop has two CPU cores: a result takes several seconds, and the live skeleton pauses while a jump is analysed.
+- Centimetre values other than jump height (for example countermovement depth) rely on a picture scale derived from gravity during the flight.
 
 ## Credits
 
-Libraries, models and APIs are listed here as soon as they are actually used in the code. Planned: Arduino ESP32 core, Adafruit BNO055 library, NumPy, SciPy, FastAPI, uPlot, MediaPipe Pose, OpenCV, ffmpeg, ElevenLabs API, Claude API.
+| What | Used for | Licence |
+|---|---|---|
+| [DepthAI](https://github.com/luxonis/depthai-core) (Luxonis) | OAK-D Lite camera access | MIT |
+| [MediaPipe Pose Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker) (Google) | Skeleton model (pretrained; downloaded at first run) | Apache 2.0 |
+| [OpenCV](https://opencv.org/) | Image handling, drawing | Apache 2.0 |
+| [NumPy](https://numpy.org/), [SciPy](https://scipy.org/) | Signal processing | BSD |
+| [FastAPI](https://fastapi.tiangolo.com/), [Uvicorn](https://www.uvicorn.org/) | Web server | MIT / BSD |
+| [uPlot](https://github.com/leeoniya/uPlot) | Charts (vendored in `app/dashboard/static/vendor/uplot/`) | MIT |
+| [PyYAML](https://pyyaml.org/) | Reading `rules.yaml` | MIT |
+| [FFmpeg](https://ffmpeg.org/) | Writing video clips | LGPL/GPL |
+| [pytest](https://pytest.org/), [uv](https://docs.astral.sh/uv/) | Tests, environment | MIT / Apache 2.0 |
 
-Built with the help of Claude Code.
+All application code in this repository was written during the event, with Claude Code.

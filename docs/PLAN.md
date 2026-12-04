@@ -4,7 +4,30 @@ Status: revision 2, waiting for Adrian's go-ahead · Fri 04.12.2026 · build fre
 
 **What changed in revision 2:** the work is split into two tracks. The **video track** (camera → skeleton → dashboard) starts now and is built on Adrian's laptop. The **sensor track** (belt unit → laptop) is built by a teammate in parallel. The tracks join once sensor data arrives. Voice and force metrics move behind the video track. The camera is assumed to be a Luxonis OAK-D Lite connected by USB (to be confirmed).
 
-Nothing in this plan is implemented yet. Every milestone ends in something that can be demoed on its own, and `main` never leaves a demo-able state.
+Every milestone ends in something that can be demoed on its own, and `main` never leaves a demo-able state.
+
+## Status (Sat 05.12, early morning)
+
+| Step | State |
+|---|---|
+| V0 Camera on the laptop | Done. OAK-D Lite over USB 3. |
+| V1 Record and replay | Done. |
+| V2 Skeleton | Code done; not yet checked on a full-body jump. |
+| V3 Dashboard | Done. |
+| V4 Video metrics | Code done, 37 tests pass on simulated jumps; not yet checked on a real jump. |
+| V5 First tip | Code done (`app/coaching/rules.yaml`); thresholds untuned. |
+| S1, S2, J1–J3 | Not started. |
+
+Work is on the branch `video-track`; it is merged into `main` after the first real jumps run cleanly.
+
+What the build showed, and how the plan changed because of it:
+
+- **Camera frame rates.** The colour camera gives clean pictures at 30 per second (35 tears). The global-shutter camera gives 99 per second at 640×480. Both are recorded, on one clock.
+- **The laptop has two CPU cores** (Core i5-7300U), and the skeleton model needs 30–40 ms per picture. So the analysis is staged: the colour stream gives the complete result first; the high-speed stream is analysed only around the flight and then takes over the jump height; the preview video comes last.
+- **The camera compresses the pictures itself** (MJPEG on the device), so recording costs the laptop almost nothing.
+- **The analysis runs in a separate low-priority process**, and the live skeleton pauses while a clip is analysed, so no camera pictures are lost.
+- **Flight time is measured by fitting a parabola** to the foot during the flight instead of counting frames. This gives timing finer than the frame spacing, and the curvature of the parabola gives the picture scale in pixels per metre without calibration.
+- **RSImod and countermovement depth are available from video alone**, so several rules that were planned for the sensor track already work.
 
 ## 1. Principles
 
