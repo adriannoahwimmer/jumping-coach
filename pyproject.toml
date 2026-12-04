@@ -1,0 +1,25 @@
+[project]
+name = "jumping-coach"
+version = "0.1.0"
+description = "Camera + belt sensor that analyse a countermovement jump and coach the athlete by voice."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "depthai>=3",
+    "mediapipe",
+    "numpy",
+    "scipy",
+    "fastapi",
+    "uvicorn[standard]",
+    "pyyaml",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.uv]
+package = false

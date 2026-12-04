@@ -1,0 +1,86 @@
+"""Paths and settings shared by the whole app."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field, fields
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT / "data"
+JUMPS_DIR = DATA_DIR / "jumps"
+VIDEOS_DIR = DATA_DIR / "videos"
+MODELS_DIR = ROOT / "models"
+SETTINGS_FILE = ROOT / "settings.yaml"
+
+
+@dataclass
+class CameraSettings:
+    # Colour camera: 720p at 30 fps is the fastest setting without dropped or torn frames
+    # on the OAK-D Lite (measured on this laptop; 35 fps tears).
+    color_size: tuple[int, int] = (1280, 720)
+    color_fps: float = 30.0
+    # Global-shutter camera: low resolution, but 99 fps and no motion skew.
+    mono_size: tuple[int, int] = (640, 480)
+    mono_fps: float = 99.0
+    use_mono: bool = True
+    # Clockwise rotation applied to every frame (0, 90, 180, 270). Use 90 or 270 when the
+    # camera is mounted in portrait orientation.
+    rotate: int = 0
+    # Upper limit for auto exposure in microseconds. Shorter = less motion blur, darker image.
+    color_max_exposure_us: int = 8000
+    mono_max_exposure_us: int = 4000
+
+
+@dataclass
+class RecordingSettings:
+    buffer_seconds: float = 10.0  # rolling buffer kept in memory
+    pre_seconds: float = 2.5      # saved before takeoff
+    post_seconds: float = 1.5     # saved after landing
+    jpeg_quality: int = 90
+
+
+@dataclass
+class AnalysisSettings:
+    live_model: str = "lite"     # skeleton model for the live preview
+    clip_model: str = "full"     # skeleton model for saved clips
+    # Stream used for timing and angles: "auto" picks the fastest stream that is available.
+    analysis_stream: str = "auto"
+
+
+@dataclass
+class AthleteSettings:
+    label: str = "athlete"
+    body_mass_kg: float | None = None
+    body_height_m: float | None = None
+
+
+@dataclass
+class Settings:
+    camera: CameraSettings = field(default_factory=CameraSettings)
+    recording: RecordingSettings = field(default_factory=RecordingSettings)
+    analysis: AnalysisSettings = field(default_factory=AnalysisSettings)
+    athlete: AthleteSettings = field(default_factory=AthleteSettings)
+
+
+def _apply(obj, values: dict) -> None:
+    known = {f.name: f for f in fields(obj)}
+    for key, value in (values or {}).items():
+        if key not in known:
+            continue
+        current = getattr(obj, key)
+        if isinstance(current, tuple) and isinstance(value, (list, tuple)):
+            value = tuple(value)
+        setattr(obj, key, value)
+
+
+def load_settings(path: Path = SETTINGS_FILE) -> Settings:
+    """Defaults, overridden by settings.yaml when it exists."""
+    settings = Settings()
+    if path.exists():
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        _apply(settings.camera, data.get("camera"))
+        _apply(settings.recording, data.get("recording"))
+        _apply(settings.analysis, data.get("analysis"))
+        _apply(settings.athlete, data.get("athlete"))
+    return settings
