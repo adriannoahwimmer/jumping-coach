@@ -46,6 +46,23 @@ class Frame:
             self._image = rotate_image(cv2.imdecode(np.frombuffer(self.jpeg, np.uint8), flag), self.rotate)
         return self._image
 
+    def preview(self, reduce: int = 2) -> np.ndarray:
+        """A fresh, reduced copy for the live view (1/2 or 1/4 size).
+
+        For camera-compressed frames the JPEG is decoded directly at the reduced size,
+        which is several times cheaper than decoding in full and shrinking afterwards.
+        """
+        if self.jpeg is not None and self._image is None and reduce in (2, 4):
+            flags = {(True, 2): cv2.IMREAD_REDUCED_COLOR_2, (True, 4): cv2.IMREAD_REDUCED_COLOR_4,
+                     (False, 2): cv2.IMREAD_REDUCED_GRAYSCALE_2, (False, 4): cv2.IMREAD_REDUCED_GRAYSCALE_4}
+            small = cv2.imdecode(np.frombuffer(self.jpeg, np.uint8), flags[(self.color, reduce)])
+            return rotate_image(small, self.rotate)
+        image = self.image
+        if reduce > 1:
+            h, w = image.shape[:2]
+            return cv2.resize(image, (w // reduce, h // reduce), interpolation=cv2.INTER_AREA)
+        return image.copy()
+
 
 @dataclass(slots=True)
 class StreamInfo:

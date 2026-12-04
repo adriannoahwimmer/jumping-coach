@@ -22,6 +22,7 @@
 #   hip_rom_deg, knee_rom_deg, hip_share            (hip_share = hip part of hip+knee extension)
 #   arm_range_deg, arm_takeoff_deg, arm_peak_velocity_time_s   (negative = before takeoff)
 #   landing_knee_bend_deg, quality_low (1 when the measurement is not trustworthy)
+#   approach_travel_body (sideways travel in the second before takeoff, in body heights)
 #   rel_peak_force_bw, peak_force_n, rfd_n_per_s    (belt sensor, not available yet)
 
 categories:
@@ -35,6 +36,12 @@ tips:
     title: Land with straight legs
     say: "Land on the balls of your feet with your legs almost straight, then bend. That way I can measure your height properly."
     why: "Your knees were bent {landing_knee_bend_deg:.0f}° more at landing than at takeoff, which makes the flight look longer than it was."
+
+  retry_stand_still:
+    category: retry
+    title: Start from standing still
+    say: "No step and no run-up. Stand still for a moment, then jump straight up and land on the same spot."
+    why: "You moved {approach_travel_pct:.0f} % of your body height sideways in the second before takeoff, so this jump is not comparable."
 
   retry_view:
     category: retry
@@ -95,6 +102,10 @@ rules:
   - tip: retry_landing
     all:
       - {metric: landing_knee_bend_deg, above: 25}
+
+  - tip: retry_stand_still
+    all:
+      - {metric: approach_travel_body, above: 0.30}
 
   - tip: retry_view
     all:

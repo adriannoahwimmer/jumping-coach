@@ -173,8 +173,8 @@ def extract_folder_pose(folder: Path, model: str = "full", streams: list[str] | 
 
         result[stream] = extract_stream_pose(folder, stream, model, on_frame)
         if previews:
-            render_overlay(folder / f"video_{stream}.mp4", stream, result[stream],
-                           folder / f"overlay_{stream}.mp4", result[stream].fps or 30.0)
+            render_contact_sheet(folder / f"video_{stream}.mp4", stream, result[stream],
+                                 folder / f"contact_{stream}.jpg")
     return result
 
 
@@ -481,8 +481,8 @@ def analyse_folder(folder: Path, settings, progress: Progress | None = None,
 
     1. Skeleton of the main stream (colour) over the whole clip -> complete first result.
     2. Skeleton of the high-speed stream, only around the flight -> refined jump height.
-    3. Preview clip with the skeleton drawn in.
-    `notify("result")` / `notify("media")` is called whenever new files are ready.
+    The dashboard draws the skeleton over the video itself, from the stored pose files.
+    `notify("result")` is called whenever a new result is ready.
     """
     names = stream_order(folder)
     model = settings.analysis.clip_model
@@ -513,12 +513,6 @@ def analyse_folder(folder: Path, settings, progress: Progress | None = None,
         if notify:
             notify("result")
 
-    if progress:
-        progress("drawing the skeleton into the video", 0.92)
-    render_overlay(folder / f"video_{main}.mp4", main, poses[main], folder / f"overlay_{main}.mp4",
-                   poses[main].fps or 30.0)
-    if notify:
-        notify("media")
     if progress:
         progress("done", 1.0)
     return result

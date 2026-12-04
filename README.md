@@ -6,7 +6,7 @@ Built at the KA:IGNITE hardware hackathon (KIT nova, Karlsruhe, 04.–06.12.2026
 
 ## Status (Sat 05.12, early morning)
 
-The **video track** runs end to end on the laptop: camera → clip → skeleton → metrics → one rule-chosen tip → dashboard. It has been tested on simulated jumps only; the first real jumps in front of the camera are the next step. The belt sensor and the voice are not built yet. The plan is in [docs/PLAN.md](docs/PLAN.md).
+The **video track** runs end to end on the laptop: camera → clip → skeleton → metrics → one rule-chosen tip → dashboard. It has been run on the first real jumps (five of them are stored in `data/jumps/` and replayed by the tests). The belt sensor and the voice are not built yet. The plan is in [docs/PLAN.md](docs/PLAN.md).
 
 ## What it does today
 
@@ -27,12 +27,16 @@ Requirements: Windows, [uv](https://docs.astral.sh/uv/), ffmpeg on PATH, an OAK-
 uv sync
 uv run python -m app.main            # dashboard on http://127.0.0.1:8000
 uv run python -m app.cli check       # camera check: frame rates, test pictures
-uv run pytest                        # tests, no hardware needed
+uv run pytest                        # tests, no hardware needed (simulated and recorded jumps)
 ```
 
 Other sources instead of the camera: `--source webcam` or `--source <video file>`.
 
 Camera set-up: side view, tripod at hip height, 3–4 m away, turned to portrait (use "Rotate 90°" in the dashboard), whole body in the picture including raised hands.
+
+Jump protocol: stand still, side-on to the camera, jump straight up, land on the same spot with straight legs. A step or run-up before the jump is detected and answered with "start from standing still", because its numbers are not comparable.
+
+Recorded jumps are saved automatically in `data/jumps/<date-time>_<number>/` and stay in the jump list after a restart. Videos and pictures stay on the laptop; skeleton and result files can be committed.
 
 ## Hardware
 
@@ -60,8 +64,8 @@ Camera set-up: side view, tripod at hip height, 3–4 m away, turned to portrait
 - Camera capture from the OAK-D Lite, automatic jump detection, clip recording.
 - Skeleton extraction, all video metrics, the rule-based tip, the dashboard.
 
-**Real, but only verified on simulated data so far:**
-- The accuracy of jump height, angles and arm-swing values. The tests use a computer-generated stick figure with known numbers. No comparison against a reference measurement (force plate, jump mat) has been made.
+**Real, but not validated against a reference:**
+- Jump height, angles and arm-swing values. The algorithms are checked against a computer-generated stick figure with known numbers, and on real jumps the two cameras agree on the jump height within about 1–2 cm. No comparison against a reference measurement (force plate, jump mat) has been made.
 
 **Not built yet (nothing is faked in their place):**
 - Belt sensor, force curve, force-based tips (those rules are skipped while no force value exists).
@@ -76,7 +80,8 @@ Camera set-up: side view, tripod at hip height, 3–4 m away, turned to portrait
 - Jump height is computed from flight time. Landing with bent knees makes the flight longer and the height too large; the system flags this and asks for a repeat.
 - Joint angles are measured in the picture plane and are only meaningful in a true side view.
 - The colour camera delivers 30 pictures per second; the 99-pictures-per-second camera is used only to time the flight.
-- The laptop has two CPU cores: a result takes several seconds, and the live skeleton pauses while a jump is analysed.
+- The laptop has two CPU cores: the first result takes roughly 5–10 seconds, and the live skeleton pauses while a jump is analysed.
+- With several people in the picture the skeleton model follows one of them and can switch; keep the background clear.
 - Centimetre values other than jump height (for example countermovement depth) rely on a picture scale derived from gravity during the flight.
 
 ## Credits

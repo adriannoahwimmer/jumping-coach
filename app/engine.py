@@ -207,39 +207,43 @@ class Engine:
             except Exception as exc:
                 self.pose_error = f"{type(exc).__name__}: {exc}"
         last_key = None
+        last_landmarks = None          # (time, landmarks in preview pixels)
         while not self._stop.is_set():
             name = self._display_stream()
             frame = self.latest.get(name) if name else None
             if frame is None or (frame.stream, frame.seq, frame.t) == last_key or frame.seq % 2:
-                # Every second picture is enough for the live view and halves the CPU load.
+                # Every second picture is enough for the live view.
                 time.sleep(0.004)
                 continue
             last_key = (frame.stream, frame.seq, frame.t)
-            image = to_bgr(frame.image)
-            h, w = image.shape[:2]
-            scale = min(1.0, PREVIEW_SIDE / max(h, w))
-            if scale < 1.0:
-                small = cv2.resize(image, (int(round(w * scale)), int(round(h * scale))), interpolation=cv2.INTER_AREA)
-            else:
-                small = image.copy()
-            landmarks = None
-            # While a clip is analysed the live skeleton pauses, so the analysis gets the CPU
-            # and the result arrives sooner.
-            run_model = estimator is not None and self.processing is None
-            if run_model:
+            busy = self.processing is not None
+            if busy and frame.seq % 4:
+                continue                       # slower live view while a clip is analysed
+            info = self.stream_info.get(name) or {}
+            full_w, full_h = info.get("width", 0), info.get("height", 0)
+            reduce = 1
+            while max(full_w, full_h) / reduce > 1.5 * PREVIEW_SIDE and reduce < 4:
+                reduce *= 2
+            small = to_bgr(frame.preview(reduce))
+            scale = small.shape[1] / full_w if full_w else 1.0
+
+            # The skeleton model is the expensive part: it runs on every fourth picture
+            # (about 7 per second), and not at all while a clip is analysed, so the
+            # analysis gets the CPU and the result arrives sooner.
+            if estimator is not None and not busy and frame.seq % 4 == 0:
+                landmarks = None
                 try:
                     landmarks = estimator.process(small, frame.t)
                 except Exception as exc:
                     self.pose_error = f"{type(exc).__name__}: {exc}"
-            if landmarks is not None:
-                draw_skeleton(small, landmarks[:, :2], landmarks[:, 3])
-                self.person = True
-                if self.detector is not None and self.auto_trigger and self.state == "idle":
+                self.person = landmarks is not None
+                last_landmarks = (frame.t, landmarks) if landmarks is not None else None
+                if landmarks is not None and self.detector is not None and self.auto_trigger and self.state == "idle":
                     full = landmarks.copy()
                     full[:, :3] /= scale
-                    self._on_live_pose(frame.t, full, w, h)
-            elif run_model:
-                self.person = False
+                    self._on_live_pose(frame.t, full, full_w, full_h)
+            if last_landmarks is not None and frame.t - last_landmarks[0] < 0.4 and not busy:
+                draw_skeleton(small, last_landmarks[1][:, :2], last_landmarks[1][:, 3])
             ok, jpeg = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 72])
             if ok:
                 with self._preview_cond:

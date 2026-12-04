@@ -64,6 +64,8 @@ def _derived(values: dict) -> dict:
     extra = dict(values)
     if _number(values, "hip_share") is not None:
         extra["hip_share_pct"] = 100.0 * values["hip_share"]
+    if _number(values, "approach_travel_body") is not None:
+        extra["approach_travel_pct"] = 100.0 * values["approach_travel_body"]
     if _number(values, "arm_peak_velocity_time_s") is not None:
         extra["arm_peak_velocity_time_ms"] = 1000.0 * values["arm_peak_velocity_time_s"]
     return extra

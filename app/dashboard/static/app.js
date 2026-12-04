@@ -236,7 +236,8 @@ function renderJump() {
     }
     parts.push(`<div class="media">
       <div class="card player">
-        <video id="video" controls muted playsinline preload="auto"></video>
+        <div class="video-wrap"><video id="video" controls muted playsinline preload="auto"></video>
+          <canvas id="skeleton"></canvas></div>
         <div class="controls" id="player-controls"></div>
       </div>${right}</div>`);
   }
@@ -282,9 +283,15 @@ function setupPlayer() {
 
   const load = (keepTime) => {
     const chartTime = keepTime && !Number.isNaN(video.currentTime) ? video.currentTime + streamOffset(p.loaded) : null;
-    const name = p.skeleton && state.detail.files[`overlay_${p.stream}.mp4`] ? `overlay_${p.stream}.mp4` : `video_${p.stream}.mp4`;
     p.loaded = p.stream;
-    video.src = fileUrl(name);
+    video.src = fileUrl(`video_${p.stream}.mp4`);
+    // Skeleton points for this stream; the browser draws them over the video.
+    const wanted = `${state.detail.id}/${p.stream}/${state.version}`;
+    state.pose = null;
+    state.poseKey = wanted;
+    api(`/api/jumps/${state.detail.id}/pose/${p.stream}`)
+      .then((pose) => { if (state.poseKey === wanted) { state.pose = pose; drawSkeleton(); } })
+      .catch(() => {});
     video.playbackRate = p.rate;
     video.dataset.jump = state.detail.id;
     video.onloadedmetadata = () => {
@@ -324,7 +331,7 @@ function setupPlayer() {
     if (!action) return;
     const [kind, value] = action.split(":");
     if (kind === "stream") { p.stream = value; load(true); }
-    else if (kind === "skeleton") { p.skeleton = !p.skeleton; load(true); }
+    else if (kind === "skeleton") { p.skeleton = !p.skeleton; renderControls(); drawSkeleton(); }
     else if (kind === "rate") { p.rate = parseFloat(value); video.playbackRate = p.rate; renderControls(); }
     else if (kind === "step") {
       video.pause();
@@ -334,6 +341,7 @@ function setupPlayer() {
   };
 
   const onTime = () => {
+    drawSkeleton();
     state.videoT = video.currentTime + streamOffset(p.loaded);
     for (const chart of state.charts) { chart.plot.redraw(false); chart.readout(); }
   };
@@ -344,6 +352,61 @@ function setupPlayer() {
     video.requestVideoFrameCallback(tick);
   }
   load(false);
+}
+
+/* Skeleton drawn in the browser over the video, from the stored pose data. */
+const BONES = [
+  ["left_shoulder", "left_elbow", "#3caaff"], ["left_elbow", "left_wrist", "#3caaff"],
+  ["left_hip", "left_knee", "#3caaff"], ["left_knee", "left_ankle", "#3caaff"],
+  ["left_ankle", "left_heel", "#3caaff"], ["left_heel", "left_foot_index", "#3caaff"],
+  ["left_ankle", "left_foot_index", "#3caaff"],
+  ["right_shoulder", "right_elbow", "#ffaa3c"], ["right_elbow", "right_wrist", "#ffaa3c"],
+  ["right_hip", "right_knee", "#ffaa3c"], ["right_knee", "right_ankle", "#ffaa3c"],
+  ["right_ankle", "right_heel", "#ffaa3c"], ["right_heel", "right_foot_index", "#ffaa3c"],
+  ["right_ankle", "right_foot_index", "#ffaa3c"],
+  ["left_shoulder", "right_shoulder", "#ebebeb"], ["left_hip", "right_hip", "#ebebeb"],
+  ["left_shoulder", "left_hip", "#ebebeb"], ["right_shoulder", "right_hip", "#ebebeb"],
+];
+
+function drawSkeleton() {
+  const video = $("#video"), canvas = $("#skeleton");
+  if (!video || !canvas) return;
+  const cw = video.clientWidth, ch = video.clientHeight;
+  const dpr = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
+    canvas.width = Math.round(cw * dpr);
+    canvas.height = Math.round(ch * dpr);
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const pose = state.pose;
+  if (!state.player.skeleton || !pose || !pose.t.length || !video.videoWidth) return;
+  const i = nearestIndex(pose.t, video.currentTime);
+  const spacing = pose.t.length > 1 ? (pose.t[pose.t.length - 1] - pose.t[0]) / (pose.t.length - 1) : 0.033;
+  const points = pose.points[i];
+  if (!points || Math.abs(pose.t[i] - video.currentTime) > Math.max(0.05, 1.5 * spacing)) return;
+  // The picture is letterboxed inside the video element; find where it actually is.
+  const k = Math.min(cw / video.videoWidth, ch / video.videoHeight) * dpr;
+  const ox = (canvas.width - video.videoWidth * k) / 2, oy = (canvas.height - video.videoHeight * k) / 2;
+  const at = (name) => {
+    const pt = points[pose.joints.indexOf(name)];
+    return pt ? [ox + pt[0] * k, oy + pt[1] * k] : null;
+  };
+  ctx.lineCap = "round";
+  ctx.lineWidth = Math.max(2, 0.006 * Math.max(canvas.width, canvas.height));
+  for (const [a, b, colour] of BONES) {
+    const pa = at(a), pb = at(b);
+    if (!pa || !pb) continue;
+    ctx.strokeStyle = colour;
+    ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
+  }
+  const radius = 0.8 * ctx.lineWidth;
+  for (const name of pose.joints) {
+    const pt = at(name);
+    if (!pt) continue;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(pt[0], pt[1], radius, 0, 2 * Math.PI); ctx.fill();
+  }
 }
 
 function seekTo(chartTime) {
@@ -512,9 +575,17 @@ $("#btn-record").onclick = () => post("/api/record", { mode: "countdown", delay:
 $("#btn-last").onclick = () => post("/api/record", { mode: "last", seconds: 8 }).catch((e) => alert(e.message));
 $("#btn-rotate").onclick = () => post("/api/settings", { rotate: (((state.status && state.status.rotate) || 0) + 90) % 360 });
 $("#auto-trigger").onchange = (event) => post("/api/settings", { auto_trigger: event.target.checked });
+// Athlete details: used for the picture scale (height) and later for forces (mass).
+api("/api/settings").then((s) => {
+  if (s.body_height_m) $("#athlete-height").value = Math.round(s.body_height_m * 100);
+  if (s.body_mass_kg) $("#athlete-mass").value = s.body_mass_kg;
+}).catch(() => {});
+$("#athlete-height").onchange = (event) => post("/api/settings", { body_height_m: (parseFloat(event.target.value) || 0) / 100 });
+$("#athlete-mass").onchange = (event) => post("/api/settings", { body_mass_kg: parseFloat(event.target.value) || 0 });
 $("#history").onclick = (event) => {
   const li = event.target.closest("li[data-id]");
   if (li) loadJump(li.dataset.id);
 };
 
+window.addEventListener("resize", drawSkeleton);
 connect();

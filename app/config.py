@@ -35,8 +35,8 @@ class CameraSettings:
 @dataclass
 class RecordingSettings:
     buffer_seconds: float = 10.0  # rolling buffer kept in memory
-    pre_seconds: float = 1.9      # saved before takeoff
-    post_seconds: float = 0.8     # saved after landing
+    pre_seconds: float = 1.6      # saved before takeoff
+    post_seconds: float = 0.7     # saved after landing
     jpeg_quality: int = 90
 
 

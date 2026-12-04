@@ -12,13 +12,13 @@ Every milestone ends in something that can be demoed on its own, and `main` neve
 |---|---|
 | V0 Camera on the laptop | Done. OAK-D Lite over USB 3. |
 | V1 Record and replay | Done. |
-| V2 Skeleton | Code done; not yet checked on a full-body jump. |
+| V2 Skeleton | Done. Works well on real full-body footage in the colour stream. |
 | V3 Dashboard | Done. |
-| V4 Video metrics | Code done, 37 tests pass on simulated jumps; not yet checked on a real jump. |
-| V5 First tip | Code done (`app/coaching/rules.yaml`); thresholds untuned. |
+| V4 Video metrics | Done. Tests on simulated jumps and replay of five real jumps. The two cameras agree on jump height within about 1–2 cm. Not validated against a reference. |
+| V5 First tip | Done (`app/coaching/rules.yaml`); thresholds are still our starting values. |
 | S1, S2, J1–J3 | Not started. |
 
-Work is on the branch `video-track`; it is merged into `main` after the first real jumps run cleanly.
+Merged into `main` on Sat 05.12 after the first real jumps ran cleanly.
 
 What the build showed, and how the plan changed because of it:
 
@@ -28,6 +28,10 @@ What the build showed, and how the plan changed because of it:
 - **The analysis runs in a separate low-priority process**, and the live skeleton pauses while a clip is analysed, so no camera pictures are lost.
 - **Flight time is measured by fitting a parabola** to the foot during the flight instead of counting frames. This gives timing finer than the frame spacing, and the curvature of the parabola gives the picture scale in pixels per metre without calibration.
 - **RSImod and countermovement depth are available from video alone**, so several rules that were planned for the sensor track already work.
+- **Real people walk in and out of the picture.** The first real jumps were not found because the detection assumed the athlete stands on one spot. It now measures against a local ground line, uses both feet (so walking never counts as flight) and requires the feet to follow a parabola.
+- **The first test jumps had a step or run-up.** That is detected (sideways travel before takeoff) and answered with "start from standing still".
+- **The skeleton is drawn by the browser** over the plain video, from the stored pose data, instead of rendering a second video. That removed about a third of the processing time.
+- **Timing on this laptop:** about 10 s to the first result for a 5-second manual recording, less for automatically cut clips; the high-speed refinement follows a few seconds later.
 
 ## 1. Principles
 

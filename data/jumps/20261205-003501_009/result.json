@@ -1,0 +1,248 @@
+{
+  "status": "ok",
+  "message": "",
+  "refining": false,
+  "streams": {
+    "analysis": "color",
+    "display": "color",
+    "offsets": {
+      "color": -3.1055898654594785,
+      "mono": -3.105707865459408
+    },
+    "fps": {
+      "color": 30.0,
+      "mono": 99.1
+    },
+    "flight": "mono"
+  },
+  "headline": {
+    "label": "Jump height",
+    "value": 19.9,
+    "unit": "cm",
+    "note": "Flight time 403 ms, measured with the high-speed camera at 99 pictures per second"
+  },
+  "cross_check": {
+    "stream": "color",
+    "label": "colour camera",
+    "jump_height_cm": 20.7,
+    "flight_time_ms": 411
+  },
+  "quality": {
+    "confidence": "medium",
+    "flags": [
+      {
+        "key": "scale",
+        "level": "info",
+        "text": "Distances in cm use an assumed body height of 1.75 m. Enter the athlete's height for better values."
+      },
+      {
+        "key": "approach",
+        "level": "warning",
+        "text": "The athlete stepped or walked into the jump. For comparable numbers: stand still first, then jump straight up."
+      }
+    ]
+  },
+  "events": {
+    "start": -0.9008310922929468,
+    "lowest": -0.16755986545945234,
+    "takeoff": 0.0,
+    "peak": 0.20060499123997033,
+    "landing": 0.4112975784973969
+  },
+  "values": {
+    "flight_time_s": 0.4032685998454326,
+    "jump_height_cm": 19.941959739061378,
+    "fps": 29.952061535941283,
+    "time_to_takeoff_s": 0.9008310922929468,
+    "rsi_mod": 0.22137290674883064,
+    "body_height_est_m": 1.75,
+    "cm_depth_cm": 10.39972896328495,
+    "hip_lowest_deg": 118.65585231595514,
+    "knee_lowest_deg": 102.61961173501744,
+    "ankle_lowest_deg": 80.51426562238908,
+    "trunk_lowest_deg": 13.380688808404678,
+    "knee_min_deg": 102.61961173501744,
+    "hip_takeoff_deg": 169.27727437684376,
+    "knee_takeoff_deg": 164.74472660702202,
+    "ankle_takeoff_deg": 128.80270917201415,
+    "arm_takeoff_deg": 11.183724946426466,
+    "hip_peak_velocity_dps": 389.4547797690845,
+    "hip_peak_velocity_time_s": -0.034014865459312205,
+    "hip_rom_deg": 50.62142206088862,
+    "knee_peak_velocity_dps": 607.1664580394419,
+    "knee_peak_velocity_time_s": -0.034014865459312205,
+    "knee_rom_deg": 62.12511487200457,
+    "ankle_peak_velocity_dps": 564.6959318546833,
+    "ankle_peak_velocity_time_s": -0.034014865459312205,
+    "ankle_rom_deg": 48.28844354962507,
+    "hip_share": 0.44898427426661025,
+    "arm_min_deg": -10.163049364769003,
+    "arm_max_deg": 18.666595437629464,
+    "arm_range_deg": 28.82964480239847,
+    "arm_peak_velocity_dps": 170.34100195685912,
+    "arm_peak_velocity_time_s": -0.3344958654593029,
+    "knee_landing_deg": 159.1014004170841,
+    "landing_knee_bend_deg": 5.643326189937909,
+    "side_on_ratio": 0.0453154163249518,
+    "approach_travel_body": 0.40806073711413904,
+    "flight_travel_body": 0.014699031270087483,
+    "quality_low": 0.0
+  },
+  "analysis": {
+    "t_takeoff_abs": 1242.7604238654594,
+    "t_landing_abs": 1243.1717214439568,
+    "side": "left",
+    "facing": "left",
+    "px_per_m": 187.9425464922952,
+    "scale_source": "assumed",
+    "fit_r2": 0.96897368444201,
+    "fit_used": true,
+    "flight_time_cross_s": 0.4129041769886044
+  },
+  "metrics": [
+    {
+      "label": "Flight time",
+      "value": 403,
+      "unit": "ms"
+    },
+    {
+      "label": "Time to takeoff",
+      "value": 0.9,
+      "unit": "s",
+      "note": "first dip to leaving the ground"
+    },
+    {
+      "label": "RSImod",
+      "value": 0.22,
+      "unit": "m/s",
+      "note": "jump height \u00f7 time to takeoff"
+    },
+    {
+      "label": "Countermovement depth",
+      "value": 10,
+      "unit": "cm",
+      "note": "how far the hips dropped"
+    },
+    {
+      "label": "Deepest knee angle",
+      "value": 103,
+      "unit": "\u00b0",
+      "note": "180\u00b0 is a straight leg"
+    },
+    {
+      "label": "Arm swing",
+      "value": 29,
+      "unit": "\u00b0",
+      "note": "from backswing to takeoff"
+    },
+    {
+      "label": "Arms at takeoff",
+      "value": 11,
+      "unit": "\u00b0",
+      "note": "90\u00b0 is horizontal, 180\u00b0 overhead"
+    },
+    {
+      "label": "Hip share of the push",
+      "value": 45,
+      "unit": "%",
+      "note": "hip part of hip + knee extension"
+    },
+    {
+      "label": "Height, colour camera",
+      "value": 20.7,
+      "unit": "cm",
+      "note": "second measurement"
+    }
+  ],
+  "table": {
+    "columns": [
+      "Lowest point",
+      "Takeoff",
+      "Fastest extension"
+    ],
+    "rows": [
+      {
+        "label": "Hip",
+        "values": [
+          "119\u00b0",
+          "169\u00b0",
+          "389 \u00b0/s"
+        ]
+      },
+      {
+        "label": "Knee",
+        "values": [
+          "103\u00b0",
+          "165\u00b0",
+          "607 \u00b0/s"
+        ]
+      },
+      {
+        "label": "Ankle",
+        "values": [
+          "81\u00b0",
+          "129\u00b0",
+          "565 \u00b0/s"
+        ]
+      },
+      {
+        "label": "Arm",
+        "values": [
+          "-10\u00b0 (backswing)",
+          "11\u00b0",
+          "170 \u00b0/s"
+        ]
+      }
+    ]
+  },
+  "series_file": "series.json",
+  "keyframes": [
+    {
+      "key": "start",
+      "name": "Start",
+      "file": "key_start.jpg",
+      "t": -0.901,
+      "lines": [
+        "Standing still"
+      ]
+    },
+    {
+      "key": "lowest",
+      "name": "Lowest point",
+      "file": "key_lowest.jpg",
+      "t": -0.168,
+      "lines": [
+        "Knee 103\u00b0, hip 119\u00b0",
+        "Hips 10 cm down"
+      ]
+    },
+    {
+      "key": "takeoff",
+      "name": "Takeoff",
+      "file": "key_takeoff.jpg",
+      "t": 0.0,
+      "lines": [
+        "Knee 165\u00b0, hip 169\u00b0",
+        "Arms 11\u00b0"
+      ]
+    },
+    {
+      "key": "peak",
+      "name": "Peak",
+      "file": "key_peak.jpg",
+      "t": 0.201,
+      "lines": [
+        "19.9 cm"
+      ]
+    }
+  ],
+  "tip": {
+    "id": "retry_stand_still",
+    "category": "retry",
+    "category_label": "Repeat the jump",
+    "title": "Start from standing still",
+    "text": "No step and no run-up. Stand still for a moment, then jump straight up and land on the same spot.",
+    "why": "You moved 41 % of your body height sideways in the second before takeoff, so this jump is not comparable.",
+    "source": "template"
+  }
+}

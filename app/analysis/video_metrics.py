@@ -92,13 +92,14 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None) -> VideoA
             v["rsi_mod"] = (v["jump_height_cm"] / 100.0) / ttt
 
     # ---- picture scale (pixels per metre) ----
-    scale = ev.px_per_m
-    source = "gravity"
-    if not np.isfinite(scale) or not (1.35 <= ev.body_px / scale <= 2.25):
-        if body_height_m:
-            scale, source = ev.body_px / body_height_m, "body height"
-        else:
-            scale, source = ev.body_px / ASSUMED_BODY_HEIGHT_M, "assumed"
+    # Best first: the athlete's entered height; then gravity (the curvature of the flight
+    # parabola, noisy at 30 pictures per second); last an assumed height.
+    if body_height_m:
+        scale, source = ev.body_px / body_height_m, "body height"
+    elif np.isfinite(ev.px_per_m) and 1.35 <= ev.body_px / ev.px_per_m <= 2.25:
+        scale, source = ev.px_per_m, "gravity"
+    else:
+        scale, source = ev.body_px / ASSUMED_BODY_HEIGHT_M, "assumed"
     va.px_per_m, va.scale_source = float(scale), source
     v["body_height_est_m"] = ev.body_px / scale
 
@@ -175,10 +176,23 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None) -> VideoA
         if np.nanmean(outside.any(axis=1)) > 0.2:
             flags.append({"key": "out_of_frame", "level": "warning",
                           "text": "Hands or feet left the picture during the jump."})
-    if source != "gravity":
+    if source == "assumed":
         flags.append({"key": "scale", "level": "info",
-                      "text": "Distances in cm use " + ("the entered" if source == "body height" else "an assumed")
-                              + " body height."})
+                      "text": "Distances in cm use an assumed body height of 1.75 m. Enter the athlete's height "
+                              "for better values."})
+    # Walking or stepping into the jump: sideways travel of the hip before takeoff.
+    hip_x = (pose.point("left_hip")[:, 0] + pose.point("right_hip")[:, 0]) / 2
+    x_takeoff = interp_at(t, hip_x, ev.t_takeoff)
+    x_before = interp_at(t, hip_x, max(ev.t_takeoff - 0.9, t[0]))
+    x_landing = interp_at(t, hip_x, ev.t_landing)
+    if np.isfinite(x_takeoff) and np.isfinite(x_before):
+        v["approach_travel_body"] = abs(x_takeoff - x_before) / ev.body_px
+        if v["approach_travel_body"] > 0.30:
+            flags.append({"key": "approach", "level": "warning",
+                          "text": "The athlete stepped or walked into the jump. For comparable numbers: "
+                                  "stand still first, then jump straight up."})
+    if np.isfinite(x_takeoff) and np.isfinite(x_landing):
+        v["flight_travel_body"] = abs(x_landing - x_takeoff) / ev.body_px
     if pose.fps < 50:
         step_cm = 100.0 * G * T / 4.0 / pose.fps   # effect of one frame of timing error
         flags.append({"key": "fps", "level": "info",

@@ -10,11 +10,18 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import numpy as np
+
 from app import store
+from app.analysis.pose import IDX, PoseSeries
+from app.ingest.frame_source import read_frame_times
 from app.config import JUMPS_DIR, save_settings
 from app.engine import Engine
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+OVERLAY_JOINTS = ["nose", "left_shoulder", "right_shoulder", "left_elbow", "right_elbow", "left_wrist",
+                  "right_wrist", "left_hip", "right_hip", "left_knee", "right_knee", "left_ankle",
+                  "right_ankle", "left_heel", "right_heel", "left_foot_index", "right_foot_index"]
 
 
 class RecordRequest(BaseModel):
@@ -92,6 +99,31 @@ def create_app(engine: Engine) -> FastAPI:
         if data is None:
             raise HTTPException(404, "unknown jump")
         return data
+
+    @app.get("/api/jumps/{jump_id}/pose/{stream}")
+    def pose(jump_id: str, stream: str):
+        """Skeleton points of one stream, timed relative to the start of its video."""
+        folder = store.jump_folder(jump_id)
+        if folder is None or not stream.isalpha():
+            raise HTTPException(404, "unknown jump")
+        path = folder / f"pose_{stream}.csv"
+        if not path.exists():
+            raise HTTPException(404, "no skeleton for this stream yet")
+        series = PoseSeries.load(path)
+        times = read_frame_times(folder / f"frames_{stream}.csv")
+        t0 = times[0] if times else (float(series.t[0]) if len(series) else 0.0)
+        index = [IDX[name] for name in OVERLAY_JOINTS]
+        points = []
+        for i in range(len(series)):
+            if not series.valid[i]:
+                points.append(None)
+                continue
+            xy = series.xy[i, index]
+            vis = series.vis[i, index]
+            points.append([None if not (np.isfinite(x) and np.isfinite(y)) or v < 0.3 else [int(round(x)), int(round(y))]
+                           for (x, y), v in zip(xy, vis)])
+        return {"width": series.width, "height": series.height, "joints": OVERLAY_JOINTS,
+                "t": [round(float(t) - t0, 4) for t in series.t], "points": points}
 
     @app.delete("/api/jumps/{jump_id}")
     def delete(jump_id: str):

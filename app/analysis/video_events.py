@@ -18,6 +18,7 @@ from app.analysis.pose import IDX, PoseSeries
 
 G = 9.81
 SHOULDER_TO_ANKLE = 0.78   # shoulder-to-ankle length as a fraction of body height
+FIT_R2_MIN = 0.95          # how well the flight must follow a parabola for the fit to be used
 
 
 @dataclass
@@ -128,16 +129,18 @@ def measure_flight(pose: PoseSeries, side: str) -> JumpEvents:
     fps = pose.fps or 99.0
     gap = max(1, int(round(0.08 * fps)))
     body = body_height_px(pose, side)
-    foot_raw = foot_low_y(pose, side)
+    foot_raw = lowest_foot_y(pose)
     foot = smooth(fill_gaps(foot_raw, gap), fps, window_s=0.05, poly=2)
     if not np.isfinite(body) or np.isfinite(foot).sum() < 8:
         return JumpEvents(False, "the feet are not visible in the high-speed pictures")
     edge = max(4, int(round(0.12 * fps)))
-    g_pre = float(np.nanpercentile(foot[:edge], 80))
-    g_post = float(np.nanpercentile(foot[-edge:], 80))
-    if not np.isfinite(g_post) or abs(g_post - g_pre) > 0.04 * body:
+    g_pre = float(np.nanmedian(foot[:edge]))
+    g_post = float(np.nanmedian(foot[-edge:]))
+    if not np.isfinite(g_post) or abs(g_post - g_pre) > 0.15 * body:
         g_post = g_pre
-    rise = g_pre - foot
+    # Above the ground line, which may differ between takeoff and landing spot.
+    ramp = np.linspace(g_pre, g_post, len(foot))
+    rise = ramp - foot
     airborne = np.nan_to_num(rise, nan=0.0) > 0.035 * body
     best = None
     for i0, i1 in _runs(airborne, max_gap=gap):
@@ -158,7 +161,7 @@ def measure_flight(pose: PoseSeries, side: str) -> JumpEvents:
     if fit is not None:
         ev.fit_r2 = fit["r2"]
         ev.flight_time_fit = fit["flight_time"]
-        if fit["r2"] >= 0.98 and -0.02 <= fit["flight_time"] - ev.flight_time_cross <= 0.14:
+        if fit["r2"] >= FIT_R2_MIN and -0.02 <= fit["flight_time"] - ev.flight_time_cross <= 0.14:
             ev.fit_used = True
             ev.t_takeoff = float(t[i0] + fit["tau_takeoff"])
             ev.t_landing = float(t[i0] + fit["tau_landing"])
@@ -168,45 +171,85 @@ def measure_flight(pose: PoseSeries, side: str) -> JumpEvents:
     return ev
 
 
+def lowest_foot_y(pose: PoseSeries) -> np.ndarray:
+    """Image y of the lowest point of both feet. While walking, one foot is always down,
+    so this only rises when both feet are off the ground."""
+    ys = [pose.point(f"{side}_{part}")[:, 1] for side in ("left", "right") for part in ("heel", "foot_index")]
+    return np.fmax.reduce(ys)
+
+
+def rolling_median(t: np.ndarray, x: np.ndarray, half_window: float) -> np.ndarray:
+    """Median of x within +-half_window seconds around every sample (NaN ignored)."""
+    out = np.full(len(x), np.nan)
+    lo = np.searchsorted(t, t - half_window, side="left")
+    hi = np.searchsorted(t, t + half_window, side="right")
+    for i in range(len(x)):
+        window = x[lo[i]:hi[i]]
+        window = window[np.isfinite(window)]
+        if len(window):
+            out[i] = np.median(window)
+    return out
+
+
+def _level(t: np.ndarray, x: np.ndarray, t0: float, t1: float) -> float:
+    """Ground level in a time span (median: unbiased, and unaffected by a foot that is
+    just lifting off or still settling at one end of the span)."""
+    sel = (t >= t0) & (t <= t1) & np.isfinite(x)
+    return float(np.median(x[sel])) if sel.sum() >= 2 else float("nan")
+
+
 def detect_jump(pose: PoseSeries, side: str) -> JumpEvents:
-    """Locate one jump in the series."""
+    """Locate one jump in the series.
+
+    People walk into position before a jump and walk off afterwards, which moves the
+    ground line in the picture. So everything is measured against a local baseline (the
+    median over about 1.4 s), not against one level for the whole clip.
+    """
     if pose.valid.sum() < 10:
         return JumpEvents(False, "no person found in the clip")
     t = pose.t
     fps = pose.fps or 30.0
     gap = max(1, int(round(0.08 * fps)))
-    body = body_height_px(pose, side)
-    if not np.isfinite(body) or body < 20:
-        return JumpEvents(False, "the person is too small in the picture")
 
-    foot_raw = foot_low_y(pose, side)
+    p = {n: pose.point(f"{side}_{n}") for n in ("shoulder", "hip", "knee", "ankle")}
+    segments = (np.linalg.norm(p["shoulder"] - p["hip"], axis=1) + np.linalg.norm(p["hip"] - p["knee"], axis=1)
+                + np.linalg.norm(p["knee"] - p["ankle"], axis=1)) / SHOULDER_TO_ANKLE
+    body_local = rolling_median(t, segments, 0.5)
+    if not np.isfinite(body_local).any() or np.nanmedian(body_local) < 20:
+        return JumpEvents(False, "the person is too small in the picture")
+    body_local = np.where(np.isfinite(body_local), body_local, np.nanmedian(body_local))
+
+    foot_raw = lowest_foot_y(pose)
     foot = smooth(fill_gaps(foot_raw, gap), fps, window_s=0.05, poly=2)
     hip_raw = hip_y(pose)
     hip = smooth(fill_gaps(hip_raw, gap), fps, window_s=0.07, poly=2)
     if np.isfinite(foot).sum() < 10:
         return JumpEvents(False, "the feet are not visible")
 
-    # Feet are on the ground for most of the clip, so the median is the ground level.
-    ground = float(np.nanmedian(foot))
-    rise = ground - foot                                   # pixels above the ground
-    airborne = np.nan_to_num(rise, nan=0.0) > 0.035 * body
+    rise = rolling_median(t, foot, 0.7) - foot             # pixels above the local ground line
+    hip_rise = rolling_median(t, hip, 0.7) - hip
+    airborne = np.nan_to_num(rise, nan=0.0) > 0.035 * body_local
     best = None
     for i0, i1 in _runs(airborne, max_gap=gap):
         duration = t[i1] - t[i0]
-        peak = float(np.nanmax(rise[i0:i1 + 1]))
-        if 0.10 <= duration <= 1.2 and peak >= 0.06 * body and (best is None or peak > best[2]):
+        size = body_local[(i0 + i1) // 2]
+        peak = float(np.nanmax(rise[i0:i1 + 1])) / size
+        hip_peak = float(np.nanmax(np.nan_to_num(hip_rise[i0:i1 + 1], nan=0.0))) / size
+        if 0.10 <= duration <= 1.0 and peak >= 0.06 and hip_peak >= 0.05 and (best is None or peak > best[2]):
             best = (i0, i1, peak)
     if best is None:
-        return JumpEvents(False, "no jump found: the feet never left the ground clearly", body_px=body)
+        return JumpEvents(False, "no jump found: the feet never left the ground clearly",
+                          body_px=float(np.nanmedian(body_local)))
     i0, i1, _ = best
+    body = float(np.median(body_local[max(0, i0 - int(0.5 * fps)):i1 + 1]))
 
-    # Ground level right before and right after the flight (the foot marker can sit a few
-    # pixels differently before and after).
-    g_pre = _median_in(t, foot, t[i0] - 1.2, t[i0] - 0.25)
+    # Ground level right before takeoff and right after landing. They may differ when the
+    # athlete jumps towards or away from the camera.
+    g_pre = _level(t, foot, t[i0] - 0.35, t[i0] - 0.03)
     if not np.isfinite(g_pre):
-        g_pre = ground
-    g_post = _median_in(t, foot, t[i1] + 0.25, t[i1] + 1.0)
-    if not np.isfinite(g_post) or abs(g_post - g_pre) > 0.04 * body:
+        g_pre = float(foot[i0] + rise[i0])
+    g_post = _level(t, foot, t[i1] + 0.03, t[i1] + 0.35)
+    if not np.isfinite(g_post) or abs(g_post - g_pre) > 0.15 * body:
         g_post = g_pre
 
     # Coarse times: where the smoothed foot height crosses a low threshold.
@@ -221,12 +264,16 @@ def detect_jump(pose: PoseSeries, side: str) -> JumpEvents:
     ev = JumpEvents(True, body_px=body, ground_y=g_pre, flight_time_cross=t_cross, airborne_samples=len(sel))
     t_takeoff, t_landing, t_peak = t_to_cross, t_land_cross, (t_to_cross + t_land_cross) / 2
     fit = _fit_flight(t[sel] - t[i0], foot_raw[sel], g_pre, g_post)
+    if fit is None or fit["r2"] < 0.8:
+        # Feet that go up without following a parabola are a step or a person walking
+        # away from the camera, not a jump.
+        return JumpEvents(False, "no jump found: the movement does not look like a jump", body_px=body)
     if fit is not None:
         ev.fit_r2 = fit["r2"]
         ev.flight_time_fit = fit["flight_time"]
         # Accept the fit when it describes the flight well and agrees roughly with the
         # coarse times (which are always a little short).
-        if fit["r2"] >= 0.98 and -0.02 <= fit["flight_time"] - t_cross <= 0.14:
+        if fit["r2"] >= FIT_R2_MIN and -0.02 <= fit["flight_time"] - t_cross <= 0.14:
             ev.fit_used = True
             t_takeoff = float(t[i0] + fit["tau_takeoff"])
             t_landing = float(t[i0] + fit["tau_landing"])
@@ -234,6 +281,8 @@ def detect_jump(pose: PoseSeries, side: str) -> JumpEvents:
             ev.px_per_m = fit["px_per_m"]
     ev.t_takeoff, ev.t_landing, ev.t_peak = t_takeoff, t_landing, t_peak
     ev.flight_time = t_landing - t_takeoff
+    if not 0.12 <= ev.flight_time <= 1.0:
+        return JumpEvents(False, "no jump found: the flight time is not plausible", body_px=body)
 
     # A second scale estimate from the hip's flight parabola; average when both agree.
     sel_h = np.arange(i0, i1 + 1)
@@ -253,12 +302,10 @@ def detect_jump(pose: PoseSeries, side: str) -> JumpEvents:
         i_low = int(before[np.argmax(hip[before])])
         ev.t_lowest = float(t[i_low])
         ev.lowest_hip_y = float(hip[i_low])
-        # Standing height: the hip while it is still, well before the lowest point.
-        early = np.flatnonzero((t <= t[i_low] - 0.35) & np.isfinite(hip))
-        if len(early) >= 3:
-            ev.standing_hip_y = float(np.median(hip[early][: max(3, int(0.8 * fps))]))
-        else:
-            ev.standing_hip_y = float(np.nanmin(hip[before]))
+        # Standing height: the highest the hip was in the second before the lowest point
+        # (a low percentile, since image y grows downwards).
+        prior = np.flatnonzero((t >= t[i_low] - 1.0) & (t <= t[i_low] - 0.05) & np.isfinite(hip))
+        ev.standing_hip_y = float(np.percentile(hip[prior], 10)) if len(prior) >= 3 else float(np.nanmin(hip[before]))
         # Start of the movement. Walking back from the lowest point, note when the hip had
         # dropped 4 % and 1 % of body height. A dip starts smoothly (roughly quadratic), so
         # the true start lies as far before the 1 % mark as the 4 % mark lies after it.
@@ -275,23 +322,29 @@ class LiveJumpDetector:
 
     Coarse on purpose: it only has to say "there was a jump around these times". The exact
     timing comes from the analysis of the saved clip.
+
+    A jump is: both feet clearly above where they were during the last second, the hip
+    too, the hip moving up fast when it starts, and the feet back down within about a
+    second. The speed condition rejects people walking away from the camera, whose feet
+    also move up in the picture, but slowly.
     """
 
-    def __init__(self, rise_fraction: float = 0.05, min_air_s: float = 0.10, max_air_s: float = 1.2,
-                 refractory_s: float = 1.5, history_s: float = 3.0):
+    _FEET = [IDX[n] for n in ("left_heel", "right_heel", "left_foot_index", "right_foot_index")]
+    _HIPS = [IDX["left_hip"], IDX["right_hip"]]
+    _KNEES = [IDX["left_knee"], IDX["right_knee"]]
+
+    def __init__(self, rise_fraction: float = 0.06, min_air_s: float = 0.10, max_air_s: float = 1.0,
+                 refractory_s: float = 1.5, history_s: float = 1.2, min_hip_speed: float = 0.35):
         self.rise_fraction = rise_fraction
         self.min_air_s = min_air_s
         self.max_air_s = max_air_s
         self.refractory_s = refractory_s
         self.history_s = history_s
+        self.min_hip_speed = min_hip_speed            # body heights per second, upwards
         self._history: deque[tuple[float, float, float, float]] = deque()   # t, foot, hip, body
         self._air_start: float | None = None
         self._last_air: float | None = None
         self._blocked_until = -1e18
-
-    _FEET = [IDX[n] for n in ("left_heel", "right_heel", "left_foot_index", "right_foot_index")]
-    _HIPS = [IDX["left_hip"], IDX["right_hip"]]
-    _KNEES = [IDX["left_knee"], IDX["right_knee"]]
 
     def update(self, t: float, landmarks: np.ndarray, width: float | None = None,
                height: float | None = None) -> dict | None:
@@ -313,30 +366,44 @@ class LiveJumpDetector:
         for side in ("left", "right"):
             pts = [xy[IDX[f"{side}_{n}"]] for n in ("shoulder", "hip", "knee", "ankle")]
             seg = max(seg, sum(float(np.linalg.norm(pts[i] - pts[i + 1])) for i in range(3)))
-        body = seg / SHOULDER_TO_ANKLE
+        sample = (t, foot, hip, seg / SHOULDER_TO_ANKLE)
 
         while self._history and self._history[0][0] < t - self.history_s:
             self._history.popleft()
-        if len(self._history) < 8:
-            self._history.append((t, foot, hip, body))
+        if len(self._history) < 6:
+            if self._air_start is None:
+                self._history.append(sample)
+            elif t - self._air_start > self.max_air_s:
+                self._air_start = self._last_air = None
             return None
         hist = np.asarray(self._history)
         ground = float(np.median(hist[:, 1]))
-        standing_hip = float(np.percentile(hist[:, 2], 25))   # upper quartile of hip height
-        body_ref = float(np.median(hist[:, 3]))
-        threshold = self.rise_fraction * body_ref
-        airborne = (ground - foot) > threshold and (standing_hip - hip) > threshold
+        hip_ref = float(np.median(hist[:, 2]))
+        body = float(np.median(hist[:, 3]))
+        threshold = self.rise_fraction * body
+        up = (ground - foot) > threshold and (hip_ref - hip) > threshold
 
-        if airborne:
-            if self._air_start is None:
-                self._air_start = t
-            self._last_air = t
-            return None                        # do not let flight samples move the baselines
-        self._history.append((t, foot, hip, body))
         if self._air_start is None:
+            if up:
+                recent = hist[hist[:, 0] >= t - 0.3]
+                t_ref, hip_before = (recent[0, 0], recent[0, 2]) if len(recent) else (hist[-1, 0], hist[-1, 2])
+                speed = (hip_before - hip) / max(t - t_ref, 1e-3) / body
+                if speed >= self.min_hip_speed:
+                    self._air_start = self._last_air = t
+                    return None
+            self._history.append(sample)      # ordinary movement: it becomes part of the baseline
+            return None
+
+        if up:
+            self._last_air = t
+            if t - self._air_start > self.max_air_s:
+                # Up for too long to be a jump: the baseline was wrong. Start over.
+                self._air_start = self._last_air = None
+                self._history.clear()
             return None
         start, end = self._air_start, self._last_air
         self._air_start = self._last_air = None
+        self._history.append(sample)
         if t < self._blocked_until or not (self.min_air_s <= end - start <= self.max_air_s):
             return None
         self._blocked_until = t + self.refractory_s
