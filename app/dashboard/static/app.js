@@ -32,7 +32,14 @@ const state = {
 };
 
 async function api(path, options) {
-  const response = await fetch(path, options);
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch (e) {
+    // The browser only says "Failed to fetch": the program behind this page is not answering.
+    setOffline(true);
+    throw new Error("The Jumping Coach program is not running. Start it again with start.bat; this page reconnects by itself.");
+  }
   if (!response.ok) {
     let text = await response.text();
     try { text = JSON.parse(text).detail || text; } catch (e) { /* plain text */ }
@@ -50,6 +57,11 @@ const median = (values) => {
 };
 
 /* ---------- status ---------- */
+
+function setOffline(offline) {
+  $("#offline").hidden = !offline;
+  document.body.classList.toggle("offline", offline);
+}
 
 function chip(level, label, value) {
   const dot = level ? `<span class="dot ${level}"></span>` : "";
@@ -235,40 +247,90 @@ function explainHtml(title, value, e, reason) {
     ${pictures ? `<div class="pop-pictures">${pictures}</div>` : ""}`;
 }
 
-function showPopover(target) {
-  const html = state.explains[target.dataset.explain];
-  const pop = $("#popover");
-  if (!html) { pop.hidden = true; return; }
-  pop.innerHTML = html;
-  pop.hidden = false;
+// The explanation opens on hover and stays while the mouse is on the number or inside the
+// explanation itself. A click on the number pins it open until it is closed.
+const pop = { target: null, pinned: false, timer: null };
+
+function placePopover(target) {
+  const el = $("#popover");
   const box = target.getBoundingClientRect();
-  const width = Math.min(460, window.innerWidth - 24);
-  pop.style.width = `${width}px`;
-  let left = Math.min(Math.max(12, box.left), window.innerWidth - width - 12);
-  pop.style.left = `${left}px`;
-  const height = pop.offsetHeight;
-  const below = box.bottom + 8;
-  const top = below + height <= window.innerHeight - 8 ? below : Math.max(8, box.top - height - 8);
-  pop.style.top = `${top}px`;
+  const width = Math.min(560, window.innerWidth - 24);
+  el.style.width = `${width}px`;
+  el.style.left = `${Math.min(Math.max(12, box.left), window.innerWidth - width - 12)}px`;
+  el.style.maxHeight = `${window.innerHeight - 16}px`;
+  const height = el.offsetHeight;
+  const below = window.innerHeight - box.bottom - 16, above = box.top - 16;
+  let top = height <= below || below >= above ? box.bottom + 8 : box.top - height - 8;
+  top = Math.min(Math.max(8, top), Math.max(8, window.innerHeight - height - 8));
+  el.style.top = `${top}px`;
 }
 
-function hidePopover() { $("#popover").hidden = true; }
+function showPopover(target, pin) {
+  const html = state.explains[target.dataset.explain];
+  const el = $("#popover");
+  if (!html) return;
+  clearTimeout(pop.timer);
+  if (pop.pinned && pop.target !== target && !pin) return;      // a pinned explanation stays
+  const changed = pop.target !== target || el.hidden;
+  pop.target = target;
+  if (pin) pop.pinned = true;
+  if (changed || pin) {
+    el.innerHTML = `${html}<div class="pop-foot">${pop.pinned
+      ? `<span>Pinned.</span><button class="ghost" id="pop-close">Close</button>`
+      : `<span>Click the number to keep this open.</span>`}</div>`;
+    el.classList.toggle("pinned", pop.pinned);
+    el.hidden = false;
+    el.scrollTop = 0;
+    placePopover(target);
+    for (const img of el.querySelectorAll("img")) img.addEventListener("load", () => { if (pop.target === target) placePopover(target); });
+    if ($("#pop-close")) $("#pop-close").onclick = () => hidePopover();
+  }
+}
+
+function hidePopover() {
+  clearTimeout(pop.timer);
+  pop.target = null;
+  pop.pinned = false;
+  $("#popover").hidden = true;
+}
+
+function hidePopoverSoon() {
+  clearTimeout(pop.timer);
+  if (!pop.pinned) pop.timer = setTimeout(hidePopover, 350);
+}
+
+const explainTarget = (node) => (node && node.closest ? node.closest("[data-explain]") : null);
+const inPopover = (node) => !!(node && node.closest && node.closest("#popover"));
 
 document.addEventListener("mouseover", (event) => {
-  const target = event.target.closest && event.target.closest("[data-explain]");
-  if (target) showPopover(target);
+  if (inPopover(event.target)) { clearTimeout(pop.timer); return; }
+  const target = explainTarget(event.target);
+  if (target) showPopover(target, false);
 });
 document.addEventListener("mouseout", (event) => {
-  const target = event.target.closest && event.target.closest("[data-explain]");
-  if (target && !target.contains(event.relatedTarget)) hidePopover();
+  const from = explainTarget(event.target) || (inPopover(event.target) ? $("#popover") : null);
+  if (!from) return;
+  const to = event.relatedTarget;
+  if (to && (from.contains(to) || inPopover(to) || explainTarget(to) === pop.target)) return;
+  hidePopoverSoon();
+});
+document.addEventListener("click", (event) => {
+  if (inPopover(event.target)) return;
+  const target = explainTarget(event.target);
+  if (target) {
+    if (pop.pinned && pop.target === target) hidePopover(); else showPopover(target, true);
+  } else if (pop.pinned) {
+    hidePopover();
+  }
 });
 document.addEventListener("focusin", (event) => {
-  const target = event.target.closest && event.target.closest("[data-explain]");
-  if (target) showPopover(target);
+  const target = explainTarget(event.target);
+  if (target) showPopover(target, false);
 });
-document.addEventListener("focusout", hidePopover);
+document.addEventListener("focusout", (event) => { if (!inPopover(event.relatedTarget)) hidePopoverSoon(); });
 document.addEventListener("keydown", (event) => { if (event.key === "Escape") hidePopover(); });
-window.addEventListener("scroll", hidePopover, true);
+// Scrolling the page closes an explanation that is not pinned; scrolling inside it does not.
+window.addEventListener("scroll", (event) => { if (!pop.pinned && !inPopover(event.target)) hidePopover(); }, true);
 
 /* ---------- jump panel ---------- */
 
@@ -900,10 +962,12 @@ function connect() {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   ws.onmessage = (event) => onMessage(JSON.parse(event.data));
   ws.onclose = () => {
-    $("#chips").innerHTML = chip("critical", "Dashboard", "disconnected, retrying");
+    $("#chips").innerHTML = chip("critical", "Program", "not running, retrying");
+    setOffline(true);
     setTimeout(connect, 1500);
   };
   ws.onopen = async () => {
+    setOffline(false);
     // The live picture stops when the server restarts; reconnect it too.
     $("#live-img").src = `/live.mjpg?t=${Date.now()}`;
     await refreshAthletes();

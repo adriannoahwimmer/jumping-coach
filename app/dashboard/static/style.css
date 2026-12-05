@@ -192,8 +192,19 @@ details summary { cursor: pointer; color: var(--text-2); font-size: 12px; }
 /* Explanation shown on hover */
 .popover {
   position: fixed; z-index: 50; background: #262626; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px;
-  padding: 12px 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6); pointer-events: none; font-size: 13px;
+  padding: 12px 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6); font-size: 13px; overflow-y: auto;
 }
+.popover.pinned { border-color: var(--accent); }
+.popover .pop-foot {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; padding-top: 8px;
+  border-top: 1px solid var(--border); color: var(--text-2); font-size: 11px;
+}
+.offline-note {
+  margin: 0 16px 12px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--critical);
+  background: rgba(208, 59, 59, 0.14); font-size: 13px;
+}
+.offline-note code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+body.offline .side button, body.offline .jump-head button { opacity: 0.5; }
 .popover .pop-title { font-weight: 600; margin-bottom: 8px; }
 .popover .pop-title b { margin-left: 6px; font-variant-numeric: tabular-nums; }
 .popover .row { display: grid; grid-template-columns: 74px 1fr; gap: 8px; margin-top: 5px; }

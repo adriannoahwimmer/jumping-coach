@@ -92,13 +92,26 @@ def iter_video(path: Path, stream: str):
 
 # ---- skeleton extraction and previews ------------------------------------------------------
 
+def pose_row_at(pose: PoseSeries, t: float) -> int | None:
+    """Row of the skeleton that belongs to the video picture taken at time t, or None.
+
+    A skeleton may cover only part of a clip (the part around the jump), so pictures and
+    skeleton rows are always paired by their time stamps, never by counting.
+    """
+    if len(pose) == 0 or not math.isfinite(t):
+        return None
+    i = int(np.argmin(np.abs(pose.t - t)))
+    return i if abs(float(pose.t[i]) - t) <= 0.6 / (pose.fps or 30.0) else None
+
+
 def render_overlay(video: Path, stream: str, pose: PoseSeries, out: Path, fps: float) -> None:
     """Preview clip with the skeleton burned in."""
     jpegs = []
-    for i, (_, image) in enumerate(iter_video(video, stream)):
+    for t, image in iter_video(video, stream):
         image = to_bgr(image).copy()
-        if i < len(pose) and pose.valid[i]:
-            draw_skeleton(image, pose.xy[i], pose.vis[i])
+        k = pose_row_at(pose, t)
+        if k is not None and pose.valid[k]:
+            draw_skeleton(image, pose.xy[k], pose.vis[k])
         ok, jpeg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 90])
         if ok:
             jpegs.append(jpeg.tobytes())
@@ -111,15 +124,20 @@ def render_contact_sheet(video: Path, stream: str, pose: PoseSeries, out: Path, 
     n = len(pose)
     if n == 0:
         return
-    wanted = set(np.linspace(0, n - 1, min(count, n)).round().astype(int).tolist())
+    wanted = [float(pose.t[i]) for i in sorted(set(np.linspace(0, n - 1, min(count, n)).round().astype(int).tolist()))]
     images, labels = [], []
-    for i, (t, image) in enumerate(iter_video(video, stream)):
-        if i in wanted:
-            image = to_bgr(image).copy()
-            if pose.valid[i]:
-                draw_skeleton(image, pose.xy[i], pose.vis[i])
-            images.append(image)
-            labels.append(f"{t - pose.t[0]:.2f} s")
+    for t, image in iter_video(video, stream):
+        if not wanted or t < wanted[0] - 1e-6:
+            continue
+        wanted.pop(0)
+        image = to_bgr(image).copy()
+        k = pose_row_at(pose, t)
+        if k is not None and pose.valid[k]:
+            draw_skeleton(image, pose.xy[k], pose.vis[k])
+        images.append(image)
+        labels.append(f"{t - pose.t[0]:.2f} s")
+    if not images:
+        return
     sheet = contact_sheet(images, labels, tile_height=420, columns=min(len(images), 4))
     cv2.imwrite(str(out), sheet, [cv2.IMWRITE_JPEG_QUALITY, 88])
 
@@ -337,21 +355,24 @@ def render_keyframes(folder: Path, display: PoseSeries, moments: list[dict], sid
     video = folder / f"video_{display.stream}.mp4"
     if not video.exists() or not moments or len(display) == 0:
         return []
-    wanted: dict[int, list[dict]] = {}
-    for moment in moments:
-        wanted.setdefault(int(np.argmin(np.abs(display.t - moment["time"]))), []).append(moment)
-    last = max(wanted)
+    # Each moment is shown at the nearest skeleton sample; the picture is the video frame
+    # with that time stamp (the skeleton may cover only part of the clip).
+    pending = sorted(((float(display.t[int(np.argmin(np.abs(display.t - m["time"])))]), n) for n, m in enumerate(moments)))
     out = []
-    for i, (_, frame) in enumerate(iter_video(video, display.stream)):
-        if i > last:
-            break
-        for moment in wanted.get(i, []):
-            image = to_bgr(frame).copy()
+    previous = None                       # (time, picture) of the frame before
+    for t, frame in iter_video(video, display.stream):
+        while pending and t >= pending[0][0] - 1e-6:
+            target, n = pending.pop(0)
+            # The frame at or after the wanted time, or the one before if that is closer.
+            t_pic, picture = (previous if previous is not None and target - previous[0] < t - target else (t, frame))
+            moment = moments[n]
+            image = to_bgr(picture).copy()
             box = moment.get("box") or default_box or (0, 0, image.shape[1], image.shape[0])
-            if i < len(display) and display.valid[i]:
-                draw_skeleton(image, display.xy[i], display.vis[i])
+            k = pose_row_at(display, t_pic)
+            if k is not None and display.valid[k]:
+                draw_skeleton(image, display.xy[k], display.vis[k])
                 for joint, text in moment.get("joint_labels", {}).items():
-                    x, y = display.xy[i, IDX[f"{side}_{joint}"]]
+                    x, y = display.xy[k, IDX[f"{side}_{joint}"]]
                     if np.isfinite(x) and np.isfinite(y):
                         # Write the value behind the athlete so it does not cover the arms.
                         dx = -facing * 0.05 * image.shape[1]
@@ -363,6 +384,9 @@ def render_keyframes(folder: Path, display: PoseSeries, moments: list[dict], sid
             cv2.imwrite(str(folder / name), image, [cv2.IMWRITE_JPEG_QUALITY, 90])
             out.append({"key": moment["key"], "name": moment["name"], "file": name,
                         "t": moment["t_rel"], "lines": moment["lines"]})
+        if not pending:
+            break
+        previous = (t, frame)
     order = {m["key"]: n for n, m in enumerate(moments)}
     return sorted(out, key=lambda k: order[k["key"]])
 
