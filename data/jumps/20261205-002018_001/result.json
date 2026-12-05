@@ -1,0 +1,21 @@
+{
+  "status": "no_person",
+  "message": "The whole body must be in the picture: legs or feet are not visible.",
+  "refining": false,
+  "athlete": {
+    "id": null,
+    "label": "athlete",
+    "body_height_m": 1.98
+  },
+  "streams": {
+    "analysis": "color",
+    "display": "color",
+    "offsets": {
+      "color": 0.0,
+      "mono": -0.02132300000005216
+    },
+    "fps": {
+      "color": 30.0
+    }
+  }
+}

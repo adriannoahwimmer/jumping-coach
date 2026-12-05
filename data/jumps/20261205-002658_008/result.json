@@ -1,0 +1,22 @@
+{
+  "status": "no_jump",
+  "message": "No jump found: the movement does not look like a jump.",
+  "refining": false,
+  "athlete": {
+    "id": null,
+    "label": "athlete",
+    "body_height_m": 1.98
+  },
+  "streams": {
+    "analysis": "color",
+    "display": "color",
+    "offsets": {
+      "color": 0.0,
+      "mono": -0.028595999999993182
+    },
+    "fps": {
+      "color": 30.0,
+      "mono": 99.1
+    }
+  }
+}

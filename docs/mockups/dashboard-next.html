@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jumping Coach: design mockup for the next version</title>
+<style>
+  /* Design mockup with example data. Nothing here is connected to the real analysis. */
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --surface-2: #222222; --border: rgba(255,255,255,0.10);
+    --text: #efefef; --text-2: #9c9c9c; --grid: #303030; --axis: #474747; --accent: #338ced;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1, h2, h3, p { margin: 0; }
+  h2 { font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+  .muted { color: var(--text-2); }
+  .banner { background: #2a2110; color: #f3d48a; font-size: 12px; text-align: center; padding: 5px; border-bottom: 1px solid var(--border); }
+  .topbar { display: flex; align-items: center; gap: 16px; padding: 10px 20px; border-bottom: 1px solid var(--border); }
+  .brand { font-size: 17px; font-weight: 650; }
+  .spacer { flex: 1; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-2); font-size: 12px; white-space: nowrap; }
+  .chip b { color: var(--text); font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--axis); }
+  .dot.good { background: var(--good); } .dot.warning { background: var(--warning); }
+  button { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; padding: 16px 20px 28px; align-items: start; }
+  .side, .main { display: grid; gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .drop { border: 1.5px dashed rgba(255,255,255,.22); border-radius: 10px; padding: 18px 12px; text-align: center; color: var(--text-2); font-size: 13px; }
+  .drop b { color: var(--text); display: block; font-size: 14px; margin-bottom: 2px; }
+  .or { text-align: center; color: var(--text-2); font-size: 12px; margin: 8px 0; }
+  .athlete { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; color: var(--text-2); }
+  .athlete b { display: block; color: var(--text); font-size: 15px; font-weight: 600; }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .list li { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; padding: 8px; border-radius: 8px; border: 1px solid transparent; align-items: baseline; }
+  .list li.current { border-color: var(--accent); background: rgba(51,140,237,.10); }
+  .list .num { color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .list .val { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .list .sub { grid-column: 2 / 4; color: var(--text-2); font-size: 12px; }
+  .type { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); }
+
+  .jump-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .jump-head h1 { font-size: 20px; font-weight: 650; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); }
+  .badge.type { color: var(--text); border-color: rgba(51,140,237,.6); background: rgba(51,140,237,.12); }
+
+  .summary { display: grid; grid-template-columns: 250px minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
+  .hero .label { color: var(--text-2); font-size: 13px; }
+  .hero .value { font-size: 68px; font-weight: 650; line-height: 1.05; letter-spacing: -.02em; }
+  .hero .value small { font-size: 24px; font-weight: 500; color: var(--text-2); margin-left: 6px; letter-spacing: 0; }
+  .hero .note { color: var(--text-2); font-size: 12px; margin-top: 4px; }
+  .tip .category { color: var(--text-2); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  .tip .title { font-size: 20px; font-weight: 650; margin: 4px 0 6px; }
+  .tip .text { font-size: 15px; }
+  .tip .why { color: var(--text-2); font-size: 12px; margin-top: 8px; }
+  .play { margin-top: 10px; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); }
+  .play span { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; color: var(--text); }
+
+  .spectrum { position: relative; height: 10px; border-radius: 5px; margin: 26px 0 6px;
+              background: linear-gradient(90deg, #1b64be, #383838 50%, #b0491a); }
+  .spectrum i { position: absolute; top: -5px; left: 71%; width: 4px; height: 20px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 2px var(--surface); }
+  .spectrum em { position: absolute; top: -24px; left: 71%; transform: translateX(-50%); font-style: normal; font-size: 11px; color: var(--text); white-space: nowrap; }
+  .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-2); }
+  .facts { margin-top: 10px; display: grid; gap: 3px; font-size: 12px; color: var(--text-2); }
+  .facts b { color: var(--text); font-weight: 600; }
+
+  .tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .tile { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .tile .label { color: var(--text-2); font-size: 12px; display: flex; justify-content: space-between; gap: 6px; }
+  .tile .q { width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--axis); font-size: 10px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-2); flex: none; }
+  .tile .value { font-size: 24px; font-weight: 600; margin-top: 2px; }
+  .tile .value small { font-size: 13px; font-weight: 500; color: var(--text-2); margin-left: 4px; }
+  .tile .note { color: var(--text-2); font-size: 11px; margin-top: 2px; }
+  .tile .tooltip { display: none; position: absolute; z-index: 5; left: 0; top: calc(100% + 8px); width: 330px; background: #262626; border: 1px solid rgba(255,255,255,.2);
+                   border-radius: 10px; padding: 12px; font-size: 12px; color: var(--text); box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  .tile:hover .tooltip, .tile.open .tooltip { display: block; }
+  .tile:hover, .tile.open { border-color: rgba(255,255,255,.3); }
+  .tooltip h4 { margin: 0 0 4px; font-size: 13px; }
+  .tooltip p + p { margin-top: 6px; }
+  .tooltip .scale { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 8px; font-size: 11px; color: var(--text-2); text-align: center; }
+  .tooltip .scale span { border-top: 3px solid var(--axis); padding-top: 3px; }
+  .tooltip .scale span.you { border-color: var(--accent); color: var(--text); }
+
+  .two { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; }
+  .three { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; }
+  .legend { display: flex; gap: 14px; color: var(--text-2); font-size: 12px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  svg text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .foot-note { color: var(--text-2); font-size: 11px; margin-top: 6px; }
+  .video { background: #000; border-radius: 8px; aspect-ratio: 9 / 13; display: flex; align-items: center; justify-content: center; position: relative; }
+  .strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .frame { background: #101010; border: 1px solid var(--border); border-radius: 8px; aspect-ratio: 3 / 4; display: flex; align-items: center; justify-content: center; }
+  .cap { margin-top: 6px; font-size: 12px; } .cap b { display: block; } .cap span { color: var(--text-2); }
+  .planned { font-size: 11px; color: #f3d48a; border: 1px solid rgba(243,212,138,.4); border-radius: 999px; padding: 1px 8px; }
+</style>
+</head>
+<body>
+<div class="banner">Design mockup for the next version. All numbers are example data.</div>
+
+<header class="topbar">
+  <div class="brand">Jumping Coach</div>
+  <span class="chip">Athlete <b>Example athlete ▾</b></span>
+  <div class="spacer"></div>
+  <span class="chip"><span class="dot good"></span>Camera <b>connected</b></span>
+  <span class="chip"><span class="dot warning"></span>Insoles <b>not connected</b></span>
+  <button>Record with camera</button>
+  <button class="primary">Upload video</button>
+</header>
+
+<main class="layout">
+  <aside class="side">
+    <section class="card">
+      <div class="card-head"><h2>New jump</h2></div>
+      <div class="drop"><b>Drop a video here</b>or choose a file. Side view, whole body in the picture.</div>
+      <div class="or">or</div>
+      <button style="width:100%">Record with camera</button>
+      <p class="foot-note">The video is analysed on this device. It is not sent anywhere.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Athlete</h2><span class="muted">edit</span></div>
+      <div class="athlete">
+        <div>Height<b>184 cm</b></div><div>Mass<b>78 kg</b></div>
+        <div>Best jump<b>41.2 cm</b></div><div>Jumps<b>14</b></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Jumps</h2><span class="muted">14</span></div>
+      <ul class="list">
+        <li class="current"><span class="num">#14</span><span>15:41</span><span class="val">39.1 cm</span><span class="sub"><span class="type">Approach · two-foot</span> Stay tall on the plant</span></li>
+        <li><span class="num">#13</span><span>15:38</span><span class="val">38.4 cm</span><span class="sub"><span class="type">Approach · two-foot</span> Drive the arms earlier</span></li>
+        <li><span class="num">#12</span><span>15:33</span><span class="val">40.6 cm</span><span class="sub"><span class="type">Approach · one-foot</span> Good jump</span></li>
+        <li><span class="num">#11</span><span>15:28</span><span class="val">31.0 cm</span><span class="sub"><span class="type">Standing</span> Dip deeper and faster</span></li>
+        <li><span class="num">#10</span><span>15:25</span><span class="val">30.2 cm</span><span class="sub"><span class="type">Standing</span> Use your arms</span></li>
+      </ul>
+    </section>
+  </aside>
+
+  <section class="main">
+    <div class="jump-head">
+      <h1>Jump #14</h1>
+      <span class="badge type">Approach jump · two-foot takeoff</span>
+      <span class="muted">detected automatically · 05.12. 15:41</span>
+      <span class="badge"><span class="dot good"></span>Confidence: high</span>
+      <div class="spacer"></div>
+      <button>Compare</button><button>Delete</button>
+    </div>
+
+    <div class="summary">
+      <div class="card hero">
+        <div class="label">Jump height</div>
+        <div class="value">39.1<small>cm</small></div>
+        <div class="note">Rise of the body's centre after takeoff, from 565 ms in the air. Both cameras agree within 1.8 cm.</div>
+      </div>
+      <div class="card tip">
+        <div class="category">Technique cue</div>
+        <div class="title">Stay tall on the plant</div>
+        <div class="text">You sink a lot on your last step and lose the speed from your run-up. Plant with firmer legs and think: quick off the floor.</div>
+        <div class="why">Why: ground contact 0.31 s and knee bend to 118°. Your faster jumps had 0.24 s.</div>
+        <div class="play"><span>▶</span> Play the spoken tip again</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Jumper profile</h2><span class="muted">from the last 6 jumps</span></div>
+        <div class="spectrum"><i></i><em>you</em></div>
+        <div class="ends"><span>Hip and strength driven</span><span>Ankle and elastic</span></div>
+        <div class="facts">
+          <span>Ground contact <b>0.26 s</b> (short)</span>
+          <span>Knee bend on the plant <b>124°</b> (shallow)</span>
+          <span>Hip share of the push <b>38 %</b></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="tiles">
+      <div class="tile"><div class="label">Ground contact time<span class="q">?</span></div><div class="value">0.31<small>s</small></div><div class="note">plant to takeoff</div></div>
+      <div class="tile open"><div class="label">RSI<span class="q">?</span></div><div class="value">1.26<small>m/s</small></div><div class="note">height ÷ contact time</div>
+        <div class="tooltip">
+          <h4>Reactive strength index (RSI)</h4>
+          <p>Jump height divided by the time your feet were on the ground for the last contact. It tells how much height you get per moment on the floor.</p>
+          <p><b>Higher is more explosive.</b> Two athletes who jump equally high: the one who needs less time on the ground has the higher value.</p>
+          <p class="muted">For standing jumps the dashboard shows RSImod instead (height ÷ time from the start of the dip to takeoff). The two are not comparable with each other.</p>
+          <div class="scale"><span>below 1.0<br>build up</span><span class="you">1.0 – 1.5<br>you</span><span>above 1.5<br>very reactive</span></div>
+        </div>
+      </div>
+      <div class="tile"><div class="label">Approach speed<span class="q">?</span></div><div class="value">3.4<small>m/s</small></div><div class="note">last step before the plant</div></div>
+      <div class="tile"><div class="label">Flight time<span class="q">?</span></div><div class="value">565<small>ms</small></div><div class="note">both feet in the air</div></div>
+      <div class="tile"><div class="label">Arm swing<span class="q">?</span></div><div class="value">148<small>°</small></div><div class="note">backswing to takeoff</div></div>
+      <div class="tile"><div class="label">Left / right push<span class="q">?</span></div><div class="value">54 / 46<small>%</small></div><div class="note">needs insoles</div></div>
+    </div>
+
+    <div class="card" style="margin-top:6px">
+      <div class="card-head"><h2>Phases of the jump</h2>
+        <div class="legend"><span><i style="background:var(--s1)"></i>Left foot on the ground</span><span><i style="background:var(--s2)"></i>Right foot on the ground</span></div></div>
+      <svg viewBox="0 0 1100 150" width="100%" role="img" aria-label="Timeline of the jump phases with foot contacts">
+        <!-- phase bar -->
+        <g font-size="12" fill="#efefef">
+          <rect x="40" y="10" width="398" height="28" rx="4" fill="#2a2a2a"/><text x="50" y="29">Approach</text>
+          <rect x="440" y="10" width="118" height="28" rx="4" fill="#3a3a3a"/><text x="450" y="29">Last step</text>
+          <rect x="560" y="10" width="124" height="28" rx="4" fill="#338ced"/><text x="570" y="29" fill="#fff">Plant 0.31 s</text>
+          <rect x="686" y="10" width="226" height="28" rx="4" fill="#2a2a2a"/><text x="696" y="29">Flight 0.57 s</text>
+          <rect x="914" y="10" width="146" height="28" rx="4" fill="#3a3a3a"/><text x="924" y="29">Landing</text>
+        </g>
+        <!-- foot contacts -->
+        <g font-size="11" fill="#9c9c9c"><text x="0" y="68">Left</text><text x="0" y="92">Right</text></g>
+        <g>
+          <rect x="60" y="60" width="90" height="8" rx="4" fill="#338ced"/><rect x="270" y="60" width="86" height="8" rx="4" fill="#338ced"/>
+          <rect x="470" y="60" width="214" height="8" rx="4" fill="#338ced"/><rect x="914" y="60" width="146" height="8" rx="4" fill="#338ced"/>
+          <rect x="165" y="84" width="88" height="8" rx="4" fill="#e76624"/><rect x="372" y="84" width="80" height="8" rx="4" fill="#e76624"/>
+          <rect x="560" y="84" width="126" height="8" rx="4" fill="#e76624"/><rect x="920" y="84" width="140" height="8" rx="4" fill="#e76624"/>
+        </g>
+        <!-- axis -->
+        <g stroke="#474747" stroke-width="1"><line x1="40" y1="112" x2="1060" y2="112"/>
+          <line x1="686" y1="46" x2="686" y2="112"/><line x1="912" y1="46" x2="912" y2="112"/><line x1="560" y1="46" x2="560" y2="112"/></g>
+        <g font-size="11" fill="#9c9c9c" text-anchor="middle">
+          <text x="278" y="128">-1.0 s</text><text x="482" y="128">-0.5 s</text><text x="686" y="128">Takeoff</text><text x="912" y="128">Landing</text><text x="560" y="128">Plant</text>
+        </g>
+      </svg>
+      <p class="foot-note">Foot contacts come from the high-speed camera. With pressure insoles they would be exact, and each bar would also show where under the foot the pressure sits.</p>
+    </div>
+
+    <div class="three">
+      <div class="card">
+        <div class="card-head"><h2>Video</h2><span class="muted">skeleton on · ¼ speed</span></div>
+        <div class="video">
+          <svg viewBox="0 0 180 260" width="62%" aria-label="Placeholder for the video with skeleton">
+            <g stroke-linecap="round" stroke-width="5" fill="none">
+              <path d="M92 70 L88 130" stroke="#ebebeb"/><path d="M92 70 L120 40 L128 14" stroke="#3caaff"/>
+              <path d="M88 130 L104 176 L92 222 L108 232" stroke="#3caaff"/><path d="M88 130 L76 178 L70 224 L84 236" stroke="#ffaa3c"/>
+              <path d="M92 70 L112 48 L116 22" stroke="#ffaa3c"/>
+            </g>
+            <circle cx="96" cy="50" r="11" fill="none" stroke="#ebebeb" stroke-width="4"/>
+          </svg>
+        </div>
+        <p class="foot-note">Full screen keeps the skeleton. Click a curve or a key moment to jump there.</p>
+      </div>
+      <div style="display:grid; gap:16px; align-content:start">
+        <div class="card">
+          <div class="card-head"><h2>Key moments</h2><span class="muted">click to jump there in the video</span></div>
+          <div class="strip">
+            <div><div class="frame muted">picture</div><div class="cap"><b>Last step</b><span>3.4 m/s</span></div></div>
+            <div><div class="frame muted">picture</div><div class="cap"><b>Plant</b><span>both feet down</span></div></div>
+            <div><div class="frame muted">picture</div><div class="cap"><b>Lowest point</b><span>Knee L 118° · R 131°</span></div></div>
+            <div><div class="frame muted">picture</div><div class="cap"><b>Takeoff</b><span>Knee 174° · arms 148°</span></div></div>
+            <div><div class="frame muted">picture</div><div class="cap"><b>Peak</b><span>39.1 cm</span></div></div>
+          </div>
+        </div>
+        <div class="two">
+          <div class="card">
+            <div class="card-head"><h2>Your last 6 jumps of this type</h2><span class="muted">height in cm</span></div>
+            <svg viewBox="0 0 560 170" width="100%" role="img" aria-label="Jump height of the last six jumps with the typical range">
+              <rect x="50" y="52" width="490" height="40" fill="rgba(51,140,237,0.10)"/>
+              <g stroke="#303030" stroke-width="1"><line x1="50" y1="30" x2="540" y2="30"/><line x1="50" y1="72" x2="540" y2="72"/><line x1="50" y1="114" x2="540" y2="114"/></g>
+              <line x1="50" y1="72" x2="540" y2="72" stroke="#474747"/>
+              <g font-size="11" fill="#9c9c9c" text-anchor="end"><text x="42" y="34">42</text><text x="42" y="76">39</text><text x="42" y="118">36</text></g>
+              <g fill="#338ced" stroke="#191919" stroke-width="2">
+                <circle cx="90" cy="98" r="6"/><circle cx="174" cy="80" r="6"/><circle cx="258" cy="60" r="6"/>
+                <circle cx="342" cy="51" r="6"/><circle cx="426" cy="80" r="6"/><circle cx="510" cy="70" r="7" fill="#fff" stroke="#338ced"/>
+              </g>
+              <g font-size="11" fill="#9c9c9c" text-anchor="middle"><text x="90" y="140">#9</text><text x="174" y="140">#10</text><text x="258" y="140">#11</text><text x="342" y="140">#12</text><text x="426" y="140">#13</text><text x="510" y="140" fill="#efefef">#14</text></g>
+              <text x="536" y="46" font-size="11" fill="#9c9c9c" text-anchor="end">typical range</text>
+            </svg>
+            <p class="foot-note">Typical jump: <b style="color:var(--text)">39.0 cm ± 1.4</b>. One jump says little; the tip uses the middle of your last jumps.</p>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Pressure under the feet</h2><span class="planned">needs insoles</span></div>
+            <svg viewBox="0 0 300 170" width="100%" role="img" aria-label="Pressure under the left and right foot at the plant, by zone">
+              <g font-size="11" fill="#9c9c9c" text-anchor="middle"><text x="85" y="14">Left</text><text x="215" y="14">Right</text></g>
+              <g stroke="#191919" stroke-width="2">
+                <path d="M60 30 q25 -12 50 0 l4 44 h-58 z" fill="#9dc8f7"/><path d="M56 76 h58 l-4 36 h-50 z" fill="#338ced"/><path d="M60 114 h50 q0 34 -25 34 q-25 0 -25 -34 z" fill="#1757ac"/>
+                <path d="M190 30 q25 -12 50 0 l4 44 h-58 z" fill="#6aabf1"/><path d="M186 76 h58 l-4 36 h-50 z" fill="#1b64be"/><path d="M190 114 h50 q0 34 -25 34 q-25 0 -25 -34 z" fill="#0e3d7e"/>
+              </g>
+              <g font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600"><text x="85" y="58">62 %</text><text x="215" y="58">55 %</text></g>
+              <g font-size="11" fill="#fff" text-anchor="middle" font-weight="600"><text x="85" y="99">27 %</text><text x="215" y="99">31 %</text><text x="85" y="136">11 %</text><text x="215" y="136">14 %</text></g>
+              <g font-size="10" fill="#9c9c9c"><text x="128" y="56">forefoot</text><text x="128" y="97">midfoot</text><text x="128" y="134">heel</text></g>
+            </svg>
+            <p class="foot-note">Share of the push per zone during the plant. Lighter means more pressure.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,39 @@
+{
+  "created": "2026-12-05T00:20:48",
+  "source": "oak",
+  "device": "OAK-D-LITE",
+  "trigger": "auto",
+  "rotate": 0,
+  "athlete": {
+    "label": "athlete",
+    "body_mass_kg": null,
+    "body_height_m": null
+  },
+  "streams": {
+    "mono": {
+      "frames": 280,
+      "fps": 99.12,
+      "duration_s": 2.815,
+      "t_start": 386.871901,
+      "t_end": 389.686732,
+      "dropped": 0
+    },
+    "color": {
+      "frames": 84,
+      "fps": 29.95,
+      "duration_s": 2.771,
+      "t_start": 386.892596,
+      "t_end": 389.663689,
+      "dropped": 0
+    }
+  },
+  "pose": {
+    "color": {
+      "role": "full",
+      "model": "full",
+      "frames": 84,
+      "found": 84,
+      "ms_per_frame": 40.5
+    }
+  }
+}

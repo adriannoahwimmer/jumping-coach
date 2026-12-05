@@ -1,0 +1,21 @@
+{
+  "status": "no_jump",
+  "message": "No jump found: the movement does not look like a jump.",
+  "refining": false,
+  "athlete": {
+    "id": "miras",
+    "label": "Miras",
+    "body_height_m": 1.81
+  },
+  "streams": {
+    "analysis": "color",
+    "display": "color",
+    "offsets": {
+      "color": 0.0,
+      "mono": 0.009077999999988151
+    },
+    "fps": {
+      "color": 30.0
+    }
+  }
+}

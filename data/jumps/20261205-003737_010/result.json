@@ -1,0 +1,21 @@
+{
+  "status": "no_jump",
+  "message": "No jump found: the feet never left the ground clearly.",
+  "refining": false,
+  "athlete": {
+    "id": null,
+    "label": "athlete",
+    "body_height_m": 1.98
+  },
+  "streams": {
+    "analysis": "color",
+    "display": "color",
+    "offsets": {
+      "color": 0.0,
+      "mono": -0.020361000000093554
+    },
+    "fps": {
+      "color": 30.0
+    }
+  }
+}

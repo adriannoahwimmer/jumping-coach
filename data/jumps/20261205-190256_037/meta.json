@@ -1,0 +1,68 @@
+{
+  "created": "2026-12-05T19:02:59",
+  "source": "oak",
+  "device": "OAK-D-LITE",
+  "trigger": "button",
+  "rotate": 0,
+  "athlete": {
+    "id": "aza",
+    "label": "Aza",
+    "body_mass_kg": 62.0,
+    "body_height_m": 1.72,
+    "reach": null
+  },
+  "streams": {
+    "color": {
+      "frames": 160,
+      "fps": 29.95,
+      "duration_s": 5.308,
+      "t_start": 826.36062,
+      "t_end": 831.6691,
+      "dropped": 0
+    },
+    "mono": {
+      "frames": 528,
+      "fps": 99.12,
+      "duration_s": 5.317,
+      "t_start": 826.364084,
+      "t_end": 831.680986,
+      "dropped": 0
+    }
+  },
+  "coarse": {
+    "color": {
+      "role": "full",
+      "model": "live skeleton",
+      "frames": 40,
+      "found": 39
+    }
+  },
+  "pose": {
+    "color": {
+      "role": "full",
+      "model": "full",
+      "frames": 96,
+      "found": 96,
+      "ms_per_frame": 94.0,
+      "windows": [
+        [
+          826.064,
+          829.564
+        ]
+      ]
+    },
+    "mono": {
+      "role": "flight",
+      "model": "full",
+      "frames": 105,
+      "found": 105,
+      "ms_per_frame": 51.7,
+      "windows": [
+        [
+          827.999,
+          829.064
+        ]
+      ]
+    }
+  }
+}

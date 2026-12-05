@@ -1,0 +1,68 @@
+{
+  "created": "2026-12-05T18:56:04",
+  "source": "oak",
+  "device": "OAK-D-LITE",
+  "trigger": "button",
+  "rotate": 0,
+  "athlete": {
+    "id": "wendelin",
+    "label": "Wendelin",
+    "body_mass_kg": 75.0,
+    "body_height_m": 1.8,
+    "reach": null
+  },
+  "streams": {
+    "color": {
+      "frames": 160,
+      "fps": 29.95,
+      "duration_s": 5.308,
+      "t_start": 411.764994,
+      "t_end": 417.073474,
+      "dropped": 0
+    },
+    "mono": {
+      "frames": 522,
+      "fps": 97.25,
+      "duration_s": 5.357,
+      "t_start": 411.73645,
+      "t_end": 417.09371,
+      "dropped": 10
+    }
+  },
+  "coarse": {
+    "color": {
+      "role": "full",
+      "model": "live skeleton",
+      "frames": 33,
+      "found": 33
+    }
+  },
+  "pose": {
+    "color": {
+      "role": "full",
+      "model": "full",
+      "frames": 98,
+      "found": 97,
+      "ms_per_frame": 92.2,
+      "windows": [
+        [
+          411.535,
+          415.035
+        ]
+      ]
+    },
+    "mono": {
+      "role": "flight",
+      "model": "full",
+      "frames": 105,
+      "found": 105,
+      "ms_per_frame": 46.8,
+      "windows": [
+        [
+          413.443,
+          414.51
+        ]
+      ]
+    }
+  }
+}

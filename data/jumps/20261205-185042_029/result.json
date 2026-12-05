@@ -1,0 +1,717 @@
+{
+  "status": "ok",
+  "message": "",
+  "refining": false,
+  "athlete": {
+    "id": "miras",
+    "label": "Miras",
+    "body_height_m": 1.81
+  },
+  "streams": {
+    "analysis": "color",
+    "display": "color",
+    "offsets": {
+      "color": -2.5713169765485446,
+      "mono": -2.5701209765485515
+    },
+    "fps": {
+      "color": 30.0,
+      "mono": 99.1
+    },
+    "flight": "mono"
+  },
+  "headline": {
+    "key": "flight",
+    "label": "Jump height",
+    "sub": "rise of the body after takeoff",
+    "value": 52.3,
+    "unit": "cm",
+    "note": "Flight time 653 ms, measured with the high-speed camera at 99 pictures per second",
+    "explain": {
+      "what": "How far your body rises after your feet leave the ground. No distance is measured for this, only time: whatever goes up for half the flight comes down for the other half.",
+      "how": "Flight time 653 ms \u2192 9.81 \u00d7 0.653\u00b2 \u00f7 8 = 52.3 cm. Takeoff and landing are the moments both feet leave and touch the floor line, timed with the high-speed camera at 99 pictures per second.",
+      "caveat": "Landing with bent knees makes the flight longer and this number too large.",
+      "span": [
+        0.0,
+        0.653
+      ],
+      "pictures": [
+        "takeoff",
+        "peak",
+        "landing"
+      ]
+    }
+  },
+  "heights": [
+    {
+      "key": "flight",
+      "label": "From flight time",
+      "value": 52.3,
+      "unit": "cm",
+      "text": "rise of the body after takeoff",
+      "explain": {
+        "what": "How far your body rises after your feet leave the ground. No distance is measured for this, only time: whatever goes up for half the flight comes down for the other half.",
+        "how": "Flight time 653 ms \u2192 9.81 \u00d7 0.653\u00b2 \u00f7 8 = 52.3 cm. Takeoff and landing are the moments both feet leave and touch the floor line, timed with the high-speed camera at 99 pictures per second.",
+        "caveat": "Landing with bent knees makes the flight longer and this number too large.",
+        "span": [
+          0.0,
+          0.653
+        ],
+        "pictures": [
+          "takeoff",
+          "peak",
+          "landing"
+        ]
+      }
+    },
+    {
+      "key": "reach",
+      "label": "Reach height (hand)",
+      "value": null,
+      "unit": "cm",
+      "text": "jump reach minus standing reach",
+      "reason": "No standing reach yet: stand still and stretch one hand up before the jump, or measure it once for the profile."
+    },
+    {
+      "key": "hips_flight",
+      "label": "Hips after takeoff",
+      "value": 63.5,
+      "unit": "cm",
+      "text": "hip height at the top minus hip height at takeoff",
+      "explain": {
+        "what": "The same rise the flight time gives, but measured as a distance in the picture. The two should agree within a few centimetres; that is the cross-check.",
+        "how": "Measured in the picture and converted with the entered body height and average body proportions.",
+        "pictures": [
+          "takeoff",
+          "peak"
+        ]
+      }
+    },
+    {
+      "key": "feet",
+      "label": "Feet above the floor",
+      "value": 54.2,
+      "unit": "cm",
+      "text": "lowest point of the feet at the top",
+      "explain": {
+        "what": "How far your feet are off the floor at the top. Pulling the legs up makes this larger without jumping higher.",
+        "how": "Measured in the picture and converted with the entered body height and average body proportions.",
+        "pictures": [
+          "peak"
+        ]
+      }
+    },
+    {
+      "key": "cross",
+      "label": "Flight time, colour camera",
+      "value": 67.3,
+      "unit": "cm",
+      "text": "second camera, same method"
+    }
+  ],
+  "cross_check": {
+    "stream": "color",
+    "label": "colour camera",
+    "jump_height_cm": 67.3,
+    "flight_time_ms": 741
+  },
+  "quality": {
+    "confidence": "low",
+    "flags": [
+      {
+        "key": "toward_camera",
+        "level": "warning",
+        "text": "The athlete moved towards or away from the camera before the jump, so distances in centimetres are less exact. Run in across the picture instead."
+      },
+      {
+        "key": "cameras_disagree",
+        "level": "warning",
+        "text": "The two cameras disagree on the jump height (67.3 cm vs 52.3 cm)."
+      }
+    ]
+  },
+  "events": {
+    "start": -0.8867506058875705,
+    "lowest": -0.13408897654855423,
+    "takeoff": 0.0,
+    "peak": 0.3377203547868106,
+    "landing": 0.7408979273154301,
+    "plant": -0.451
+  },
+  "values": {
+    "is_standing": 0.0,
+    "is_approach": 1.0,
+    "is_one_foot": 0.0,
+    "flight_time_s": 0.6531724440904867,
+    "jump_height_cm": 52.31602389080953,
+    "fps": 29.951777638011333,
+    "ground_contact_s": 0.45126447654854474,
+    "rsi": 1.1593206779967233,
+    "contact_left_s": 0.1507824765485566,
+    "contact_right_s": 0.45126447654854474,
+    "body_height_est_m": 1.81,
+    "hip_rise_flight_cm": 63.502712679541645,
+    "foot_clearance_cm": 54.17520435029803,
+    "cm_depth_cm": 21.634931691338313,
+    "hip_lowest_deg": 126.46891711076672,
+    "knee_lowest_deg": 125.40263116774717,
+    "ankle_lowest_deg": 93.74480992649632,
+    "trunk_lowest_deg": 11.352220991119019,
+    "knee_min_deg": 66.87308807604994,
+    "hip_takeoff_deg": 162.40550802453993,
+    "knee_takeoff_deg": 160.16755666665009,
+    "ankle_takeoff_deg": 116.65695337364184,
+    "arm_takeoff_deg": 125.78932250610536,
+    "hip_peak_velocity_dps": 512.8469078339373,
+    "hip_peak_velocity_time_s": -0.0005429765485587268,
+    "hip_rom_deg": 35.9365909137732,
+    "knee_peak_velocity_dps": 511.5066407545584,
+    "knee_peak_velocity_time_s": -0.0005429765485587268,
+    "knee_rom_deg": 34.76492549890291,
+    "ankle_peak_velocity_dps": 648.5662090191086,
+    "ankle_peak_velocity_time_s": -0.0005429765485587268,
+    "ankle_rom_deg": 22.912143447145525,
+    "hip_share": 0.5082859991858691,
+    "arm_min_deg": -94.92067934684349,
+    "arm_max_deg": 125.69633750393875,
+    "arm_range_deg": 220.61701685078225,
+    "arm_peak_velocity_dps": 971.8463454602888,
+    "arm_peak_velocity_time_s": -0.06731797654855143,
+    "left_visibility": 0.9573248921304333,
+    "left_hip_lowest_deg": 126.46891711076672,
+    "left_hip_takeoff_deg": 162.40550802453993,
+    "left_hip_min_deg": 108.33125387524302,
+    "left_knee_lowest_deg": 125.40263116774717,
+    "left_knee_takeoff_deg": 160.16755666665009,
+    "left_knee_min_deg": 66.87308807604994,
+    "left_ankle_lowest_deg": 93.74480992649632,
+    "left_ankle_takeoff_deg": 116.65695337364184,
+    "left_ankle_min_deg": 80.28046988184161,
+    "left_arm_takeoff_deg": 125.78932250610536,
+    "left_arm_min_deg": -94.92067934684349,
+    "left_arm_range_deg": 220.61701685078225,
+    "right_visibility": 0.6870174850622306,
+    "right_hip_lowest_deg": 134.83970460203818,
+    "right_hip_takeoff_deg": 164.50388352190677,
+    "right_hip_min_deg": 120.77839729924327,
+    "right_knee_lowest_deg": 130.24821065447674,
+    "right_knee_takeoff_deg": 157.10398281238122,
+    "right_knee_min_deg": 125.86031668695924,
+    "right_ankle_lowest_deg": 107.3149683979196,
+    "right_ankle_takeoff_deg": 102.32412216273327,
+    "right_ankle_min_deg": 90.89483086209061,
+    "right_arm_takeoff_deg": 134.82840928366642,
+    "right_arm_min_deg": -124.41856960948029,
+    "right_arm_range_deg": 259.2323910327363,
+    "knee_landing_deg": 149.9166619683536,
+    "landing_knee_bend_deg": 10.250894698296491,
+    "approach_travel_body": 0.4246440418020958,
+    "flight_travel_body": 0.30060031155768696,
+    "flight_distance_cm": 54.40865639194134,
+    "approach_speed_ms": 0.6190505029566151,
+    "side_on_ratio": 0.3095225387414527,
+    "side_view": 1.0,
+    "profile_index": -0.5297274582004717,
+    "quality_low": 1.0
+  },
+  "analysis": {
+    "t_takeoff_abs": 94.95945697654855,
+    "t_landing_abs": 95.70035490386398,
+    "t_window_abs": [
+      93.95945697654855,
+      95.70035490386398
+    ],
+    "side": "left",
+    "facing": "left",
+    "px_per_m": 257.74077545515865,
+    "scale_source": "body height",
+    "fit_r2": 0.9553320742383031,
+    "fit_used": true,
+    "flight_time_cross_s": 0.7134398262513741
+  },
+  "jump": {
+    "type": "approach_two",
+    "label": "Approach jump \u00b7 two-foot takeoff",
+    "takeoff_feet": "both",
+    "takeoff_feet_label": "both feet",
+    "why": "The hips travelled 42 % of the body height in the second before takeoff and the athlete came towards the camera, and a foot was planted 451 ms before takeoff."
+  },
+  "phases": {
+    "t0": -1.351,
+    "t1": 1.191,
+    "segments": [
+      {
+        "key": "approach",
+        "label": "Approach",
+        "from": -1.351,
+        "to": -0.451
+      },
+      {
+        "key": "dip",
+        "label": "Plant and dip",
+        "from": -0.451,
+        "to": -0.134
+      },
+      {
+        "key": "push",
+        "label": "Push",
+        "from": -0.134,
+        "to": 0.0
+      },
+      {
+        "key": "flight",
+        "label": "Flight",
+        "from": 0.0,
+        "to": 0.741
+      },
+      {
+        "key": "landing",
+        "label": "Landing",
+        "from": 0.741,
+        "to": 1.191
+      }
+    ],
+    "feet": {
+      "left": [
+        [
+          -1.351,
+          -0.418
+        ],
+        [
+          -0.151,
+          0.016
+        ],
+        [
+          0.751,
+          1.051
+        ],
+        [
+          1.151,
+          1.191
+        ]
+      ],
+      "right": [
+        [
+          -1.351,
+          -0.752
+        ],
+        [
+          -0.451,
+          0.016
+        ],
+        [
+          0.751,
+          1.191
+        ]
+      ]
+    },
+    "resolution_ms": 33
+  },
+  "metrics": [
+    {
+      "key": "ground_contact",
+      "label": "Ground contact time",
+      "value": 451,
+      "unit": "ms",
+      "note": "plant to takeoff",
+      "explain": {
+        "what": "How long you were on the ground for the jump: from planting the first foot until both feet left the floor. Short contact with the same height means a more elastic, reactive jump.",
+        "how": "Plant -0.45 s, takeoff 0.00 s \u2192 451 ms. left foot 151 ms \u00b7 right foot 451 ms.",
+        "caveat": "A foot counts as down while it is low and not moving. Measured at 30 pictures per second, so \u00b133 ms.",
+        "span": [
+          -0.451,
+          0.0
+        ],
+        "pictures": [
+          "plant",
+          "takeoff"
+        ]
+      }
+    },
+    {
+      "key": "rsi",
+      "label": "RSI",
+      "value": 1.16,
+      "unit": "m/s",
+      "note": "jump height \u00f7 ground contact time",
+      "explain": {
+        "what": "Reactive strength index: how much height you get per second on the ground. Higher is better; it rises when you jump higher or leave the ground faster.",
+        "how": "52.3 cm \u00f7 451 ms = 1.16 m/s (height from flight time).",
+        "caveat": "Only comparable between jumps of the same type.",
+        "pictures": [
+          "plant",
+          "takeoff"
+        ]
+      }
+    },
+    {
+      "key": "approach_speed",
+      "label": "Approach speed",
+      "value": 0.6,
+      "unit": "m/s",
+      "note": "before the plant",
+      "explain": {
+        "what": "How fast your hips travelled across the picture in the 0.4 s before you planted for the jump.",
+        "how": "Hip travel in the picture, converted with the entered body height and average body proportions.",
+        "caveat": "Only movement across the picture is seen. Running towards the camera is not measured.",
+        "span": [
+          -0.901,
+          -0.501
+        ],
+        "pictures": [
+          "approach",
+          "plant"
+        ]
+      }
+    },
+    {
+      "key": "flight_time",
+      "label": "Flight time",
+      "value": 653,
+      "unit": "ms",
+      "note": "both feet off the ground",
+      "explain": {
+        "what": "Time between leaving the ground and touching it again.",
+        "how": "A parabola is fitted to the lowest point of the feet during the flight; where it meets the floor line is takeoff and landing. Timed with the high-speed camera at 99 pictures per second.",
+        "span": [
+          0.0,
+          0.653
+        ],
+        "pictures": [
+          "takeoff",
+          "landing"
+        ]
+      }
+    },
+    {
+      "key": "distance",
+      "label": "Horizontal distance",
+      "value": 54,
+      "unit": "cm",
+      "note": "takeoff to landing",
+      "explain": {
+        "what": "How far you travelled across the picture while in the air.",
+        "how": "Hip position at landing minus hip position at takeoff, converted with the entered body height and average body proportions.",
+        "caveat": "Only movement across the picture is seen.",
+        "span": [
+          0.0,
+          0.653
+        ],
+        "pictures": [
+          "landing"
+        ]
+      }
+    },
+    {
+      "key": "feet_contact",
+      "label": "Foot contact left / right",
+      "value": "151 / 451",
+      "unit": "ms",
+      "note": "both feet",
+      "explain": {
+        "what": "Ground contact of each foot before takeoff. A foot with \u201c\u2013\u201d was lifted before takeoff (free leg) or was already standing when the clip started.",
+        "caveat": "Left and right are the model's guess and can be swapped in a side view. Push force per foot needs the pressure insoles.",
+        "pictures": [
+          "plant",
+          "takeoff"
+        ]
+      }
+    },
+    {
+      "key": "arm_swing",
+      "label": "Arm swing",
+      "value": 221,
+      "unit": "\u00b0",
+      "note": "from backswing to takeoff",
+      "explain": {
+        "what": "How far the upper arm (camera side) swings from its rearmost point until takeoff.",
+        "how": "From -95\u00b0 to 126\u00b0 relative to the trunk (0\u00b0 hanging down, 90\u00b0 horizontal in front, 180\u00b0 overhead).",
+        "pictures": [
+          "lowest",
+          "takeoff"
+        ]
+      }
+    },
+    {
+      "key": "arm_takeoff",
+      "label": "Arms at takeoff",
+      "value": 126,
+      "unit": "\u00b0",
+      "note": "90\u00b0 horizontal, 180\u00b0 overhead",
+      "explain": {
+        "what": "Where the upper arm is the moment you leave the ground. High arms at takeoff pull the body up.",
+        "pictures": [
+          "takeoff"
+        ]
+      }
+    },
+    {
+      "key": "knee_min",
+      "label": "Deepest knee angle",
+      "value": 67,
+      "unit": "\u00b0",
+      "note": "180\u00b0 is a straight leg",
+      "explain": {
+        "what": "The smallest knee angle (camera side) during the dip before the jump.",
+        "pictures": [
+          "lowest"
+        ]
+      }
+    },
+    {
+      "key": "cm_depth",
+      "label": "Dip depth",
+      "value": 22,
+      "unit": "cm",
+      "note": "how far the hips dropped",
+      "explain": {
+        "what": "How far the hips went down before the push, relative to their height just before the dip.",
+        "how": "Measured in the picture and converted with the entered body height and average body proportions.",
+        "pictures": [
+          "lowest"
+        ]
+      }
+    },
+    {
+      "key": "hip_share",
+      "label": "Hip share of the push",
+      "value": 51,
+      "unit": "%",
+      "note": "hip part of hip + knee extension",
+      "explain": {
+        "what": "How much of the leg extension from the lowest point to takeoff comes from the hip joint rather than the knee.",
+        "how": "Hip opened 36\u00b0, knee opened 35\u00b0.",
+        "pictures": [
+          "lowest",
+          "takeoff"
+        ]
+      }
+    },
+    {
+      "key": "time_to_takeoff",
+      "label": "Time to takeoff",
+      "value": null,
+      "unit": "s",
+      "note": "first dip to leaving the ground",
+      "reason": "Approach jump: there is no moment of standing still to start the clock from. Ground contact time is the matching number.",
+      "explain": {
+        "what": "From the first downward movement of the hips until the feet leave the ground (standing jumps).",
+        "pictures": [
+          "start",
+          "takeoff"
+        ]
+      }
+    },
+    {
+      "key": "rsi_mod",
+      "label": "RSImod",
+      "value": null,
+      "unit": "m/s",
+      "note": "jump height \u00f7 time to takeoff",
+      "reason": "Approach jump: there is no moment of standing still to start the clock from. Ground contact time is the matching number.",
+      "explain": {
+        "what": "Jump height divided by time to takeoff, for jumps from standing."
+      }
+    }
+  ],
+  "joints": {
+    "sides": {
+      "left": {
+        "state": "camera side",
+        "visibility": 0.96
+      },
+      "right": {
+        "state": "far side, partly hidden: estimated by the model",
+        "visibility": 0.69
+      }
+    },
+    "note": "Angles are measured in the picture. The far side is partly hidden behind the body; its values are the model's estimate.",
+    "columns": [
+      "Deepest",
+      "At takeoff"
+    ],
+    "rows": [
+      {
+        "label": "Hip",
+        "left": [
+          "108\u00b0",
+          "162\u00b0"
+        ],
+        "right": [
+          "121\u00b0",
+          "165\u00b0"
+        ]
+      },
+      {
+        "label": "Knee",
+        "left": [
+          "67\u00b0",
+          "160\u00b0"
+        ],
+        "right": [
+          "126\u00b0",
+          "157\u00b0"
+        ]
+      },
+      {
+        "label": "Ankle",
+        "left": [
+          "80\u00b0",
+          "117\u00b0"
+        ],
+        "right": [
+          "91\u00b0",
+          "102\u00b0"
+        ]
+      },
+      {
+        "label": "Arm (backswing / takeoff)",
+        "left": [
+          "-95\u00b0",
+          "126\u00b0"
+        ],
+        "right": [
+          "-124\u00b0",
+          "135\u00b0"
+        ]
+      }
+    ]
+  },
+  "table": {
+    "columns": [
+      "Lowest point",
+      "Takeoff",
+      "Fastest extension"
+    ],
+    "rows": [
+      {
+        "label": "Hip",
+        "values": [
+          "126\u00b0",
+          "162\u00b0",
+          "513 \u00b0/s"
+        ]
+      },
+      {
+        "label": "Knee",
+        "values": [
+          "125\u00b0",
+          "160\u00b0",
+          "512 \u00b0/s"
+        ]
+      },
+      {
+        "label": "Ankle",
+        "values": [
+          "94\u00b0",
+          "117\u00b0",
+          "649 \u00b0/s"
+        ]
+      },
+      {
+        "label": "Arm",
+        "values": [
+          "-95\u00b0 (backswing)",
+          "126\u00b0",
+          "972 \u00b0/s"
+        ]
+      }
+    ]
+  },
+  "profile": {
+    "index": -0.5297274582004717,
+    "label": "hip and strength driven",
+    "parts": [
+      {
+        "key": "depth",
+        "label": "Depth of the dip",
+        "score": -1.0,
+        "text": "deepest knee angle 67\u00b0"
+      },
+      {
+        "key": "time",
+        "label": "Time on the ground",
+        "score": -0.5063223827427236,
+        "text": "ground contact 451 ms"
+      },
+      {
+        "key": "hips",
+        "label": "Hip share of the push",
+        "score": -0.08285999185869143,
+        "text": "hips do 51 % of the leg extension"
+      }
+    ],
+    "confidence": "medium",
+    "position": 24,
+    "note": "A rule of thumb from this one jump, not a validated test. It gets more meaningful over several jumps of the same type."
+  },
+  "series_file": "series.json",
+  "keyframes": [
+    {
+      "key": "approach",
+      "name": "Approach",
+      "file": "key_approach.jpg",
+      "t": -0.851,
+      "lines": [
+        "0.6 m/s"
+      ]
+    },
+    {
+      "key": "plant",
+      "name": "Plant",
+      "file": "key_plant.jpg",
+      "t": -0.451,
+      "lines": [
+        "First foot down, 451 ms before takeoff"
+      ]
+    },
+    {
+      "key": "lowest",
+      "name": "Lowest point",
+      "file": "key_lowest.jpg",
+      "t": -0.134,
+      "lines": [
+        "Knee 125\u00b0, hip 126\u00b0",
+        "Hips 22 cm down"
+      ]
+    },
+    {
+      "key": "takeoff",
+      "name": "Takeoff",
+      "file": "key_takeoff.jpg",
+      "t": 0.0,
+      "lines": [
+        "Knee 160\u00b0, hip 162\u00b0",
+        "Arms 126\u00b0"
+      ]
+    },
+    {
+      "key": "peak",
+      "name": "Peak",
+      "file": "key_peak.jpg",
+      "t": 0.338,
+      "lines": [
+        "52.3 cm (from flight time)"
+      ]
+    },
+    {
+      "key": "landing",
+      "name": "Landing",
+      "file": "key_landing.jpg",
+      "t": 0.741,
+      "lines": [
+        "54 cm from the takeoff spot",
+        "Knee 150\u00b0"
+      ]
+    }
+  ],
+  "tip": {
+    "id": "retry_view",
+    "category": "retry",
+    "category_label": "Repeat the jump",
+    "title": "Let's do that one again",
+    "text": "I could not see that jump clearly. Keep your whole body in the picture, jump across the picture and not towards the camera, and go again.",
+    "why": "The measurement of this jump is not trustworthy.",
+    "source": "template"
+  }
+}

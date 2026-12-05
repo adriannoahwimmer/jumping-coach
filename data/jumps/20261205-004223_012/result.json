@@ -1,0 +1,22 @@
+{
+  "status": "no_jump",
+  "message": "No jump found: the clip starts in the middle of the jump.",
+  "refining": false,
+  "athlete": {
+    "id": null,
+    "label": "athlete",
+    "body_height_m": 1.98
+  },
+  "streams": {
+    "analysis": "color",
+    "display": "color",
+    "offsets": {
+      "color": 0.0,
+      "mono": -0.01807099999999906
+    },
+    "fps": {
+      "color": 30.0,
+      "mono": 99.1
+    }
+  }
+}
