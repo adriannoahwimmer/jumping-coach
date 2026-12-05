@@ -302,3 +302,29 @@ select, .athlete-form input {
   .summary, .summary.three, .media { grid-template-columns: 1fr; }
 }
 @media (max-width: 700px) { .side { grid-template-columns: 1fr; } }
+
+/* Steps in the live card: athlete, 1 calibration, 2 jump */
+.step { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.step-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.step-num {
+  width: 20px; height: 20px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600;
+}
+.step-name { font-weight: 600; font-size: 13px; }
+.step-state { margin-left: auto; color: var(--text-2); font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+.step-text { color: var(--text-2); font-size: 12px; line-height: 1.45; margin-top: 8px; }
+.step-text b { color: var(--text); font-weight: 600; }
+.step .controls:first-of-type { margin-top: 0; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* An estimated height looks different from a measured one */
+.hero.estimate .hero-main .value { color: var(--text-2); }
+.hero .approx { font-size: 0.55em; margin-right: 6px; color: var(--text-2); vertical-align: 0.25em; }
+.flag.other { opacity: 0.62; }
+.flag b { font-weight: 600; color: var(--text); }
+.tile .warn, .badge .warn {
+  display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%;
+  background: var(--warning); color: #111; font-size: 11px; font-weight: 700; margin-right: 4px;
+}
+.popover .row.careful .k { color: var(--warning); }
+.badge[data-explain] { cursor: help; }

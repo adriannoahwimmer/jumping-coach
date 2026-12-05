@@ -223,6 +223,9 @@ def create_app(engine: Engine) -> FastAPI:
 
     @app.post("/api/record")
     def record(request: RecordRequest):
+        # The athlete comes first: without the body height nothing can be measured in centimetres.
+        if not athletes.snapshot(settings=engine.settings).get("body_height_m"):
+            raise HTTPException(409, "Choose the athlete first: name, height and weight.")
         if request.mode == "last":
             ok = engine.save_last(min(max(request.seconds, 1.0), engine.settings.recording.buffer_seconds - 0.5))
         elif request.mode == "reach":

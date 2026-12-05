@@ -29,53 +29,66 @@
           <img id="live-img" src="/live.mjpg" alt="Live camera picture with skeleton">
           <div class="countdown" id="countdown" hidden></div>
         </div>
-        <div class="controls">
-          <button class="primary" id="btn-record">Record jump</button>
-          <button id="btn-last" title="Save the last 8 seconds the camera has seen; the jump is found in the clip">Save last 8 s</button>
-          <button id="btn-last-long" title="Save the last 15 seconds, for example standing reach and then the jump">Save last 15 s</button>
-        </div>
-        <div class="controls">
-          <button id="btn-upload" title="Analyse a video file, for example from a phone">Upload video</button>
-          <input type="file" id="upload-file" accept="video/*,.mp4,.mov,.m4v,.avi,.mkv,.webm" hidden>
-          <span class="muted small" id="upload-state"></span>
-        </div>
-        <div class="controls minor">
-          <label class="switch" title="Save a clip automatically when a jump is seen">
-            <input type="checkbox" id="auto-trigger"> <span>Detect jumps automatically</span>
-          </label>
-          <button class="ghost" id="btn-rotate" title="Rotate the camera picture by 90°">Rotate 90°</button>
-        </div>
-        <div class="controls minor">
-          <label class="switch" title="Say the jump height and the tip through the speaker after every new jump">
-            <input type="checkbox" id="voice-on"> <span>Speak the result</span>
-          </label>
-          <span class="muted small" id="voice-state"></span>
-        </div>
-      </section>
-
-      <section class="card athlete-card">
-        <div class="card-head">
-          <h2>Athlete</h2>
-          <span class="muted small">every new jump is stored for this athlete</span>
-        </div>
-        <div class="athlete-row">
-          <select id="athlete-select" aria-label="Who is jumping"></select>
-          <button class="ghost" id="btn-athlete-new">New</button>
-          <button class="ghost" id="btn-athlete-edit">Edit</button>
-        </div>
-        <form class="athlete-form" id="athlete-form" hidden>
-          <label>Name <input type="text" id="athlete-name" maxlength="40" required></label>
-          <label>Height <input type="number" id="athlete-height" min="100" max="250" step="1" placeholder="cm"> cm</label>
-          <label>Mass <input type="number" id="athlete-mass" min="20" max="250" step="0.5" placeholder="kg"> kg</label>
-          <div class="controls">
-            <button class="primary" type="submit">Save</button>
-            <button type="button" id="btn-athlete-cancel">Cancel</button>
-            <button type="button" class="ghost" id="btn-athlete-delete">Delete profile</button>
+        <div class="step" id="step-athlete">
+          <div class="step-head">
+            <span class="step-name">Athlete</span>
+            <span class="step-state" id="athlete-state"></span>
           </div>
-        </form>
-        <div class="athlete-facts" id="athlete-facts"></div>
-        <div class="controls">
-          <button id="btn-reach" title="Counts down 3 s, then records 3 s: stand still with one hand stretched up">Measure standing reach</button>
+          <div class="athlete-row">
+            <select id="athlete-select" aria-label="Who is jumping"></select>
+            <button class="ghost" id="btn-athlete-new">New</button>
+            <button class="ghost" id="btn-athlete-edit">Edit</button>
+          </div>
+          <form class="athlete-form" id="athlete-form" hidden>
+            <label>Name <input type="text" id="athlete-name" maxlength="40" required></label>
+            <label>Height <input type="number" id="athlete-height" min="100" max="250" step="1" placeholder="cm" required> cm</label>
+            <label>Weight <input type="number" id="athlete-mass" min="20" max="250" step="0.5" placeholder="kg" required> kg</label>
+            <div class="controls">
+              <button class="primary" type="submit">Save</button>
+              <button type="button" id="btn-athlete-cancel">Cancel</button>
+              <button type="button" class="ghost" id="btn-athlete-delete">Delete profile</button>
+            </div>
+          </form>
+          <div class="athlete-facts" id="athlete-facts"></div>
+        </div>
+
+        <div class="step" id="step-calibration">
+          <div class="step-head">
+            <span class="step-num">1</span><span class="step-name">Calibration: standing reach</span>
+            <span class="step-state" id="calibration-state"></span>
+          </div>
+          <div class="step-text" id="calibration-text"></div>
+          <div class="controls">
+            <button id="btn-reach" title="Counts down 3 s, then records 3 s">Measure standing reach</button>
+          </div>
+        </div>
+
+        <div class="step" id="step-jump">
+          <div class="step-head">
+            <span class="step-num">2</span><span class="step-name">Jump</span>
+            <span class="step-state" id="jump-state"></span>
+          </div>
+          <div class="controls">
+            <button class="primary" id="btn-record" title="Counts down 3 s, then records 5 s">Record jump</button>
+            <button id="btn-last" title="Save the last 8 seconds the camera has seen; the jump is found in the clip">Save last 8 s</button>
+            <button id="btn-last-long" title="Save the last 15 seconds; the jump is found in the clip">Save last 15 s</button>
+            <button id="btn-upload" title="Analyse a video file, for example from a phone">Upload video</button>
+            <input type="file" id="upload-file" accept="video/*,.mp4,.mov,.m4v,.avi,.mkv,.webm" hidden>
+          </div>
+          <div class="step-text" id="jump-text"></div>
+          <div class="muted small" id="upload-state"></div>
+          <div class="controls minor">
+            <label class="switch" title="Save a clip automatically when a jump is seen">
+              <input type="checkbox" id="auto-trigger"> <span>Detect jumps automatically</span>
+            </label>
+            <button class="ghost" id="btn-rotate" title="Rotate the camera picture by 90°: upright gives more room above the head">Rotate 90°</button>
+          </div>
+          <div class="controls minor">
+            <label class="switch" title="Say the jump height and the tip through the speaker after every new jump">
+              <input type="checkbox" id="voice-on"> <span>Speak the result</span>
+            </label>
+            <span class="muted small" id="voice-state"></span>
+          </div>
         </div>
       </section>
 

@@ -505,5 +505,11 @@ class Engine:
             return
         calibration = (result.get("reach") or {}).get("calibration")
         athlete_id = (pipeline.read_meta(folder).get("athlete") or {}).get("id")
-        if calibration and athlete_id and athletes.set_reach(athlete_id, calibration, folder.name):
+        if not calibration or not athlete_id:
+            return
+        # Analysing an old clip again must not replace a calibration measured after it.
+        stored = (athletes.snapshot(athlete_id, settings=self.settings).get("reach") or {}).get("jump_id")
+        if stored and stored > folder.name:
+            return
+        if athletes.set_reach(athlete_id, calibration, folder.name):
             self.emit({"type": "athletes"})

@@ -89,8 +89,7 @@ function renderStatus(s) {
     : s.pose_error ? "skeleton model not loaded" : "";
   $("#live-state").textContent = liveState;
   $("#live-state").title = s.camera_error || s.pose_error || "";
-  $("#btn-record").disabled = s.state !== "idle";
-  $("#btn-reach").disabled = s.state !== "idle";
+  updateButtons();
   const auto = $("#auto-trigger");
   if (document.activeElement !== auto) auto.checked = !!s.auto_trigger;
   renderVoice(s.voice);
@@ -117,7 +116,7 @@ function showCountdown(msg) {
   if (msg.n > 0) { el.className = "countdown"; el.textContent = msg.n; }
   else {
     el.className = "countdown rec";
-    el.textContent = msg.trigger === "reach" ? "Recording: stand still, one hand stretched up" : "Recording: jump now";
+    el.textContent = msg.trigger === "reach" ? "Hold still: feet flat, one hand as high as you can" : "Recording: jump now";
   }
 }
 
@@ -125,6 +124,24 @@ function showCountdown(msg) {
 
 const athleteById = (id) => state.athletes.athletes.find((a) => a.id === id) || null;
 const currentAthlete = () => athleteById(state.athletes.current);
+
+const HEIGHT_KINDS = { reach: "at the hand", hips: "at the hips", flight: "flight-time estimate" };
+const EYE_HEIGHT = 0.936;                      // eye height / body height, as in the analysis
+
+// The athlete must be known before anything is recorded: the body height turns pixels into centimetres.
+const athleteReady = () => { const a = currentAthlete(); return !!(a && a.body_height_m); };
+
+function updateButtons() {
+  const idle = !state.status || state.status.state === "idle";
+  const ready = athleteReady();
+  $("#btn-reach").disabled = !idle || !ready;
+  $("#btn-record").disabled = !idle || !ready;
+  for (const id of ["#btn-last", "#btn-last-long", "#btn-upload"]) $(id).disabled = !ready;
+}
+
+function stepState(el, level, text) {
+  el.innerHTML = `<span class="dot ${level}"></span>${esc(text)}`;
+}
 
 function renderAthletes() {
   const select = $("#athlete-select");
@@ -136,26 +153,58 @@ function renderAthletes() {
   $("#btn-athlete-edit").disabled = !list.length;
   const a = currentAthlete();
   const facts = [];
+  const complete = !!(a && a.body_height_m && a.body_mass_kg);
   if (!a) {
-    facts.push(`<div class="hint">Create an athlete with name and body height. The height turns pixels into centimetres.</div>`);
+    stepState($("#athlete-state"), "critical", "choose first");
+    facts.push(`<div class="hint">Press <b>New</b> and enter name, height and weight. Without the body height nothing can be
+      measured in centimetres.</div>`);
   } else {
-    facts.push(`<div><span class="muted">Height</span> <b>${a.body_height_m ? Math.round(a.body_height_m * 100) + " cm" : "not entered"}</b>
-      ${a.body_mass_kg ? `<span class="muted"> · Mass</span> <b>${esc(a.body_mass_kg)} kg</b>` : ""}</div>`);
-    if (a.reach && a.reach.standing_reach_cm) {
-      facts.push(`<div><span class="muted">Standing reach</span> <b>${Math.round(a.reach.standing_reach_cm)} cm</b>
-        <span class="muted small">measured ${esc((a.reach.measured || "").replace("T", " ").slice(5, 16))}</span></div>`);
-    } else {
-      facts.push(`<div class="hint">No standing reach yet. Measure it once, and every jump with a raised hand shows the
-        reach height.${a.body_height_m ? "" : " Enter the body height first."}</div>`);
-    }
-    const own = state.jumps.filter((j) => j.status === "ok" && j.athlete && j.athlete.id === a.id && j.numbers.jump_height_cm !== null);
-    if (own.length) {
-      const heights = own.map((j) => j.numbers.jump_height_cm);
-      facts.push(`<div><span class="muted">${own.length} jump${own.length > 1 ? "s" : ""} · typical</span>
-        <b>${median(heights).toFixed(1)} cm</b> <span class="muted small">(${Math.min(...heights).toFixed(0)}–${Math.max(...heights).toFixed(0)} cm, flight time)</span></div>`);
+    stepState($("#athlete-state"), complete ? "good" : "warning", complete ? "chosen" : "incomplete");
+    facts.push(`<div><span class="muted">Height</span> <b>${a.body_height_m ? Math.round(a.body_height_m * 100) + " cm" : "missing"}</b>
+      <span class="muted"> · Weight</span> <b>${a.body_mass_kg ? esc(a.body_mass_kg) + " kg" : "missing"}</b></div>`);
+    if (!complete) facts.push(`<div class="hint">Press <b>Edit</b> and enter the missing value.</div>`);
+    const own = state.jumps.filter((j) => j.status === "ok" && j.athlete && j.athlete.id === a.id && j.headline && j.headline.value !== null);
+    const kind = ["reach", "hips", "flight"].find((k) => own.some((j) => j.headline.key === k));
+    if (kind) {
+      const values = own.filter((j) => j.headline.key === kind).map((j) => j.headline.value);
+      facts.push(`<div><span class="muted">${values.length} jump${values.length > 1 ? "s" : ""} ${HEIGHT_KINDS[kind]} · best</span>
+        <b>${Math.max(...values).toFixed(1)} cm</b> <span class="muted small">typical ${median(values).toFixed(1)} cm</span></div>`);
     }
   }
   $("#athlete-facts").innerHTML = facts.join("");
+
+  // Step 1: calibration
+  const reach = a && a.reach && a.reach.standing_reach_cm ? a.reach : null;
+  const button = $("#btn-reach");
+  if (reach) {
+    const hips = reach.hip_ratio && a.body_height_m ? Math.round(100 * reach.hip_ratio * EYE_HEIGHT * a.body_height_m) : null;
+    stepState($("#calibration-state"), "good", "done");
+    $("#calibration-text").innerHTML = `Standing reach <b>${Math.round(reach.standing_reach_cm)} cm</b>${hips ? ` · hips <b>${hips} cm</b>` : ""}
+      <span class="muted small">measured ${esc((reach.measured || "").replace("T", " ").slice(5, 16))}</span>`;
+    button.textContent = "Measure again";
+    button.classList.remove("primary");
+  } else {
+    stepState($("#calibration-state"), a ? "warning" : "", a ? "not done yet" : "");
+    $("#calibration-text").innerHTML = `Stand side-on to the camera, <b>flat on both feet</b> (not on your toes), and stretch
+      <b>one hand up as high as you can</b>. After the countdown hold still for 3 seconds. Whole body and hand must be in the picture.`;
+    button.textContent = "Measure standing reach";
+    button.classList.toggle("primary", !!a);
+  }
+  $("#btn-record").classList.toggle("primary", !!reach || !a);
+
+  // Step 2: jump
+  if (!athleteReady()) {
+    stepState($("#jump-state"), "", "");
+    $("#jump-text").textContent = "Choose the athlete first.";
+  } else if (reach) {
+    stepState($("#jump-state"), "good", "height measured at the hand");
+    $("#jump-text").innerHTML = `Jump and <b>reach up with one hand</b> at the top. The hand must stay in the picture.`;
+  } else {
+    stepState($("#jump-state"), "warning", "height only estimated");
+    $("#jump-text").innerHTML = `Without the calibration the jump height is only an estimate from the flight time
+      (jumps from standing: measured at the hips).`;
+  }
+  updateButtons();
 }
 
 async function refreshAthletes() {
@@ -177,7 +226,8 @@ function openAthleteForm(athlete) {
 /* ---------- history ---------- */
 
 function headlineText(h) {
-  return h && h.value !== undefined && h.value !== null ? `${h.value} ${h.unit || ""}` : "";
+  if (!h || h.value === undefined || h.value === null) return "";
+  return `${h.measured === false ? "≈ " : ""}${h.value} ${h.unit || ""}`;      // ≈ : estimated, not measured
 }
 
 function shownJumps() {
@@ -227,7 +277,7 @@ async function refreshJumps(selectId) {
 
 /* ---------- explanations on hover ---------- */
 
-function explainHtml(title, value, e, reason) {
+function explainHtml(title, value, e, reason, careful) {
   e = e || {};
   const pictures = (e.pictures || []).map((key) => {
     const frame = ((state.detail.result || {}).keyframes || []).find((k) => k.key === key);
@@ -244,6 +294,7 @@ function explainHtml(title, value, e, reason) {
     ${e.how ? `<div class="row"><span class="k">How</span><span>${esc(e.how)}</span></div>` : ""}
     ${span}
     ${e.caveat ? `<div class="row"><span class="k">Note</span><span>${esc(e.caveat)}</span></div>` : ""}
+    ${(careful || []).map((text) => `<div class="row careful"><span class="k">Careful</span><span>${esc(text)}</span></div>`).join("")}
     ${pictures ? `<div class="pop-pictures">${pictures}</div>` : ""}`;
 }
 
@@ -372,7 +423,7 @@ function availableStreams() {
 function heightsHtml(r) {
   const rows = (r.heights || []).filter((h) => h.key !== (r.headline || {}).key);
   if (!rows.length) return "";
-  return `<div class="heights"><div class="heights-head">The other ways to measure it</div>${rows.map((h) => {
+  return `<div class="heights"><div class="heights-head">Other ways to look at the height</div>${rows.map((h) => {
     const id = `height:${h.key}`;
     state.explains[id] = explainHtml(h.label, h.value === null ? "" : `${h.value} ${h.unit}`, h.explain, h.reason);
     return `<div class="height-row" tabindex="0" data-explain="${esc(id)}">
@@ -438,29 +489,31 @@ function jointsHtml(r) {
 }
 
 function comparisonHtml(d, r) {
+  const h = r.headline || {};
+  if (h.value === null || h.value === undefined) return "";
   const who = d.athlete && d.athlete.id;
-  const mine = state.jumps.filter((j) => j.status === "ok" && j.numbers.jump_height_cm !== null
-    && j.jump_type === d.jump_type && who && j.athlete && j.athlete.id === who);
-  const all = state.jumps.filter((j) => j.status === "ok" && j.numbers.jump_height_cm !== null);
-  if (mine.length < 2 && all.length < 3) return "";
-  const own = d.numbers.jump_height_cm;
+  const kindText = HEIGHT_KINDS[h.key] || "";
+  // Heights obtained in different ways are different quantities and are not mixed.
+  const same = state.jumps.filter((j) => j.status === "ok" && j.headline && j.headline.key === h.key && j.headline.value !== null);
+  const mine = same.filter((j) => j.jump_type === d.jump_type && who && j.athlete && j.athlete.id === who);
+  if (mine.length < 2 && same.length < 3) return "";
   const parts = [];
   if (mine.length >= 2) {
-    const heights = mine.map((j) => j.numbers.jump_height_cm);
+    const heights = mine.map((j) => j.headline.value);
     const lo = Math.min(...heights), hi = Math.max(...heights);
     const pos = (v) => hi > lo ? 4 + 92 * (v - lo) / (hi - lo) : 50;
     const typical = median(heights);
     parts.push(`<div class="compare-line"><b>${esc(d.athlete.label || "This athlete")}</b>, ${mine.length} ${esc((TYPE_SHORT[d.jump_type] || "").toLowerCase())} jumps:
-        typical <b>${typical.toFixed(1)} cm</b>, range ${lo.toFixed(1)}–${hi.toFixed(1)} cm (flight time)</div>
-      <div class="dots">${mine.map((j) => `<span class="dot-jump ${j.id === d.id ? "this" : ""}" style="left:${pos(j.numbers.jump_height_cm)}%"
-        title="${number3(j.number)}: ${j.numbers.jump_height_cm.toFixed(1)} cm" data-id="${esc(j.id)}"></span>`).join("")}
+        typical <b>${typical.toFixed(1)} cm</b>, range ${lo.toFixed(1)}–${hi.toFixed(1)} cm (${esc(kindText)})</div>
+      <div class="dots">${mine.map((j) => `<span class="dot-jump ${j.id === d.id ? "this" : ""}" style="left:${pos(j.headline.value)}%"
+        title="${number3(j.number)}: ${j.headline.value.toFixed(1)} cm" data-id="${esc(j.id)}"></span>`).join("")}
         <span class="typical" style="left:${pos(typical)}%" title="typical (median)"></span></div>
       <div class="ends"><span>${lo.toFixed(0)} cm</span><span>${hi.toFixed(0)} cm</span></div>`);
   }
-  if (all.length >= 3 && own !== null && own !== undefined) {
-    const below = all.filter((j) => j.numbers.jump_height_cm < own).length;
-    parts.push(`<div class="compare-line muted">Higher than ${Math.round(100 * below / Math.max(1, all.length - 1))} % of the
-      ${all.length} jumps stored on this laptop (all athletes, all jump types, flight-time height).</div>`);
+  if (same.length >= 3) {
+    const below = same.filter((j) => j.headline.value < h.value).length;
+    parts.push(`<div class="compare-line muted">Higher than ${Math.round(100 * below / Math.max(1, same.length - 1))} % of the
+      ${same.length} jumps on this laptop whose height was obtained the same way (${esc(kindText)}; all athletes, all jump types).</div>`);
   }
   return `<div class="card compare"><div class="card-head"><h2>Compared with other jumps</h2>
     <span class="muted small">one jump says little: look at the typical value and the spread</span></div>${parts.join("")}</div>`;
@@ -488,7 +541,7 @@ function renderJump() {
     <h1>${r.status === "reach" ? "Standing reach" : "Jump"} ${number3(d.number)}</h1>
     <span class="muted">${esc(d.date)} · ${esc(d.time)}</span>
     ${r.jump ? `<span class="badge type" tabindex="0" data-explain="jumptype">${esc(r.jump.label)} · ${esc(r.jump.takeoff_feet_label)}</span>` : ""}
-    ${conf ? `<span class="badge"><span class="dot ${confLevel}"></span>Confidence: ${esc(conf)}</span>` : ""}
+    ${conf ? `<span class="badge" tabindex="0" data-explain="confidence"><span class="dot ${confLevel}"></span>Confidence: ${esc(conf)} <span class="help">?</span></span>` : ""}
     ${progress && measured ? `<span class="badge"><span class="dot warning"></span><span id="progress-text">${esc(progress.stage)}</span>…</span>` : ""}
     <span class="spacer"></span>
     ${state.athletes.athletes.length ? `<label class="who">Athlete <select id="jump-athlete" title="Who jumped here? Changing it recalculates the numbers">
@@ -496,6 +549,17 @@ function renderJump() {
     <button class="ghost" id="btn-reprocess" title="Run the analysis again">Analyse again</button>
     <button class="ghost" id="btn-delete">Delete</button>
   </div>`);
+  if (conf) {
+    const q = r.quality;
+    const others = (q.flags || []).filter((f) => !f.counts && f.level !== "info");
+    state.explains["confidence"] = `<div class="pop-title">Confidence: ${esc(conf)}</div>
+      <div class="row"><span class="k">What</span><span>How far to trust ${esc(q.of || "the jump height")}. Only remarks about that number
+        count: none is high, one is medium, two or more is low.</span></div>
+      ${(q.reasons || []).length ? q.reasons.map((text) => `<div class="row careful"><span class="k">Counts</span><span>${esc(text)}</span></div>`).join("")
+        : `<div class="row"><span class="k">Counts</span><span>Nothing: no remark concerns this number.</span></div>`}
+      ${others.length ? `<div class="row"><span class="k">Does not count</span><span>${others.map((f) => `${esc(f.topic)}: ${esc(f.text)}`).join("<br>")}
+        <br><span class="muted">These are shown with the numbers they concern (marked “!”).</span></span></div>` : ""}`;
+  }
   if (r.jump) {
     state.explains["jumptype"] = `<div class="pop-title">${esc(r.jump.label)}</div>
       <div class="row"><span class="k">Why</span><span>${esc(r.jump.why)}</span></div>
@@ -513,22 +577,27 @@ function renderJump() {
     const h = r.headline || {};
     const tip = r.tip;
     const flags = (r.quality && r.quality.flags) || [];
-    state.explains["headline"] = explainHtml(`${h.label}: ${h.sub || ""}`, `${h.value} ${h.unit || ""}`, h.explain);
+    const estimate = h.measured === false;
+    state.explains["headline"] = explainHtml(`${h.label}: ${h.sub || ""}`, `${h.value} ${h.unit || ""}`, h.explain, "",
+      (r.quality && r.quality.reasons) || []);
     parts.push(`<div class="summary ${r.profile ? "three" : ""}">
-      <div class="card hero">
+      <div class="card hero ${estimate ? "estimate" : ""}">
         <div class="hero-main" tabindex="0" data-explain="headline">
           <div class="label">${esc(h.label || "Jump height")} <span class="help">?</span></div>
-          <div class="value">${esc(h.value ?? "–")}<small>${esc(h.unit || "")}</small></div>
+          <div class="value">${estimate ? `<span class="approx">≈</span>` : ""}${esc(h.value ?? "–")}<small>${esc(h.unit || "")}</small></div>
           <div class="sub">${esc(h.sub || "")}</div>
           <div class="note">${esc(h.note || "")}</div>
         </div>
         ${heightsHtml(r)}
-        ${flags.length ? `<div class="flags">${flags.map((f) => `<div class="flag ${esc(f.level)}">
-          <span class="icon">${f.level === "info" ? "i" : "!"}</span><span>${esc(f.text)}</span></div>`).join("")}</div>` : ""}
+        ${flags.length ? `<div class="flags">${flags.map((f) => `<div class="flag ${esc(f.level)} ${f.counts ? "" : "other"}">
+          <span class="icon">${f.level === "info" ? "i" : "!"}</span><span>${f.topic ? `<b>${esc(f.topic)}:</b> ` : ""}${esc(f.text)}</span></div>`).join("")}</div>` : ""}
       </div>
-      ${r.status === "reach" ? `<div class="card tip"><div class="category">Standing reach</div>
-        <div class="title">${h.value ? "Stored in the profile" : "Body height missing"}</div>
-        <div class="text">${esc(r.message || "")} ${h.value ? "From now on every jump of this athlete with a raised hand shows the reach height." : ""}</div></div>`
+      ${r.status === "reach" ? `<div class="card tip"><div class="category">Step 1 · Calibration</div>
+        <div class="title">${h.value ? `Stored for ${esc((d.athlete && d.athlete.label) || "this athlete")}` : "Body height missing"}</div>
+        <div class="text">${h.value ? `Standing reach ${esc(h.value)} cm${r.calibration && r.calibration.hip_standing_cm ? `, hips ${esc(r.calibration.hip_standing_cm)} cm above the floor` : ""}.
+          ${r.calibration && r.calibration.headroom_cm !== null && r.calibration.headroom_cm !== undefined
+            ? `The picture has room for a jump of up to about ${esc(r.calibration.headroom_cm)} cm at this distance from the camera.` : ""}
+          Next: step 2, jump and reach up with one hand.` : esc(r.message || "")}</div></div>`
       : `<div class="card tip">${tip ? `
         <div class="category">${esc(tip.category_label || tip.category || "Tip")}</div>
         <div class="title">${esc(tip.title)}</div>
@@ -543,9 +612,9 @@ function renderJump() {
       parts.push(`<div class="tiles">${r.metrics.map((m) => {
         const id = `tile:${m.key || m.label}`;
         const missing = m.value === null || m.value === undefined;
-        state.explains[id] = explainHtml(m.label, missing ? "" : `${m.value} ${m.unit || ""}`, m.explain, missing ? m.reason : "");
-        return `<div class="tile ${missing ? "missing" : ""}" tabindex="0" data-explain="${esc(id)}">
-          <div class="label">${esc(m.label)} <span class="help">?</span></div>
+        state.explains[id] = explainHtml(m.label, missing ? "" : `${m.value} ${m.unit || ""}`, m.explain, missing ? m.reason : "", m.careful);
+        return `<div class="tile ${missing ? "missing" : ""} ${m.careful ? "careful" : ""}" tabindex="0" data-explain="${esc(id)}">
+          <div class="label">${esc(m.label)} ${m.careful ? `<span class="warn" title="There is a remark about this number">!</span>` : ""}<span class="help">?</span></div>
           <div class="value">${missing ? "–" : esc(m.value)}<small>${missing ? "" : esc(m.unit || "")}</small></div>
           <div class="note">${esc(missing ? "not for this jump: hover for why" : (m.note || ""))}</div></div>`;
       }).join("")}</div>`);
@@ -982,8 +1051,7 @@ $("#btn-record").onclick = () => post("/api/record", { mode: "countdown", delay:
 $("#btn-last").onclick = () => post("/api/record", { mode: "last", seconds: 8 }).catch((e) => alert(e.message));
 $("#btn-last-long").onclick = () => post("/api/record", { mode: "last", seconds: 15 }).catch((e) => alert(e.message));
 $("#btn-reach").onclick = () => {
-  const a = currentAthlete();
-  if (!a) { alert("Create an athlete first."); return; }
+  if (!athleteReady()) { alert("Choose the athlete first: name, height and weight."); return; }
   post("/api/record", { mode: "reach" }).catch((e) => alert(e.message));
 };
 $("#btn-rotate").onclick = () => post("/api/settings", { rotate: (((state.status && state.status.rotate) || 0) + 90) % 360 });

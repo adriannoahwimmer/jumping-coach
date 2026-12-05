@@ -135,5 +135,5 @@ def snapshot(athlete_id: str | None = None, path: Path = ATHLETES_FILE, settings
     reach = entry.get("reach")
     return {"id": entry["id"], "label": entry["name"], "body_mass_kg": entry.get("body_mass_kg"),
             "body_height_m": entry.get("body_height_m"),
-            "reach": {k: reach[k] for k in ("reach_ratio", "seg_ratio", "hip_ratio", "standing_reach_cm") if k in reach}
+            "reach": {k: reach[k] for k in ("reach_ratio", "seg_ratio", "hip_ratio", "standing_reach_cm", "jump_id") if k in reach}
             if reach else None}
