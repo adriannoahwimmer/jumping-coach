@@ -39,8 +39,8 @@ while True:
         right = node.inputs["right"].get()
     n += 1
     if n % EVERY == 0:
-        node.outputs["left"].send(left)
-        node.outputs["right"].send(right)
+        node.outputs["left_out"].send(left)
+        node.outputs["right_out"].send(right)
 """
 
 
@@ -117,8 +117,9 @@ class OakCamera:
                 left_out.link(pairs.inputs["left"])
                 right_out.link(pairs.inputs["right"])
                 stereo = pipeline.create(dai.node.StereoDepth)
-                pairs.outputs["left"].link(stereo.left)
-                pairs.outputs["right"].link(stereo.right)
+                # (Inputs and outputs of a script share one list of names, so they differ.)
+                pairs.outputs["left_out"].link(stereo.left)
+                pairs.outputs["right_out"].link(stereo.right)
                 stereo.setLeftRightCheck(True)       # drops pixels the two cameras disagree on
                 stereo.setSubpixel(True)             # finer distance steps, needed beyond 2 m
                 try:

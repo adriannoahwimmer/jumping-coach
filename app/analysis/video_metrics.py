@@ -24,6 +24,7 @@ from app.analysis.video_events import G, SHOULDER_TO_ANKLE, JumpEvents, detect_j
 
 ASSUMED_BODY_HEIGHT_M = 1.75
 HEADROOM_WANTED_CM = 90.0  # picture wanted above the standing hand, so that a high jump stays visible
+REACH_MAX_SHORT_CM = 8.0   # ... and at most this much less (an arm that is not quite stretched)
 REACH_MAX_EXTRA_CM = 40.0  # the hand may rise this much more than the body before it is called implausible
 HIPS_MAX_EXTRA_CM = 28.0   # the hips may be this much higher above standing than they rose after takeoff
 PAUSE_SPEED_MS = 0.25      # hips slower than this (metres per second) count as standing still at the lowest point
@@ -473,7 +474,10 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
         # length or two. More than that means the picture scale or the floor line is wrong.
         rise = max(v["jump_height_cm"], v.get("hip_rise_flight_cm", 0.0))
         reach["implausible"] = bool(usable and reach["gain_cm"] > rise + REACH_MAX_EXTRA_CM)
-        usable = usable and not reach["implausible"]
+        # And it cannot rise clearly less than the body: then the arm was not stretched as in
+        # the standing reach, and the hand says nothing about the height of the jump.
+        reach["arm_not_stretched"] = bool(usable and reach["gain_cm"] < v["jump_height_cm"] - REACH_MAX_SHORT_CM)
+        usable = usable and not reach["implausible"] and not reach["arm_not_stretched"]
         reach["usable"] = bool(usable)
         if usable:
             v["jump_reach_cm"] = reach["jump_reach_cm"]
@@ -483,6 +487,11 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
             if reach["gain_cm"] < v["jump_height_cm"] - 3.0:
                 flags.append(flag("reach_low", "warning", "The hand rose less than the body did: the arm was probably "
                                   "not fully stretched at the top, or the standing reach was taken on tiptoes.", "reach"))
+        elif reach["arm_not_stretched"]:
+            flags.append(flag("arm_not_stretched", "info", f"The hand rose only {reach['gain_cm']:.0f} cm above the standing "
+                              f"reach while the body rose about {v['jump_height_cm']:.0f} cm: the arm was not stretched at "
+                              "the top as it was in the standing reach, so the height at the hand is not shown. Reach up "
+                              "fully at the top of the jump.", "reach"))
         elif reach["implausible"]:
             flags.append(flag("reach_implausible", "info", f"The height at the hand came out as {reach['gain_cm']:.0f} cm, "
                               "far more than the body rose. The picture scale does not fit this jump (jump at another "

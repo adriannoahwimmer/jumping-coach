@@ -696,6 +696,7 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
         "the hand left the picture at the top: move the camera back or turn it upright" if va.reach and va.reach["cut_off"] else
         "the height at the hand did not fit the rise of the body (picture scale off for this jump)"
         if va.reach and va.reach.get("implausible") else
+        "the arm was not stretched at the top as in the standing reach" if va.reach and va.reach.get("arm_not_stretched") else
         "no hand was raised above the head in this jump" if va.reach else
         "this athlete has no standing reach yet: do the calibration first" if body_height else
         "no athlete with a body height was chosen for this jump")

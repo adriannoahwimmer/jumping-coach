@@ -165,3 +165,19 @@ def test_a_tape_measured_reach_is_the_ruler():
     # A tape value that cannot belong to this athlete (a typing mistake) is ignored.
     typo = analyse_pose(pose, body_height_m=truth["body_height_m"], detail=detail, tape_reach_m=camera_cm * 1.3 / 100.0)
     assert typo.values["standing_reach_cm"] == pytest.approx(camera_cm, abs=0.05)
+
+
+def test_a_hand_that_rises_much_less_than_the_body_is_not_the_jump_height():
+    """Real case from Sunday night: reach +4 cm for a jump in which the body rose 22 cm,
+    because the arm was not stretched at the top. The hand is then not used."""
+    pose, truth = make_jump(JumpSpec(fps=30.0, reach_before=1.2))
+    bent = pose.xy.copy()
+    air = (pose.t >= truth["t_takeoff"] - 0.1) & (pose.t <= truth["t_landing"])
+    for side in ("left", "right"):
+        for part in ("wrist", "index", "pinky", "thumb"):
+            bent[air, IDX[f"{side}_{part}"], 1] += 0.30 * truth["px_per_m"]      # the hand 30 cm lower than it could be
+    lazy = PoseSeries(pose.stream, pose.width, pose.height, pose.t, bent, pose.z, pose.vis, pose.valid)
+    va = analyse_pose(lazy, body_height_m=truth["body_height_m"])
+    assert va.reach["arm_not_stretched"] and not va.reach["usable"]
+    assert "reach_jump_cm" not in va.values and "hip_rise_cm" in va.values
+    assert any(f["key"] == "arm_not_stretched" for f in va.flags)
