@@ -585,8 +585,11 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
 
     # ---- remarks on the measurement: each one names the numbers it is about ----
     if not ev.fit_used:
-        flags.append(flag("fit", "warning", "The flight of the feet did not follow a clean curve (legs pulled up or feet "
-                          "hidden), so the flight time, and the height estimated from it, is rougher.", "flight"))
+        reason = ("Hip motion confirms the jump, but the feet do not follow a clean flight arc"
+                  if ev.hip_confirmed else
+                  "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden)")
+        flags.append(flag("fit", "warning", reason + ", so the flight time and the height "
+                          "estimated from it are rougher.", "flight"))
     move = _window(t, dip_start - 0.2, ev.t_landing + 0.2)
     if len(move) and pose.valid[move].mean() < 0.9:
         flags.append(flag("lost", "warning", "The skeleton was lost during part of the jump.", "all"))

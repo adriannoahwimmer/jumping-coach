@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 
-from app.analysis.pose import PoseSeries
-from app.analysis.video_events import LiveJumpDetector
+from app.analysis.pose import IDX, PoseSeries
+from app.analysis.video_events import LiveJumpDetector, _hip_flight_peak
 from app.analysis.video_metrics import analyse_pose
 from tests.synth_pose import JumpSpec, make_jump
 
@@ -88,6 +88,46 @@ def test_no_jump_and_no_person():
     nobody = PoseSeries(pose.stream, pose.width, pose.height, pose.t, np.full_like(pose.xy, np.nan),
                         pose.z, pose.vis, np.zeros(len(pose), bool))
     assert analyse_pose(nobody).status == "no_person"
+
+
+def test_swinging_feet_use_hip_arc_to_confirm_flight():
+    """A synthetic jump remains a jump when airborne feet stop tracing a parabola."""
+    pose, truth = make_jump(JumpSpec(flight_time=0.50))
+    u = (pose.t - truth["t_takeoff"]) / truth["flight_time"]
+    swing = 40 * np.sin(2 * np.pi * u) ** 2 * ((0 < u) & (u < 1))
+    foot_points = [IDX[f"{side}_{landmark}"] for side in ("left", "right")
+                   for landmark in ("ankle", "heel", "foot_index")]
+    pose.xy[:, foot_points, 1] -= swing[:, None]
+
+    va = analyse_pose(pose)
+    assert va.status == "ok"
+    assert va.events.hip_confirmed
+    assert not va.events.fit_used
+    assert va.events.t_takeoff == pytest.approx(truth["t_takeoff"], abs=0.04)
+    assert va.events.t_landing == pytest.approx(truth["t_landing"], abs=0.04)
+    assert va.events.t_takeoff < va.events.t_peak < va.events.t_landing
+    assert va.confidence != "high"
+    assert any(f["key"] == "fit" and f["level"] == "warning" and f["about"] == ["flight"]
+               for f in va.flags)
+    assert va.scale_source != "gravity"
+
+
+@pytest.mark.parametrize("motion", ["walking", "step", "small_wobble", "missing", "tracking_noise"])
+def test_hip_confirmation_rejects_non_flight(motion):
+    t = np.linspace(0, 0.4, 25)
+    body = 400.0
+    if motion == "walking":
+        y = 500 - 200 * t                 # moving away: no downward half of the arc
+    elif motion == "step":
+        y = 500 - 200 * t ** 2            # wrong curvature
+    elif motion == "small_wobble":
+        y = 500 + 50 * (t - 0.2) ** 2     # only 2 px of rise
+    elif motion == "tracking_noise":
+        y = 500 + 1200 * (t - 0.2) ** 2 + 25 * np.sin(60 * t)
+    else:
+        y = 500 + 1200 * (t - 0.2) ** 2
+        y[8:16] = np.nan                  # insufficient evidence through the apex
+    assert _hip_flight_peak(t, y, body) is None
 
 
 def test_pose_csv_round_trip(tmp_path):

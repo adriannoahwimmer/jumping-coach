@@ -652,6 +652,7 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
 
     # Flight time from the high-speed stream, which was only analysed around the flight.
     measured_with, measured_fps = chosen, pose.fps
+    flight_fit_used = ev.fit_used
     for name, role in roles.items():
         if role != "flight" or name == chosen:
             continue
@@ -676,6 +677,7 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
             if "ground_contact_s" in v:
                 v["rsi"] = (fast_height / 100.0) / v["ground_contact_s"]
             measured_with, measured_fps = name, poses[name].fps
+            flight_fit_used = flight.fit_used
             flags = [f for f in flags if f["key"] != "fps" and not (f["key"] == "fit" and flight.fit_used)]
         else:
             cross = {"stream": name, "label": STREAM_LABEL.get(name, name),
@@ -847,6 +849,7 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
                           "distance_takeoff_m": v.get("distance_takeoff_m"),
                           "depth_scale_ratio": v.get("depth_scale_ratio"),
                           "fit_r2": ev.fit_r2, "fit_used": ev.fit_used,
+                          "hip_confirmed": ev.hip_confirmed,
                           "flight_time_cross_s": ev.flight_time_cross}
 
     # ---- jump type ----
@@ -962,8 +965,10 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
         tile("flight_time", "Flight time", _num(1000 * T), "ms", "both feet off the ground",
              about=('flight',),
              what="Time between leaving the ground and touching it again.",
-             how="A parabola is fitted to the lowest point of the feet during the flight; where it meets the floor line "
-                 f"is takeoff and landing. Timed with {camera_text}.",
+             how=(("A parabola is fitted to the lowest point of the feet during the flight; where it meets the floor line "
+                   "is takeoff and landing.") if flight_fit_used else
+                  "Takeoff and landing are estimated where the feet leave and return to the local floor line.") +
+                 f" Timed with {camera_text}.",
              span=[0.0, round(T, 3)], pictures=["takeoff", "landing"]),
         tile("distance", "Horizontal distance", _num(v.get("flight_distance_cm")), "cm", "takeoff to landing",
              about=('distances',),

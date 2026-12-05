@@ -35,6 +35,7 @@ class JumpEvents:
     flight_time_cross: float = float("nan")    # from threshold crossings (coarser)
     fit_r2: float = float("nan")
     fit_used: bool = False
+    hip_confirmed: bool = False                # flight confirmed despite swinging/tucked feet
     px_per_m: float = float("nan")             # picture scale from gravity
     body_px: float = float("nan")              # estimated body height in pixels
     ground_y: float = float("nan")              # ground level at the takeoff spot
@@ -115,6 +116,32 @@ def _fit_flight(tau: np.ndarray, y: np.ndarray, g_pre: float, g_post: float) -> 
     tau_land = (-b + np.sqrt(d_post)) / (2 * a)
     return {"tau_takeoff": float(tau_to), "tau_landing": float(tau_land), "tau_peak": float(-b / (2 * a)),
             "flight_time": float(tau_land - tau_to), "r2": float(r2), "px_per_m": float(2 * a / G)}
+
+
+def _hip_flight_peak(t: np.ndarray, y: np.ndarray, body: float) -> float | None:
+    """Confirm an airborne candidate when leg movement spoils the foot parabola.
+
+    The hips must describe a clear rise AND fall, with a well-supported upward arc.
+    This only confirms flight; foot/ground crossings still supply the timing, and this
+    fit is not used to calibrate centimetres (the trunk and camera can move too).
+    """
+    valid = np.isfinite(y)
+    if valid.sum() < max(6, 0.8 * len(t)):
+        return None
+    tau, y = t[valid] - t[0], y[valid]
+    a, b, c = np.polyfit(tau, y, 2)
+    if a <= 0:
+        return None
+    peak = -b / (2 * a)
+    total = ((y - y.mean()) ** 2).sum()
+    r2 = 1 - ((y - np.polyval([a, b, c], tau)) ** 2).sum() / total if total > 0 else 0.0
+    if not tau[0] < peak < tau[-1] or r2 < 0.85:
+        return None
+    # A monotonic step, a small tracking wobble or an arc ending at the clip boundary
+    # must not substitute for a complete flight.
+    if min(a * (tau[0] - peak) ** 2, a * (tau[-1] - peak) ** 2) < 0.04 * body:
+        return None
+    return float(t[0] + peak)
 
 
 def measure_flight(pose: PoseSeries, side: str) -> JumpEvents:
@@ -323,9 +350,13 @@ def _detect_jump_ranked(pose: PoseSeries, side: str, rank: int) -> JumpEvents | 
     t_takeoff, t_landing, t_peak = t_to_cross, t_land_cross, (t_to_cross + t_land_cross) / 2
     fit = _fit_flight(t[sel] - t[i0], foot_raw[sel], g_pre, g_post)
     if fit is None or fit["r2"] < 0.8:
-        # Feet that go up without following a parabola are a step or a person walking
-        # away from the camera, not a jump.
-        return JumpEvents(False, "no jump found: the movement does not look like a jump", body_px=body)
+        # A serve or a tucked jump can have swinging feet while the hips still follow
+        # the flight arc. Keep the ground-crossing times and mark them as approximate.
+        hip_peak = _hip_flight_peak(t[i0:i1 + 1], hip_raw[i0:i1 + 1], body)
+        if hip_peak is None:
+            return JumpEvents(False, "no jump found: the movement does not look like a jump", body_px=body)
+        ev.hip_confirmed = True
+        t_peak = hip_peak
     if fit is not None:
         ev.fit_r2 = fit["r2"]
         ev.flight_time_fit = fit["flight_time"]
@@ -345,7 +376,7 @@ def _detect_jump_ranked(pose: PoseSeries, side: str, rank: int) -> JumpEvents | 
     # A second scale estimate from the hip's flight parabola; average when both agree.
     sel_h = np.arange(i0, i1 + 1)
     sel_h = sel_h[np.isfinite(hip_raw[sel_h])]
-    if len(sel_h) >= 5:
+    if len(sel_h) >= 5 and not ev.hip_confirmed:
         a_h = np.polyfit(t[sel_h] - t[i0], hip_raw[sel_h], 2)[0]
         s_h = 2 * a_h / G
         if a_h > 0:
