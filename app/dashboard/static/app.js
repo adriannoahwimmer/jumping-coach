@@ -82,7 +82,8 @@ function renderStatus(s) {
     chips.push(chip(null, STREAM_NAMES[name] || name, `${st.width}×${st.height} · ${Math.round(st.fps)} fps`));
   }
   if (s.depth && s.depth.wanted && !s.camera_error && /oak/i.test(s.source || "")) {
-    chips.push(s.depth.on ? chip(s.depth.fps >= 5 ? "good" : "warning", "Depth", `${s.depth.fps} per second`)
+    chips.push(s.depth.on ? chip(s.depth.fps >= 5 ? "good" : "warning", "Depth",
+        `${s.depth.fps} per second` + (s.depth.athlete_m ? ` · athlete ${s.depth.athlete_m.toFixed(2)} m away` : ""))
       : chip("warning", "Depth", "not available"));
   }
   chips.push(chip(s.person ? "good" : "warning", "Athlete", s.person ? "in picture" : "not in picture"));
@@ -644,6 +645,9 @@ function renderJump() {
         <div class="title">${esc(tip.title)}</div>
         <div class="text">${esc(tip.text)}</div>
         ${tip.why ? `<div class="why">Why: ${esc(tip.why)}</div>` : ""}
+        ${r.training_tip ? `<div class="training"><div class="category">${esc(r.training_tip.category_label || "Next gym session")}</div>
+          <div class="title small-title">${esc(r.training_tip.title)}</div><div class="text">${esc(r.training_tip.text)}</div>
+          ${r.training_tip.why ? `<div class="why">Why: ${esc(r.training_tip.why)}</div>` : ""}</div>` : ""}
         <div class="said" id="said">${saidHtml(d.id)}</div>
         <div class="controls"><button class="ghost" id="btn-speak" title="Say the height and this tip through the speaker">Say it again</button></div>`
         : `<div class="category">Tip</div><div class="text muted">No tip for this jump yet.</div>`}

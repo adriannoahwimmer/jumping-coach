@@ -25,7 +25,7 @@ from typing import Callable, Iterator
 import cv2
 
 from app import athletes, pipeline
-from app.analysis.depth import save_depth
+from app.analysis.depth import save_depth, trunk_distance
 from app.analysis.overlay import draw_skeleton, to_bgr
 from app.coaching import phrasing
 from app.coaching.voice import GUIDE, Speaker, spoken_parts
@@ -133,7 +133,7 @@ class Engine:
             "auto_trigger": self.auto_trigger and self.detector is not None,
             "rotate": self.settings.camera.rotate,
             "depth": {"wanted": bool(self.settings.camera.use_depth), "on": self.depth["on"], "error": self.depth["error"],
-                      "fps": round(self._fps.get("depth", 0.0), 1)},
+                      "fps": round(self._fps.get("depth", 0.0), 1), "athlete_m": self.depth.get("athlete_m")},
             "voice": {**self.speaker.describe(), **phrasing.describe()},
         }
 
@@ -277,6 +277,15 @@ class Engine:
                     full = landmarks.copy()
                     full[:, :3] /= scale
                 self._live_poses.append((frame.t, name, full, full_w, full_h))
+                if full is not None and self._depth and name == "color":
+                    # Distance of the athlete right now, to compare with a tape measure.
+                    try:
+                        z, _ = trunk_distance(self._depth[-1].mm, full[:, :2], full_w, full_h)
+                        self.depth["athlete_m"] = round(z, 2) if z == z else None
+                    except Exception:
+                        self.depth["athlete_m"] = None
+                elif full is None:
+                    self.depth["athlete_m"] = None
                 if full is not None and self.detector is not None and self.auto_trigger and self.state == "idle":
                     self._on_live_pose(frame.t, full, full_w, full_h)
             if last_landmarks is not None and frame.t - last_landmarks[0] < 0.4 and not busy:

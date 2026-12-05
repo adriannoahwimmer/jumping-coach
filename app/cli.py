@@ -185,7 +185,7 @@ def cmd_voice(args) -> int:
     from app.coaching import voice
 
     rules = yaml.safe_load((Path(__file__).parent / "coaching" / "rules.yaml").read_text(encoding="utf-8"))
-    tips = [tip["text"] for tip in (rules.get("tips") or {}).values() if isinstance(tip, dict) and tip.get("text")]
+    tips = [tip["say"] for tip in (rules.get("tips") or {}).values() if isinstance(tip, dict) and tip.get("say")]
     for text in list(voice.GUIDE.values()) + tips:
         path, source, problem = voice.synthesize(text)
         print(f"  {source:32s} {text[:60]}" + (f"   ({problem})" if problem else ""))

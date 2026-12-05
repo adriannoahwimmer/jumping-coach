@@ -28,7 +28,7 @@ from app.analysis.pose import IDX, PoseSeries
 from app.analysis.video_events import G, measure_flight
 from app.analysis.video_metrics import flag  # noqa: F401  (used below)
 from app.analysis.video_metrics import VideoAnalysis, analyse_pose
-from app.coaching.rules import choose_tip
+from app.coaching.rules import choose_tip, choose_training
 from app.ingest.clip_recorder import write_mp4
 from app.ingest.frame_source import jump_folder_files, read_frame_times
 
@@ -381,7 +381,7 @@ def render_keyframes(folder: Path, display: PoseSeries, moments: list[dict], sid
             if k is not None and display.valid[k]:
                 draw_skeleton(image, display.xy[k], display.vis[k])
                 for joint, text in moment.get("joint_labels", {}).items():
-                    x, y = display.xy[k, IDX[f"{side}_{joint}"]]
+                    x, y = display.xy[k, IDX[f"{moment.get('leg_side', side) if joint in ('hip', 'knee', 'ankle') else side}_{joint}"]]
                     if np.isfinite(x) and np.isfinite(y):
                         # Write the value behind the athlete so it does not cover the arms.
                         dx = -facing * 0.05 * image.shape[1]
@@ -1096,6 +1096,7 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
         def add(key, name, t_abs, lines, joint_labels=None, **extra):
             if t_abs is not None and math.isfinite(t_abs):
                 moments.append({"key": key, "name": name, "time": t_abs, "t_rel": round(t_abs - t_ref, 3),
+                                "leg_side": va.leg_side or va.side,
                                 "lines": [line for line in lines if line], "joint_labels": joint_labels or {}, **extra})
 
         level_lines = [(lv.get("ground_y"), "floor", C_FLOOR, "left")]
@@ -1151,7 +1152,17 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
         # Drawn on the display stream, timed and measured by the analysis stream.
         result["keyframes"] = render_keyframes(folder, shown, moments, va.side, va.facing, box)
 
+    # The athlete's own earlier jumps of the same type: was this one weak for them?
+    own = own_history(folder, athlete.get("id"), ph.jump_type)
+    v["own_jumps"] = float(len(own))
+    if len(own) >= 3:
+        v["own_avg_cm"], v["own_best_cm"] = float(np.mean(own)), float(max(own))
+        v["vs_own_avg"] = v["jump_height_cm"] / v["own_avg_cm"] if v["own_avg_cm"] > 0 else float("nan")
+        result["own"] = {"jumps": len(own), "average_cm": _num(v["own_avg_cm"], 1), "best_cm": _num(v["own_best_cm"], 1),
+                         "this_cm": _num(v["jump_height_cm"], 1), "percent_of_average": _num(100 * v["vs_own_avg"]),
+                         "note": "Flight-time height of this jump against this athlete's earlier jumps of the same type."}
     result["tip"] = choose_tip(v)
+    result["training_tip"] = choose_training(v, result["tip"])
     (folder / "result.json").write_text(json.dumps(_clean(result), indent=2), encoding="utf-8")
     return result
 
@@ -1277,6 +1288,31 @@ def analyse_folder(folder: Path, settings, progress: Progress | None = None,
     if progress:
         progress("done", 1.0)
     return result
+
+
+def own_history(folder: Path, athlete_id: str | None, jump_type: str) -> list[float]:
+    """Flight-time heights (cm) of the same athlete's earlier jumps of the same type.
+
+    The flight-time height is used because every jump has it, obtained the same way.
+    """
+    from app.config import JUMPS_DIR
+
+    if not athlete_id or not JUMPS_DIR.is_dir():
+        return []
+    heights = []
+    for other in sorted(JUMPS_DIR.iterdir()):
+        if other.name >= folder.name or not (other / "result.json").exists():
+            continue
+        try:
+            stored = json.loads((other / "result.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if (stored.get("status") == "ok" and (stored.get("athlete") or {}).get("id") == athlete_id
+                and (stored.get("jump") or {}).get("type") == jump_type):
+            height = (stored.get("values") or {}).get("jump_height_cm")
+            if isinstance(height, (int, float)) and math.isfinite(height):
+                heights.append(float(height))
+    return heights
 
 
 def detail_spans(result: dict) -> list[tuple[float, float, int]]:

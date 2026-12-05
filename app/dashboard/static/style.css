@@ -336,3 +336,6 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .said { margin-top: 10px; font-size: 13px; line-height: 1.45; }
 .said:empty { display: none; }
 .said b { font-weight: 600; }
+
+.tip .training { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border, #303030); }
+.tip .training .small-title { font-size: 15px; }

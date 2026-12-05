@@ -23,7 +23,7 @@ Added in the night to Sunday: the coach's voice leads through calibration and ju
 
    Pixels become centimetres in one of two ways. With depth pictures: pixels per metre = focal length / measured distance to the athlete, at every moment, so an athlete who runs towards the camera is followed. Without them (uploaded video, depth switched off): from the athlete's body length in the picture, one value for the whole jump. When both exist, the height is shown with both as a cross-check. In the calibration the ruler is the distance from the floor to the top of the head (found by a head model; it is the entered body height), or to the eyes (93.6 % of it) when the top of the head is not found. A height that cannot be right (the hand rising far more than the body did) is not shown.
 6. Further numbers: ground contact time, RSI, approach speed, horizontal distance, flight time, countermovement depth, hip, knee and ankle angles of both body sides, arm swing, and a "jumper profile" (hip and strength driven ↔ ankle and elastic).
-7. Fixed, readable rules ([app/coaching/rules.yaml](app/coaching/rules.yaml)) pick exactly one tip.
+7. Fixed, readable rules ([app/coaching/rules.yaml](app/coaching/rules.yaml)) pick exactly one tip, and next to a technique tip one recommendation for the next gym session. Leg angles are those of the takeoff leg. A long ground contact or a shallow dip only counts as a fault when the jump was weak (for everybody, or against the athlete's own earlier jumps).
 8. A dashboard in the browser shows the live picture, the jump height, the tip, the phases of the jump, key moments, curves linked to the video and the history per athlete. **Every number explains itself on hover**: what it is, how it was computed from this jump, and the pictures it was measured in.
 
 9. **The coach's voice leads through the steps**: calibration ("stand tall, arms down", then "stretch one hand up and hold") and the jump ("three, two, one, jump"). After every new jump the **speaker says the height and the tip**. The voice is ElevenLabs when an API key is set (stored recordings of sentences it has already spoken when offline, the built-in Windows voice as the last fallback). The tip is still chosen by the rules; with a Claude API key, Claude puts that tip into one or two spoken sentences that fit this jump (every number it says is checked against the measurements, otherwise the fixed sentence is spoken). The dashboard shows which voice spoke and who worded the tip.
@@ -117,7 +117,7 @@ Recorded jumps are saved automatically in `data/jumps/<date-time>_<number>/` and
 - Pressure insoles, belt sensor, force curve, force-based tips (those rules are skipped while no force value exists).
 
 **By design, not a measurement:**
-- The tips come from thresholds we chose ourselves. They are heuristics, not validated limits.
+- The tips come from thresholds we chose ourselves. They are heuristics, not validated limits. They were retuned on Sunday night on our 36 analysed jumps, after "get off the ground faster" had been the tip for 14 of them, including the best ones (now 9, none of them a good jump). The newer rules (arm backswing, jumping forwards instead of up, pause at the lowest point, training direction from the jumper profile) have only been run on those stored jumps.
 - The jumper profile (hip and strength ↔ ankle and elastic) is a rule of thumb from three numbers of one jump.
 
 ## Known limitations

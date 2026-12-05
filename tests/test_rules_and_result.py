@@ -4,7 +4,7 @@ import json
 import pytest
 
 from app.config import Settings
-from app.coaching.rules import choose_tip, load_rules, rule_matches
+from app.coaching.rules import choose_tip, choose_training, load_rules, rule_matches
 from app.pipeline import build_result, load_folder_pose
 from tests.synth_pose import JumpSpec, make_jump
 
@@ -13,7 +13,7 @@ GOOD = {
     "knee_min_deg": 95.0, "knee_takeoff_deg": 174.0, "hip_takeoff_deg": 176.0, "hip_share": 0.52,
     "hip_rom_deg": 95.0, "arm_range_deg": 180.0, "arm_takeoff_deg": 150.0,
     "arm_peak_velocity_time_s": -0.15, "landing_knee_bend_deg": 5.0, "quality_low": 0.0, "height_measured": 0.0,
-    "side_view": 1.0, "is_standing": 1.0, "is_approach": 0.0, "is_one_foot": 0.0,
+    "side_view": 1.0, "is_standing": 1.0, "is_approach": 0.0, "is_one_foot": 0.0, "takeoff_leg_seen": 1.0,
 }
 APPROACH = {**GOOD, "is_standing": 0.0, "is_approach": 1.0, "ground_contact_s": 0.32, "rsi": 1.0,
             "time_to_takeoff_s": None, "rsi_mod": None}
@@ -28,21 +28,47 @@ APPROACH = {**GOOD, "is_standing": 0.0, "is_approach": 1.0, "ground_contact_s": 
     ({"arm_range_deg": 50.0}, "arm_swing"),
     ({"arm_takeoff_deg": 40.0}, "arm_swing"),
     ({"arm_peak_velocity_time_s": 0.02}, "arm_timing"),
-    ({"knee_min_deg": 130.0}, "deeper_dip"),
-    ({"cm_depth_cm": 10.0}, "deeper_dip"),
+    # A shallow dip is only a fault when the jump was weak, for everybody or for this athlete.
+    ({"knee_min_deg": 130.0}, "solid"),
+    ({"knee_min_deg": 130.0, "rsi_mod": 0.31}, "deeper_dip"),
+    ({"knee_min_deg": 130.0, "vs_own_avg": 0.85}, "deeper_dip"),
+    ({"cm_depth_rel": 0.05, "rsi_mod": 0.31}, "deeper_dip"),
+    # The arms never went behind the body.
+    ({"arm_min_deg": -5.0}, "arm_backswing"),
+    ({"arm_min_deg": -45.0}, "solid"),
+    # A pause at the lowest point, long enough to be seen.
+    ({"pause_s": 0.22}, "no_pause"),
+    ({"pause_s": 0.07}, "solid"),
+    # The takeoff leg was hidden behind the other leg: no tip about leg angles.
+    ({"knee_takeoff_deg": 150.0, "takeoff_leg_seen": 0.0}, "solid"),
+    # Without force values the jumper profile gives the direction of training.
+    ({"profile_index": 0.6}, "strength_base"),
+    ({"profile_index": -0.6}, "reactive_base"),
     ({"knee_takeoff_deg": 150.0}, "full_extension"),
     ({"hip_share": 0.30}, "hip_drive"),
     ({"time_to_takeoff_s": 1.3}, "plyometrics"),
     ({"rel_peak_force_bw": 1.6}, "max_strength"),
     # Priority: a bad measurement beats every coaching tip; arms beat depth.
     ({"landing_knee_bend_deg": 40.0, "arm_range_deg": 50.0}, "retry_landing"),
-    ({"arm_range_deg": 50.0, "knee_min_deg": 130.0}, "arm_swing"),
+    ({"arm_range_deg": 50.0, "knee_min_deg": 130.0, "rsi_mod": 0.31}, "arm_swing"),
     # Filmed from the front: joint angles are not trusted, so no angle-based tip.
     ({"side_view": 0.0, "arm_range_deg": 50.0, "knee_min_deg": 130.0, "landing_knee_bend_deg": 40.0}, "solid"),
     # Approach jumps have their own rules; the standing-jump rules do not apply to them.
     ({**APPROACH}, "solid"),
     ({**APPROACH, "knee_min_deg": 130.0, "hip_share": 0.30}, "solid"),
     ({**APPROACH, "ground_contact_s": 0.70, "rsi": 0.45}, "quick_plant"),
+    # Half a second on the ground with a two-foot takeoff is normal: no complaint in a good jump ...
+    ({**APPROACH, "ground_contact_s": 0.55, "rsi": 1.10}, "solid"),
+    # ... unless it was clearly below this athlete's own average.
+    ({**APPROACH, "ground_contact_s": 0.55, "rsi": 1.10, "vs_own_avg": 0.85}, "quick_plant"),
+    # One-foot takeoffs are quicker: their own, lower limit.
+    ({**APPROACH, "is_one_foot": 1.0, "ground_contact_s": 0.40, "rsi": 0.70, "free_leg_hip_takeoff_deg": 100.0}, "quick_plant"),
+    ({**APPROACH, "ground_contact_s": 0.40, "rsi": 0.70}, "solid"),
+    # Jumping forwards instead of up; more forward travel is allowed with a one-foot takeoff,
+    # and nothing is said when the athlete moved towards the camera.
+    ({**APPROACH, "takeoff_angle_deg": 36.0, "moved_in_depth": 0.0, "flight_distance_cm": 90.0}, "jump_up"),
+    ({**APPROACH, "takeoff_angle_deg": 36.0, "moved_in_depth": 1.0}, "solid"),
+    ({**APPROACH, "is_one_foot": 1.0, "takeoff_angle_deg": 36.0, "moved_in_depth": 0.0, "free_leg_hip_takeoff_deg": 100.0}, "solid"),
     ({**APPROACH, "ground_contact_s": 0.45, "rsi": 0.50}, "elastic"),
     ({**APPROACH, "arm_range_deg": 50.0}, "arm_swing"),
     ({**APPROACH, "is_one_foot": 1.0, "free_leg_hip_takeoff_deg": 160.0}, "knee_drive"),
@@ -53,6 +79,20 @@ def test_rules_table(change, expected):
     assert tip["id"] == expected
     assert tip["title"] and tip["text"]
     assert tip["text"].count(".") + tip["text"].count("!") + tip["text"].count("?") <= 3   # short enough to say
+
+
+def test_a_technique_tip_comes_with_one_gym_recommendation():
+    """One technique cue and one training recommendation, never two technique cues."""
+    weak_arms = {**APPROACH, "arm_range_deg": 50.0, "rsi": 0.5, "jump_height_cm": 16.0}
+    tip = choose_tip(weak_arms)
+    training = choose_training(weak_arms, tip)
+    assert tip["id"] == "arm_swing" and tip["category"] == "technique"
+    assert training["id"] == "elastic" and training["category"] == "training"
+    # No training rule holds: no second tip (the catch-all does not count).
+    assert choose_training({**APPROACH, "arm_range_deg": 50.0}, choose_tip({**APPROACH, "arm_range_deg": 50.0})) is None
+    # The main tip is already about training, or asks to repeat the jump: nothing is added.
+    assert choose_training({**GOOD, "time_to_takeoff_s": 1.3}, choose_tip({**GOOD, "time_to_takeoff_s": 1.3})) is None
+    assert choose_training({**GOOD, "quality_low": 1.0}, choose_tip({**GOOD, "quality_low": 1.0})) is None
 
 
 def test_missing_metrics_never_trigger_a_rule():
@@ -101,7 +141,9 @@ def test_good_jump_gets_no_technique_complaint(tmp_path):
     pose, _ = make_jump(JumpSpec())
     pose.save(tmp_path / "pose_synthetic.csv")
     result = build_result(tmp_path, load_folder_pose(tmp_path), Settings())
-    assert result["tip"]["id"] == "solid"
+    assert result["tip"]["category"] == "training"          # nothing to correct: only the gym recommendation
+    assert result["training_tip"] is None
+    assert result["values"]["pause_s"] < 0.1 and result["values"]["takeoff_leg_seen"] == 1.0
 
 
 def test_high_speed_stream_refines_the_height(tmp_path):

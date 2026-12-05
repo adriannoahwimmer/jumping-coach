@@ -26,6 +26,7 @@ ASSUMED_BODY_HEIGHT_M = 1.75
 HEADROOM_WANTED_CM = 90.0  # picture wanted above the standing hand, so that a high jump stays visible
 REACH_MAX_EXTRA_CM = 40.0  # the hand may rise this much more than the body before it is called implausible
 HIPS_MAX_EXTRA_CM = 28.0   # the hips may be this much higher above standing than they rose after takeoff
+PAUSE_SPEED_MS = 0.25      # hips slower than this (metres per second) count as standing still at the lowest point
 SIDE_SEEN = 0.6            # mean visibility above which a body side counts as "seen", not guessed
 OTHER = {"left": "right", "right": "left"}
 
@@ -52,6 +53,7 @@ class VideoAnalysis:
     reach: dict | None = None        # standing reach, jump reach and gain in cm
     levels: dict[str, float] = field(default_factory=dict)   # image y of the lines drawn into the pictures
     profile: dict | None = None      # hip-and-strength vs ankle-and-elastic
+    leg_side: str = ""               # the leg whose angles are reported: the takeoff leg (one-foot takeoff) or the camera side
     ruler: Ruler | None = None       # floor row and pixels per metre at the athlete, per sample
     cross: dict | None = None        # the same heights measured with the other ruler (depth camera vs body)
 
@@ -350,6 +352,13 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
     v = va.values
     flags = va.flags
     approach = phases.jump_type != "standing"
+    # Leg angles are those of the leg that pushes off. With a one-foot takeoff that is the
+    # takeoff leg, also when it is the one away from the camera: the other leg is the free
+    # leg, which is bent on purpose and would look like an unfinished push.
+    leg_side = phases.takeoff_feet if phases.takeoff_feet in ("left", "right") else side
+    leg = sides[leg_side]
+    va.leg_side = leg_side
+    of = lambda name: leg if name in ("hip", "knee", "ankle") else angles      # noqa: E731
     v["is_standing"] = 0.0 if approach else 1.0
     v["is_approach"] = 1.0 if approach else 0.0
     v["is_one_foot"] = 1.0 if phases.jump_type == "approach_one" else 0.0
@@ -518,18 +527,18 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
         dip_start = ev.t_start if np.isfinite(ev.t_start) else ev.t_lowest - 0.6
     if np.isfinite(ev.t_lowest):
         for name in ("hip", "knee", "ankle", "trunk"):
-            v[f"{name}_lowest_deg"] = angles.at(name, ev.t_lowest)
+            v[f"{name}_lowest_deg"] = of(name).at(name, ev.t_lowest)
         idx = _window(t, dip_start, ev.t_takeoff)
-        if len(idx) and np.isfinite(angles.angle["knee"][idx]).any():
-            v["knee_min_deg"] = float(np.nanmin(angles.angle["knee"][idx]))
+        if len(idx) and np.isfinite(leg.angle["knee"][idx]).any():
+            v["knee_min_deg"] = float(np.nanmin(leg.angle["knee"][idx]))
 
     # ---- extension at takeoff ----
     for name in ("hip", "knee", "ankle", "arm"):
-        v[f"{name}_takeoff_deg"] = angles.at(name, ev.t_takeoff)
+        v[f"{name}_takeoff_deg"] = of(name).at(name, ev.t_takeoff)
     if np.isfinite(ev.t_lowest):
         push = _window(t, ev.t_lowest, ev.t_takeoff + 0.03)
         for name in ("hip", "knee", "ankle"):
-            peak, when = _nanmax_with_time(t, angles.velocity[name], push)
+            peak, when = _nanmax_with_time(t, leg.velocity[name], push)
             v[f"{name}_peak_velocity_dps"] = peak
             v[f"{name}_peak_velocity_time_s"] = when - ev.t_takeoff
             low, takeoff = v.get(f"{name}_lowest_deg", float("nan")), v[f"{name}_takeoff_deg"]
@@ -565,12 +574,14 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
         if len(swing) and np.isfinite(a[swing]).any():
             v[f"{s}_arm_min_deg"] = float(np.nanmin(a[swing]))
             v[f"{s}_arm_range_deg"] = float(np.nanmax(a[swing]) - np.nanmin(a[swing]))
+    # Was the measured leg really seen, or mostly guessed by the model behind the other leg?
+    v["takeoff_leg_seen"] = 1.0 if (leg_side == side or v[f"{leg_side}_visibility"] >= SIDE_SEEN) else 0.0
     if phases.takeoff_feet in ("left", "right"):
         free = OTHER[phases.takeoff_feet]
         v["free_leg_hip_takeoff_deg"] = sides[free].at("hip", ev.t_takeoff)
 
     # ---- landing ----
-    knee_landing = angles.at("knee", ev.t_landing)
+    knee_landing = leg.at("knee", ev.t_landing)
     v["knee_landing_deg"] = knee_landing
     v["landing_knee_bend_deg"] = v["knee_takeoff_deg"] - knee_landing
 
@@ -582,6 +593,28 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
         v["flight_distance_cm"] = 100.0 * abs(phases.flight_travel_body) * ev.body_px / scale
     if approach and np.isfinite(phases.approach_speed_body):
         v["approach_speed_ms"] = phases.approach_speed_body * ev.body_px / scale
+    v["moved_in_depth"] = 1.0 if (abs(phases.depth_change) > DEPTH_CHANGE or ruler.moving) else 0.0
+    if "flight_distance_cm" in v and v["jump_height_cm"] > 1.0:
+        # Direction of the takeoff: sideways speed (distance / flight time) against upward
+        # speed (g x flight time / 2). With height = g x time² / 8 this is distance / (4 x height).
+        v["takeoff_angle_deg"] = float(np.degrees(np.arctan2(v["flight_distance_cm"], 4.0 * v["jump_height_cm"])))
+    body_cm = 100.0 * (body_height_m or v["body_height_est_m"])
+    if np.isfinite(v.get("cm_depth_cm", np.nan)) and body_cm > 0:
+        v["cm_depth_rel"] = v["cm_depth_cm"] / body_cm
+    # Pause at the lowest point: how long the hips stand almost still there.
+    if np.isfinite(ev.t_lowest) and np.isfinite(scale) and scale > 0:
+        hip_speed = np.abs(smooth(fill_gaps(hip_y(pose), gap), pose.fps, window_s=0.11, poly=2, deriv=1)) / scale
+        i = int(np.argmin(np.abs(t - ev.t_lowest)))
+        slow = np.isfinite(hip_speed) & (hip_speed < PAUSE_SPEED_MS) & (t >= dip_start) & (t <= ev.t_takeoff)
+        if slow[i]:
+            a = b = i
+            while a > 0 and slow[a - 1]:
+                a -= 1
+            while b < len(t) - 1 and slow[b + 1]:
+                b += 1
+            v["pause_s"] = float(t[b] - t[a])
+        else:
+            v["pause_s"] = 0.0
 
     # ---- remarks on the measurement: each one names the numbers it is about ----
     if not ev.fit_used:
@@ -624,6 +657,10 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
                               "landing are timed less exactly.", "flight", "contact"))
         if left_picture("wrist", "index", "pinky", "thumb") and not (va.reach and va.reach.get("usable")):
             flags.append(flag("hands_out", "info", "A hand left the picture during the flight.", "reach"))
+    if v["takeoff_leg_seen"] < 0.5:
+        flags.append(flag("takeoff_leg_hidden", "warning", f"The takeoff leg ({leg_side}) is the one away from the camera "
+                          "and mostly hidden behind the other leg, so its knee and hip angles are the model's guess. "
+                          "Film from the takeoff-leg side for tips about the legs.", "angles"))
     if phases.takeoff_feet == "unknown":
         flags.append(flag("feet_unclear", "info", "The feet could not be followed cleanly before takeoff, so the takeoff "
                           "foot and the ground contact time are missing.", "contact"))

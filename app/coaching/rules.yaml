@@ -13,6 +13,11 @@
 #
 # Conditions
 #   all: every condition must hold        any: at least one must hold
+#   and_any: a second "at least one" group. Used as: something is off (any) AND the jump was
+#            weak (and_any). A deep dip or a long ground contact is no fault in a good jump.
+#
+# Next to a technique tip the athlete also gets one gym recommendation: the first rule of
+# the category "training" that holds (the catch-all "solid" at the end does not count).
 #   {metric: name, below: x}   {metric: name, above: x}
 #
 # Numbers that can be used (from the video unless noted)
@@ -23,6 +28,19 @@
 #   ground_contact_s, rsi, approach_speed_ms approach jumps: plant to takeoff, height / contact, speed before the plant
 #   time_to_takeoff_s, rsi_mod               standing jumps
 #   cm_depth_cm, knee_min_deg, trunk_lowest_deg
+#   cm_depth_rel                             dip depth as a share of the body height (0.10 = 10 %)
+#   pause_s                                  how long the hips stood almost still at the lowest point
+#   arm_min_deg                              rearmost arm position; negative = behind the body
+#   takeoff_angle_deg                        direction of the takeoff away from straight up (0 = straight up),
+#                                            from the distance travelled in the air and the flight time
+#   moved_in_depth                           1 when the athlete came towards the camera or moved away
+#                                            (distances across the picture are then not reliable)
+#   takeoff_leg_seen                         1 when the leg that pushed off was seen by the camera, 0 when it
+#                                            was hidden behind the other leg (its angles are then guesses).
+#                                            Leg angles are always those of the takeoff leg.
+#   vs_own_avg, own_jumps                    this jump's flight-time height divided by the athlete's own average
+#                                            over earlier jumps of the same type (needs 3 earlier jumps)
+#   profile_index                            jumper profile: -1 hip and strength driven ... +1 ankle and elastic
 #   hip_takeoff_deg, knee_takeoff_deg, ankle_takeoff_deg
 #   hip_rom_deg, knee_rom_deg, hip_share     (hip_share = hip part of hip+knee extension)
 #   arm_range_deg, arm_takeoff_deg, arm_peak_velocity_time_s   (negative = before takeoff)
@@ -56,6 +74,12 @@ tips:
     say: "Swing your arms back as you dip, then drive them up hard so they are high above your shoulders when you leave the ground."
     why: "Your arms travelled {arm_range_deg:.0f}° and were at {arm_takeoff_deg:.0f}° at takeoff. A full swing reaches well above 120°."
 
+  arm_backswing:
+    category: technique
+    title: Swing your arms back first
+    say: "Take your arms back behind your hips as you dip, then throw them up. The backswing is where the arm swing gets its power."
+    why: "Your arms only went back to {arm_min_deg:.0f}° (0° is hanging down, negative is behind the body). A full backswing reaches minus 40° and more."
+
   arm_timing:
     category: technique
     title: Start the arm swing earlier
@@ -66,7 +90,19 @@ tips:
     category: technique
     title: Dip deeper and faster
     say: "Drop quicker and a bit deeper before you jump. Think: sit down fast, then explode up."
-    why: "Your knees only bent to {knee_min_deg:.0f}° and your hips dropped {cm_depth_cm:.0f} cm."
+    why: "Your knees only bent to {knee_min_deg:.0f}° and your hips dropped {cm_depth_cm:.0f} cm, {cm_depth_pct:.0f} % of your body height."
+
+  no_pause:
+    category: technique
+    title: Do not stop at the bottom
+    say: "You pause at the bottom of the dip. Drop and come straight back up, like a spring."
+    why: "Your hips stood almost still for {pause_ms:.0f} ms at the lowest point. The stretch in your muscles only helps if you turn around at once."
+
+  jump_up:
+    category: technique
+    title: Go up, not forwards
+    say: "You are jumping forwards more than up. Plant your last step out in front of you and drive straight up."
+    why: "You travelled {flight_distance_cm:.0f} cm in the air for {jump_height_cm:.0f} cm of height: a takeoff {takeoff_angle_deg:.0f}° away from straight up."
 
   full_extension:
     category: technique
@@ -90,7 +126,7 @@ tips:
     category: technique
     title: Get off the ground faster
     say: "You sit on the ground too long. Make the last two steps quick, plant, and bounce straight up."
-    why: "Your feet were on the ground for {ground_contact_ms:.0f} ms before takeoff. Quick approach jumps are under 400 ms."
+    why: "Your feet were on the ground for {ground_contact_ms:.0f} ms from the first foot down until takeoff, and the jump was a weak one for it (reactive strength index {rsi:.2f})."
 
   elastic:
     category: training
@@ -109,6 +145,18 @@ tips:
     title: Get faster off the ground
     say: "You take a long time to get off the ground. Next session, train fast: jump squats, drop jumps and bounding."
     why: "Time to takeoff was {time_to_takeoff_s:.2f} s and your reactive strength index was {rsi_mod:.2f}."
+
+  reactive_base:
+    category: training
+    title: Train your bounce
+    say: "You jump with a deep, slow push. Next gym session, add the fast side: pogo jumps, drop jumps and bounding with short ground contacts."
+    why: "Jumper profile of this jump: hip and strength driven. A rule of thumb from one jump, not a test."
+
+  strength_base:
+    category: training
+    title: Build maximum strength
+    say: "You jump short and bouncy. Next gym session, put more force behind it: heavy squats and hip thrusts, low reps."
+    why: "Jumper profile of this jump: ankle and elastic. A rule of thumb from one jump, not a test."
 
   solid:
     category: training
@@ -137,6 +185,12 @@ rules:
       - {metric: arm_range_deg, below: 90}
       - {metric: arm_takeoff_deg, below: 80}
 
+  # The arms never went behind the body before swinging up.
+  - tip: arm_backswing
+    all:
+      - {metric: side_view, above: 0.5}
+      - {metric: arm_min_deg, above: -20}
+
   - tip: arm_timing
     all:
       - {metric: side_view, above: 0.5}
@@ -148,30 +202,77 @@ rules:
       - {metric: is_one_foot, above: 0.5}
       - {metric: free_leg_hip_takeoff_deg, above: 130}
 
+  # Jumping forwards instead of up. Some forward travel is normal with an approach, and more
+  # with a one-foot takeoff, so the limits are generous and differ by jump type. Not judged
+  # when the athlete moved towards the camera: the distance across the picture is wrong then.
+  - tip: jump_up
+    all:
+      - {metric: moved_in_depth, below: 0.5}
+      - {metric: is_one_foot, below: 0.5}
+      - {metric: takeoff_angle_deg, above: 30}
+
+  - tip: jump_up
+    all:
+      - {metric: moved_in_depth, below: 0.5}
+      - {metric: is_one_foot, above: 0.5}
+      - {metric: takeoff_angle_deg, above: 42}
+
+  # Long ground contact. It is measured from the FIRST foot down: with a two-foot takeoff
+  # after an approach (step, then the second foot joins) half a second is normal, and our
+  # best jumps had it. So it only counts as a fault when the jump was weak as well.
   - tip: quick_plant
     all:
       - {metric: is_approach, above: 0.5}
+      - {metric: is_one_foot, below: 0.5}
       - {metric: ground_contact_s, above: 0.50}
+    and_any:
+      - {metric: rsi, below: 0.65}
+      - {metric: vs_own_avg, below: 0.93}
 
+  - tip: quick_plant
+    all:
+      - {metric: is_one_foot, above: 0.5}
+      - {metric: ground_contact_s, above: 0.36}
+    and_any:
+      - {metric: rsi, below: 0.80}
+      - {metric: vs_own_avg, below: 0.93}
+
+  # A pause at the lowest point throws the stretch away. Only pauses we can see: at 30
+  # pictures per second one picture is 33 ms.
+  - tip: no_pause
+    all:
+      - {metric: is_standing, above: 0.5}
+      - {metric: pause_s, above: 0.15}
+
+  # A shallow dip, but only when the jump was weak: a good jump from a shallow dip is fine.
   - tip: deeper_dip
     all:
       - {metric: side_view, above: 0.5}
       - {metric: is_standing, above: 0.5}
+      - {metric: takeoff_leg_seen, above: 0.5}
     any:
       - {metric: knee_min_deg, above: 115}
-      - {metric: cm_depth_cm, below: 15}
+      - {metric: cm_depth_rel, below: 0.09}
+    and_any:
+      - {metric: rsi_mod, below: 0.35}
+      - {metric: vs_own_avg, below: 0.93}
 
+  # Leg angles are those of the takeoff leg, and only judged when the camera saw it.
+  # Only clear cases: at 30 pictures per second the moment of takeoff is known to about
+  # 15 ms, in which a knee opens several degrees. (Two of our best jumps read 159°.)
   - tip: full_extension
     all:
       - {metric: side_view, above: 0.5}
+      - {metric: takeoff_leg_seen, above: 0.5}
     any:
-      - {metric: knee_takeoff_deg, below: 160}
-      - {metric: hip_takeoff_deg, below: 160}
+      - {metric: knee_takeoff_deg, below: 155}
+      - {metric: hip_takeoff_deg, below: 155}
 
   - tip: hip_drive
     all:
       - {metric: side_view, above: 0.5}
       - {metric: is_standing, above: 0.5}
+      - {metric: takeoff_leg_seen, above: 0.5}
     any:
       - {metric: hip_share, below: 0.40}
       - {metric: hip_rom_deg, below: 55}
@@ -192,6 +293,15 @@ rules:
     all:
       - {metric: is_approach, above: 0.5}
       - {metric: rsi, below: 0.60}
+
+  # Without force values: the direction of training from the jumper profile of this jump.
+  - tip: reactive_base
+    all:
+      - {metric: profile_index, below: -0.33}
+
+  - tip: strength_base
+    all:
+      - {metric: profile_index, above: 0.33}
 
   # --- Nothing stands out ---
   - tip: solid
