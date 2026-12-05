@@ -70,6 +70,7 @@ Recorded jumps are saved automatically in `data/jumps/<date-time>_<number>/` and
 | `app/engine.py`, `app/worker.py`, `app/pipeline.py` | Live engine, analysis process, clip-to-result pipeline |
 | `app/athletes.py` | Athlete profiles (local file, not committed) |
 | `tests/` | Tests on a simulated stick-figure jump and on the recorded jumps |
+| `firmware/insoles/` | Copy of the insole firmware by Alex (brought hardware, see `ORIGIN.md` there); `insoles_ratetest.bat` measures their Bluetooth frame rate |
 | `firmware/` | Belt unit (not started) |
 | `data/` | Recorded jumps for replay; videos stay local |
 | `docs/` | Plan |
