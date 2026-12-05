@@ -32,7 +32,13 @@ EYE_HEIGHT_FRACTION = 0.936    # eye height / body height
 HAND_POINTS = ("wrist", "index", "pinky", "thumb")
 SAME_DISTANCE = 0.04           # body size within 4 %: stance and jump are equally far from the camera
 MIN_STANCE_S = 0.35
-HEAD_ABOVE_EYES = (0.035, 0.115)   # top of the head above the eyes, as a share of the body height: accepted range
+# Top of the head above the eyes as a share of the body height: accepted range (the standard
+# proportion is 6.4 %). Checked on 15 calibration clips of 5 people against a tape measure:
+# with the head found while reaching (tilted head, hair) the reach was off by about 7 cm,
+# with the eyes by about 5 cm. So the head is only used when found while standing tall
+# and close to where the eyes say it must be; otherwise the eyes are the ruler.
+HEAD_ABOVE_EYES = (0.042, 0.088)
+TAPE_FACTOR = (0.90, 1.10)         # a tape-measured reach may correct the body ruler by this much, not more
 TIP_ABOVE_KNUCKLES = (0.0, 0.11)   # fingertips above the skeleton's hand point, as a share of the body height
 
 
@@ -122,6 +128,11 @@ def find_reach_stance(pose: PoseSeries, side: str, exclude: tuple[float, float] 
         reach = floor - hand
         if best is None or reach / float(np.nanmedian(body[sel])) > best["reach_px"] / best["body_px"]:
             eyes = float(np.nanmedian(eye_y(pose)[sel]))
+            # Seen from the front the toes are closer to the camera than the heels and so
+            # lower in the picture, also when standing flat: lifted heels cannot be told there.
+            across = np.abs(pose.point("left_shoulder")[sel, 0] - pose.point("right_shoulder")[sel, 0])
+            trunk = np.linalg.norm(pose.point(f"{side}_shoulder")[sel] - pose.point(f"{side}_hip")[sel], axis=1)
+            side_on = bool(np.nanmedian(across / trunk) <= 0.45)
             heel_lift = max(float(np.nanmedian(pose.point(f"{s}_foot_index")[sel, 1] - pose.point(f"{s}_heel")[sel, 1]))
                             for s in ("left", "right"))
             best = {
@@ -131,7 +142,7 @@ def find_reach_stance(pose: PoseSeries, side: str, exclude: tuple[float, float] 
                 "segments_px": float(np.nanmedian(seg[sel])), "body_px": float(np.nanmedian(body[sel])),
                 "ground_y": floor, "hand_y": hand, "hip_px": floor - float(np.nanmedian(hip[sel, 1])),
                 "hand": "left" if np.median(which[sel]) < 0.5 else "right",
-                "tiptoe": bool(heel_lift > 0.03 * float(np.nanmedian(body[sel]))),
+                "tiptoe": bool(side_on and heel_lift > 0.03 * float(np.nanmedian(body[sel]))),
             }
     if best is None or not np.isfinite(best["upright_px"]) or best["upright_px"] <= 0:
         return None
@@ -172,7 +183,7 @@ def find_reach_stance(pose: PoseSeries, side: str, exclude: tuple[float, float] 
         above_eyes = (measured_at["ground_y"] - head) - best["upright_px"] if np.isfinite(head) else float("nan")
         # In shares of the body height, which the eyes give well enough for this check.
         share = above_eyes / (best["upright_px"] / EYE_HEIGHT_FRACTION) if np.isfinite(above_eyes) else float("nan")
-        if np.isfinite(share) and HEAD_ABOVE_EYES[0] <= share <= HEAD_ABOVE_EYES[1]:
+        if best["upright"] is not None and np.isfinite(share) and HEAD_ABOVE_EYES[0] <= share <= HEAD_ABOVE_EYES[1]:
             best.update(ref_px=measured_at["ground_y"] - head, ref_frac=1.0, ref_kind="head", head_y=float(head))
         tip = detail.tip_between(best["t0"], best["t1"], best["hand"])
         if np.isfinite(tip):
@@ -208,13 +219,19 @@ def jump_reach(pose: PoseSeries, t_takeoff: float, t_landing: float) -> dict | N
     }
 
 
-def standing_measures(stance: dict | None, calibration: dict | None, body_height_m: float | None) -> dict | None:
+def standing_measures(stance: dict | None, calibration: dict | None, body_height_m: float | None,
+                      tape_reach_m: float | None = None) -> dict | None:
     """The athlete's standing lengths in metres: hand, hips, fingertips, and the body length
     (shoulder-hip-knee-ankle) that tells the picture scale in other clips.
 
     `stance` is a standing reach found in this clip; `calibration` are the body proportions
     stored in the athlete's profile from an earlier clip. One of them is needed, plus the
     body height. Returns None when the athlete has not been measured standing.
+
+    `tape_reach_m` is the athlete's standing reach measured with a tape (fingertips above
+    the floor), when it was entered. Then it is the ruler: every length is scaled so that
+    the fingertips found in the calibration picture are exactly that high. What the camera
+    would have said on its own is kept as "camera_tip_m".
     """
     if not body_height_m:
         return None
@@ -227,8 +244,13 @@ def standing_measures(stance: dict | None, calibration: dict | None, body_height
     frac = float(src.get("ref_frac") or EYE_HEIGHT_FRACTION)
     ref_m = frac * body_height_m
     tip, hip = src.get("tip_ratio"), src.get("hip_ratio")
+    ruler = src.get("ref_kind") or "eyes"
+    camera_tip = float(tip) * ref_m if tip else None
+    if tape_reach_m and camera_tip and TAPE_FACTOR[0] <= tape_reach_m / camera_tip <= TAPE_FACTOR[1]:
+        ref_m *= tape_reach_m / camera_tip
+        ruler = "tape"
     return {
-        "source": source, "ref_m": ref_m, "ref_kind": src.get("ref_kind") or "eyes",
+        "source": source, "ref_m": ref_m, "ref_kind": ruler, "camera_tip_m": camera_tip,
         "chain_m": float(src["seg_ratio"]) * ref_m,
         "reach_m": float(src["reach_ratio"]) * ref_m,
         "hip_m": float(hip) * ref_m if hip else float("nan"),

@@ -41,6 +41,7 @@ class AthleteRequest(BaseModel):
     name: str = ""
     body_height_m: float | None = None
     body_mass_kg: float | None = None
+    reach_tape_cm: float | None = None      # standing reach measured with a tape (fingertips), optional
 
 
 class AthleteChoice(BaseModel):
@@ -180,7 +181,8 @@ def create_app(engine: Engine) -> FastAPI:
 
     @app.post("/api/athletes")
     def save_athlete(request: AthleteRequest):
-        athletes.save_athlete(request.name, request.body_height_m, request.body_mass_kg, request.id)
+        athletes.save_athlete(request.name, request.body_height_m, request.body_mass_kg, request.id,
+                              reach_tape_cm=request.reach_tape_cm)
         return athletes.load(settings=engine.settings)
 
     @app.post("/api/athletes/current")

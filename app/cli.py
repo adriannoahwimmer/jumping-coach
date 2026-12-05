@@ -2,6 +2,7 @@
 
     python -m app.cli check                      camera check: model, USB speed, real frame rates, depth pictures
     python -m app.cli voice                      fetch the coach's fixed sentences, so they work without internet
+    python -m app.cli redo                       go through every stored recording again with the current analysis
     python -m app.cli record --seconds 6         record a clip into data/jumps/
     python -m app.cli pose <jump folder|video>   extract the skeleton, write preview + contact sheet
 """
@@ -191,6 +192,55 @@ def cmd_voice(args) -> int:
     return 0
 
 
+def cmd_redo(args) -> int:
+    """Every stored recording again, oldest first, with the current analysis and the athletes'
+    current profiles (body height, tape-measured reach, latest calibration).
+
+    The stored skeletons are kept. The close-up models (top of the head, fingertips) look
+    at the stored videos again unless --fast is given. A calibration clip updates the
+    athlete's profile, so the jumps after it are measured against it.
+    """
+    from app import athletes, pipeline
+    from app.analysis.detail import measure_details
+    from app.config import JUMPS_DIR
+
+    settings = load_settings()
+    folders = sorted(p for p in JUMPS_DIR.iterdir()
+                     if (p / "meta.json").exists() and any(p.glob("pose_*.csv")) and p.name >= (args.since or ""))
+    for folder in folders:
+        meta = pipeline.read_meta(folder)
+        athlete = meta.get("athlete") if isinstance(meta.get("athlete"), dict) else {}
+        athlete_id = athlete.get("id")
+        if athlete_id:
+            fresh = athletes.snapshot(athlete_id, settings=settings)
+            if fresh.get("id"):
+                meta["athlete"] = fresh
+                pipeline.write_meta(folder, meta)
+        try:
+            poses = pipeline.load_folder_pose(folder)
+            result = pipeline.build_result(folder, poses, settings)
+            main = "color" if "color" in poses else next(iter(poses))
+            if not args.fast and (folder / f"video_{main}.mp4").exists():
+                done = []
+                for _ in range(2):                   # the top of the jump may move a little with the new numbers
+                    spans = [s for s in pipeline.detail_spans(result) if s not in done]
+                    if not spans:
+                        break
+                    measure_details(folder, main, poses[main], spans)
+                    done += spans
+                    result = pipeline.build_result(folder, poses, settings)
+        except Exception as exc:
+            print(f"{folder.name}  FAILED: {type(exc).__name__}: {exc}")
+            continue
+        calibration = (result.get("reach") or {}).get("calibration")
+        if result.get("status") == "reach" and calibration and athlete_id:
+            athletes.set_reach(athlete_id, calibration, folder.name)
+        headline = result.get("headline") or {}
+        print(f"{folder.name}  {(athlete.get('label') or '-'):10s} {result.get('status', ''):9s} "
+              f"{headline.get('label', ''):22s} {headline.get('value', '')} {headline.get('unit', '') if headline.get('value') is not None else ''}")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Jumping Coach tools")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -202,6 +252,11 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("voice", help="fetch the coach's fixed sentences for offline use")
     p.set_defaults(func=cmd_voice)
+
+    p = sub.add_parser("redo", help="analyse every stored recording again")
+    p.add_argument("--fast", action="store_true", help="numbers only: do not look at the videos again")
+    p.add_argument("--since", help="only recordings from this id on, e.g. 20261205-2149")
+    p.set_defaults(func=cmd_redo)
 
     p = sub.add_parser("record", help="record a clip")
     p.add_argument("--source", default="oak", help='"oak", "webcam", a video file or a jump folder')

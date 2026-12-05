@@ -455,10 +455,15 @@ SCALE_TEXT = {
 }
 
 
-def _calibration_of(stance: dict, body_height_m: float | None, depth_k: float | None = None) -> dict:
+def _calibration_of(stance: dict, body_height_m: float | None, depth_k: float | None = None,
+                    tape_reach_m: float | None = None) -> dict:
     """What the athlete's profile keeps from a standing reach: body proportions, relative to
-    a reference length that is known in metres (top of the head or eyes)."""
-    ref_m = stance["ref_frac"] * body_height_m if body_height_m else None
+    a reference length that is known in metres (top of the head or eyes). The centimetre
+    values follow the tape-measured reach when one was entered."""
+    from app.analysis.heights import standing_measures
+
+    measures = standing_measures(stance, None, body_height_m, tape_reach_m)
+    ref_m = measures["ref_m"] if measures else None
     tip = stance.get("tip_ratio")
     return {"reach_ratio": round(stance["reach_ratio"], 4), "seg_ratio": round(stance["seg_ratio"], 4),
             "hip_ratio": round(stance["hip_ratio"], 4), "tip_ratio": None if tip is None else round(tip, 4),
@@ -478,6 +483,9 @@ def _reach_result(folder: Path, result: dict, va: VideoAnalysis, poses: dict, di
     stance = va.stance
     v = va.values
     body_height = (result.get("athlete") or {}).get("body_height_m")
+    tape_cm = (result.get("athlete") or {}).get("reach_tape_cm")
+    tape_m = tape_cm / 100.0 if tape_cm else None
+    by_tape = va.notes.get("ref_kind") == "tape"
     knuckles, touch = v.get("standing_reach_cm"), v.get("standing_touch_cm")
     cm = touch if touch else knuckles
     hip_cm, headroom = v.get("hip_standing_cm"), v.get("headroom_cm")
@@ -494,31 +502,39 @@ def _reach_result(folder: Path, result: dict, va: VideoAnalysis, poses: dict, di
         "key": "standing_reach", "label": "Standing reach",
         "sub": ("fingertips above the floor, standing flat" if touch else "hand (knuckles) above the floor, standing flat"),
         "value": _num(cm, 1), "unit": "cm", "measured": True,
-        "note": (f"Measured at the fingertips by the hand model. The skeleton follows the knuckles: {knuckles:.0f} cm."
+        "note": (f"Your tape measurement is the ruler. The camera alone would have said {v['camera_touch_cm']:.0f} cm "
+                 f"({v['camera_touch_cm'] - touch:+.0f} cm)." if by_tape else
+                 f"Measured at the fingertips by the hand model. The skeleton follows the knuckles: {knuckles:.0f} cm."
                  if touch and knuckles else
                  "Followed at the knuckles (the fingertips were not found); a fingertip measurement is about 9 cm more. "
                  "Jump heights are not affected."),
         "explain": {
             "what": "How high your hand is when you stand flat on both feet and stretch one arm up. Every jump is "
                     "compared with this: jump height = hand at the top of the jump minus this standing reach.",
-            "how": "Measured against your own body. The ruler in the picture is the distance from the floor to "
-                   f"{REF_TEXT[stance['ref_kind']]}. The hand is {stance['reach_ratio']:.2f} times as high as that. "
-                   "The same picture also gives the height of your hips when standing."
+            "how": ("The ruler is the standing reach you measured with a tape: the fingertips found in the picture are "
+                    "set to that height, and hips and knuckles are scaled with it." if by_tape else
+                    "Measured against your own body. The ruler in the picture is the distance from the floor to "
+                    f"{REF_TEXT[stance['ref_kind']]}. The hand is {stance['reach_ratio']:.2f} times as high as that. "
+                    "The same picture also gives the height of your hips when standing.")
                    + (f" Depth camera, as a check: you stood {v['distance_m']:.2f} m away, and measured with the depth "
                       f"camera alone you would be {100 * v['body_height_by_depth_m']:.0f} cm tall." if depth else ""),
-            "caveat": "Stand still, heels on the floor, arm fully stretched. If the entered body height is wrong, "
-                      "all centimetres are wrong by the same share. Hair, a cap or a hood count as part of the head.",
+            "caveat": ("Stand still, heels on the floor, arm fully stretched, as at the wall when you measured."
+                       if by_tape else
+                       "Without a tape measurement this is good to about ±5 cm: on 15 calibrations of 5 people it was "
+                       "0.5 cm low on average, single ones up to 10 cm off. It relies on the entered body height and on "
+                       "a standard body proportion. Enter a tape-measured standing reach in the profile to make it exact."),
             "pictures": ["reach"],
         } if cm else None,
     }
     result["calibration"] = {"standing_reach_cm": _num(cm, 1), "knuckles_cm": _num(knuckles, 1), "touch_cm": _num(touch, 1),
-                             "hip_standing_cm": _num(hip_cm, 1), "ruler": stance["ref_kind"],
+                             "hip_standing_cm": _num(hip_cm, 1), "ruler": va.notes.get("ref_kind", stance["ref_kind"]),
+                             "camera_touch_cm": _num(v.get("camera_touch_cm"), 1), "tape_cm": tape_cm,
                              "headroom_cm": _num(headroom), "hand": stance.get("hand"),
                              "held_s": round(stance["t1"] - stance["t0"], 2), "depth": depth}
     result["quality"] = {"confidence": va.confidence, "of": "the standing reach",
                          "reasons": [f["text"] for f in flags if f["counts"]], "flags": flags}
     result["reach"] = {"source": "this clip", "standing_reach_cm": _num(cm, 1),
-                       "calibration": _calibration_of(stance, body_height, v.get("depth_k"))}
+                       "calibration": _calibration_of(stance, body_height, v.get("depth_k"), tape_m)}
     upright = stance.get("upright")
     result["analysis"] = {"stance_abs": [stance["t0"], stance["t1"]], "hand": stance.get("hand"),
                           "upright_abs": [upright["t0"], upright["t1"]] if upright else None,
@@ -547,8 +563,9 @@ def _reach_result(folder: Path, result: dict, va: VideoAnalysis, poses: dict, di
              "lines": [(f"{'Fingertips' if touch else 'Hand'} {cm:.0f} cm above the floor" if cm
                         else "Enter the body height for centimetres"),
                        f"Hips {hip_cm:.0f} cm above the floor" if hip_cm else "",
-                       f"Ruler: floor to {'top of the head' if stance['ref_kind'] == 'head' else 'eyes'}"
-                       + (", taken while standing tall" if stance.get("upright") else ", taken while reaching")],
+                       ("Ruler: your tape measurement" if by_tape else
+                        f"Ruler: floor to {'top of the head' if stance['ref_kind'] == 'head' else 'eyes'}"
+                        + (", taken while standing tall" if stance.get("upright") else ", taken while reaching"))],
              "box": box, "draw": draw}], va.side, va.facing, box)
     (folder / "result.json").write_text(json.dumps(_clean(result), indent=2), encoding="utf-8")
     return result
@@ -569,6 +586,7 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
     athlete = meta.get("athlete") or {}
     body_height = athlete.get("body_height_m") or settings.athlete.body_height_m
     calibration = athlete.get("reach")
+    tape_m = athlete["reach_tape_cm"] / 100.0 if athlete.get("reach_tape_cm") else None
     if not poses:
         result = {"status": "no_person", "message": "No video was found for this jump."}
         (folder / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
@@ -579,7 +597,8 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
     analyses = {}
     for name, one in full.items():
         detail, depth = _extras(folder, meta, name)
-        analyses[name] = analyse_pose(one, body_height, calibration, detail=detail, depth=depth)
+        analyses[name] = analyse_pose(one, body_height, calibration, detail=detail, depth=depth,
+                                      tape_reach_m=tape_m)
     chosen = _pick_analysis(analyses, settings.analysis.analysis_stream)
     va = analyses[chosen]
     pose = poses[chosen]
@@ -596,7 +615,8 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
         "status": va.status,
         "message": va.message,
         "refining": refining,   # True while another camera stream is still being analysed
-        "athlete": {"id": athlete.get("id"), "label": athlete.get("label"), "body_height_m": body_height},
+        "athlete": {"id": athlete.get("id"), "label": athlete.get("label"), "body_height_m": body_height,
+                    "reach_tape_cm": athlete.get("reach_tape_cm")},
         "streams": {
             "analysis": chosen,
             "display": display,
@@ -807,7 +827,7 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
                            "usable": bool(va.reach.get("usable")), "point": va.reach["point"],
                            "touch_cm": _num(va.reach.get("touch_cm"), 1)}
         if va.stance:
-            result["reach"]["calibration"] = _calibration_of(va.stance, body_height, v.get("depth_k"))
+            result["reach"]["calibration"] = _calibration_of(va.stance, body_height, v.get("depth_k"), tape_m)
     result["streams"]["flight"] = measured_with
     result["cross_check"] = cross
     result["quality"] = {"confidence": confidence, "of": HEIGHT_NAME[main["key"]], "reasons": reasons, "flags": flags}

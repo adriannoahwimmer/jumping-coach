@@ -199,10 +199,10 @@ def _depth_check(stance: dict, standing: dict, depth: dict | None) -> dict | Non
 
 
 def _reach_only(pose: PoseSeries, side: str, stance: dict, body_height_m: float | None,
-                depth: dict | None = None) -> VideoAnalysis:
+                depth: dict | None = None, tape_reach_m: float | None = None) -> VideoAnalysis:
     """Result for a clip that only holds a standing reach (the calibration of an athlete)."""
     va = VideoAnalysis("reach", stream=pose.stream, fps=pose.fps, side=side, stance=stance)
-    standing = standing_measures(stance, None, body_height_m)
+    standing = standing_measures(stance, None, body_height_m, tape_reach_m)
     va.levels = {"ground_y": stance["ground_y"], "standing_hand_y": stance["hand_y"],
                  "head_y": stance.get("head_y"), "tip_y": stance.get("tip_y")}
     if standing is None:
@@ -218,7 +218,8 @@ def _reach_only(pose: PoseSeries, side: str, stance: dict, body_height_m: float 
                  "headroom_cm": 100.0 * top_row / scale}
     if standing["tip_m"]:
         va.values["standing_touch_cm"] = 100.0 * standing["tip_m"]
-    va.notes["ref_kind"] = stance["ref_kind"]
+        va.values["camera_touch_cm"] = 100.0 * standing["camera_tip_m"]
+    va.notes["ref_kind"] = standing["ref_kind"]
     check = _depth_check(stance, standing, depth)
     if check:
         va.values.update(check)
@@ -313,13 +314,15 @@ def _measure_heights(pose: PoseSeries, ev: JumpEvents, ruler: Ruler, standing: d
 
 
 def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
-                 calibration: dict | None = None, detail=None, depth: dict | None = None) -> VideoAnalysis:
+                 calibration: dict | None = None, detail=None, depth: dict | None = None,
+                 tape_reach_m: float | None = None) -> VideoAnalysis:
     """All video metrics of one clip.
 
     `calibration` are the body proportions from the athlete's profile (standing reach
     measured in an earlier clip); see heights.py. `detail` are the close-up measurements of
     this clip (top of the head, fingertips; detail.py). `depth` is the athlete's distance
     from the camera over time, from the depth camera: {"t", "z" in metres, "focal_px"}.
+    `tape_reach_m` is the athlete's standing reach measured with a tape, when entered.
     """
     if pose.valid.sum() < 10:
         return VideoAnalysis("no_person", "No person was found in this clip.", stream=pose.stream, fps=pose.fps)
@@ -327,7 +330,7 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
     if not ev.found:
         stance = find_reach_stance(pose, side, detail=detail)
         if stance is not None:
-            return _reach_only(pose, side, stance, body_height_m, depth)
+            return _reach_only(pose, side, stance, body_height_m, depth, tape_reach_m)
         va = VideoAnalysis("no_jump", stream=pose.stream, fps=pose.fps, side=side, events=ev)
         if "no person" in ev.reason:
             va.status = "no_person"
@@ -376,7 +379,7 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
     # Movement towards the camera is handled by the ruler (perspective.py).
     start_of_jump = min(x for x in (ev.t_start, phases.t_plant, ev.t_takeoff - 1.0) if np.isfinite(x))
     stance = find_reach_stance(pose, side, exclude=(start_of_jump - 0.2, ev.t_landing + 0.5), detail=detail)
-    standing = standing_measures(stance, calibration, body_height_m)
+    standing = standing_measures(stance, calibration, body_height_m, tape_reach_m)
     jump_chain = ev.body_px * SHOULDER_TO_ANKLE
     # Seen from the front or the back, bent legs look shorter in the picture, so the usual
     # (middle) body length around the jump is too small and every height comes out too large.

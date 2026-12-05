@@ -43,6 +43,8 @@
             <label>Name <input type="text" id="athlete-name" maxlength="40" required></label>
             <label>Height <input type="number" id="athlete-height" min="100" max="250" step="1" placeholder="cm" required> cm</label>
             <label>Weight <input type="number" id="athlete-mass" min="20" max="250" step="0.5" placeholder="kg" required> kg</label>
+            <label title="Optional. Stand flat at a wall, stretch one hand up, and measure the fingertips above the floor with a tape. With it every height is exact for this athlete; without it the body height is the ruler (about ±5 cm).">Standing reach by tape
+              <input type="number" id="athlete-tape" min="120" max="330" step="0.5" placeholder="optional"> cm</label>
             <div class="controls">
               <button class="primary" type="submit">Save</button>
               <button type="button" id="btn-athlete-cancel">Cancel</button>

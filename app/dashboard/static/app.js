@@ -212,7 +212,7 @@ function renderAthletes() {
     const touch = reach.standing_touch_cm;
     $("#calibration-text").innerHTML = `Standing reach <b>${Math.round(touch || reach.standing_reach_cm)} cm</b>
       <span class="muted small">${touch ? "fingertips" : "knuckles"}</span>${hips ? ` · hips <b>${hips} cm</b>` : ""}
-      <span class="muted small">ruler: ${reach.ref_kind === "head" ? "top of the head" : "eye height"}${reach.depth_k ? " · depth camera" : ""}</span>
+      <span class="muted small">ruler: ${a.reach_tape_cm && touch ? "your tape measurement" : reach.ref_kind === "head" ? "top of the head" : "eye height"}${reach.depth_k ? " · depth camera" : ""}</span>
       <span class="muted small">measured ${esc((reach.measured || "").replace("T", " ").slice(5, 16))}</span>`;
     button.textContent = "Measure again";
     button.classList.remove("primary");
@@ -253,6 +253,7 @@ function openAthleteForm(athlete) {
   $("#athlete-name").value = athlete ? athlete.name : "";
   $("#athlete-height").value = athlete && athlete.body_height_m ? Math.round(athlete.body_height_m * 100) : "";
   $("#athlete-mass").value = athlete && athlete.body_mass_kg ? athlete.body_mass_kg : "";
+  $("#athlete-tape").value = athlete && athlete.reach_tape_cm ? athlete.reach_tape_cm : "";
   $("#btn-athlete-delete").hidden = !athlete;
   $("#athlete-name").focus();
 }
@@ -629,7 +630,10 @@ function renderJump() {
       ${r.status === "reach" ? `<div class="card tip"><div class="category">Step 1 · Calibration</div>
         <div class="title">${h.value ? `Stored for ${esc((d.athlete && d.athlete.label) || "this athlete")}` : "Body height missing"}</div>
         <div class="text">${h.value ? `Standing reach ${esc(h.value)} cm${r.calibration && r.calibration.touch_cm ? " at the fingertips" : " at the knuckles"}${r.calibration && r.calibration.hip_standing_cm ? `, hips ${esc(r.calibration.hip_standing_cm)} cm above the floor` : ""}.
-          ${r.calibration ? `Ruler: floor to ${r.calibration.ruler === "head" ? "the top of your head (your body height)" : "your eyes (93.6 % of your body height)"}.` : ""}
+          ${r.calibration ? (r.calibration.ruler === "tape"
+            ? `Ruler: your standing reach measured with a tape (${esc(r.calibration.touch_cm)} cm). The camera alone would have said ${esc(r.calibration.camera_touch_cm)} cm.`
+            : `Ruler: floor to ${r.calibration.ruler === "head" ? "the top of your head (your body height)" : "your eyes (93.6 % of your body height)"}.
+               Not checked with a tape: about ±5 cm. Enter a tape-measured standing reach in the athlete's profile to make it exact.`) : ""}
           ${r.calibration && r.calibration.depth ? `Depth camera: you stood ${esc(r.calibration.depth.distance_m)} m away; by the depth camera alone you would be
             ${esc(r.calibration.depth.body_height_by_depth_cm)} cm tall (${r.calibration.depth.difference_percent >= 0 ? "+" : ""}${esc(r.calibration.depth.difference_percent)} % against the entered height).` : ""}
           ${r.calibration && r.calibration.headroom_cm !== null && r.calibration.headroom_cm !== undefined
@@ -1131,10 +1135,12 @@ $("#athlete-form").onsubmit = async (event) => {
   const form = event.target;
   const height = parseFloat($("#athlete-height").value);
   const mass = parseFloat($("#athlete-mass").value);
+  const tape = parseFloat($("#athlete-tape").value);
   try {
     state.athletes = await post("/api/athletes", {
       id: form.dataset.id || null, name: $("#athlete-name").value,
       body_height_m: Number.isFinite(height) ? height / 100 : null, body_mass_kg: Number.isFinite(mass) ? mass : null,
+      reach_tape_cm: Number.isFinite(tape) ? tape : null,
     });
   } catch (e) { alert(e.message); return; }
   form.hidden = true;

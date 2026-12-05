@@ -148,3 +148,20 @@ def test_the_voice_leads_through_calibration_and_jump():
     assert voice.GUIDE["jump_go"].rstrip("!").endswith("Jump")
     touched = {"status": "ok", "headline": {"key": "reach", "value": 58.6}, "reach": {"touch_cm": 301.4}, "tip": None}
     assert voice.spoken_parts(touched) == ["59 centimetres above your standing reach. You touched 301 centimetres."]
+
+
+def test_a_tape_measured_reach_is_the_ruler():
+    """The athlete's standing reach measured with a tape replaces the body proportions:
+    the standing fingertip height is exactly the tape value and every length follows it."""
+    pose, truth = make_jump(JumpSpec(fps=30.0, reach_before=1.2))
+    detail = _detail_for(pose, truth)
+    by_body = analyse_pose(pose, body_height_m=truth["body_height_m"], detail=detail)
+    camera_cm = by_body.values["standing_reach_cm"]
+    tape_cm = camera_cm * 1.03                                       # the camera was 3 % low for this athlete
+    va = analyse_pose(pose, body_height_m=truth["body_height_m"], detail=detail, tape_reach_m=tape_cm / 100.0)
+    assert va.values["standing_reach_cm"] == pytest.approx(tape_cm, abs=0.05)
+    assert va.values["reach_jump_cm"] == pytest.approx(1.03 * by_body.values["reach_jump_cm"], abs=0.3)
+    assert va.values["touch_cm"] == pytest.approx(tape_cm + va.values["reach_jump_cm"], abs=0.3)
+    # A tape value that cannot belong to this athlete (a typing mistake) is ignored.
+    typo = analyse_pose(pose, body_height_m=truth["body_height_m"], detail=detail, tape_reach_m=camera_cm * 1.3 / 100.0)
+    assert typo.values["standing_reach_cm"] == pytest.approx(camera_cm, abs=0.05)

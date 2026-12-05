@@ -70,8 +70,9 @@ def load(path: Path = ATHLETES_FILE, settings=None) -> dict:
 
 
 def save_athlete(name: str, body_height_m=None, body_mass_kg=None, athlete_id: str | None = None,
-                 path: Path = ATHLETES_FILE) -> dict:
-    """Create a profile, or change one when `athlete_id` is given. It becomes the selected one."""
+                 path: Path = ATHLETES_FILE, reach_tape_cm=None) -> dict:
+    """Create a profile, or change one when `athlete_id` is given. It becomes the selected one.
+    `reach_tape_cm` is the standing reach measured with a tape (fingertips), if known."""
     with _lock:
         data = _read(path)
         name = (name or "").strip()[:40] or "Athlete"
@@ -81,13 +82,19 @@ def save_athlete(name: str, body_height_m=None, body_mass_kg=None, athlete_id: s
             entry = {"id": _slug(name, {a["id"] for a in data["athletes"]}), "reach": None,
                      "created": datetime.now().isoformat(timespec="seconds")}
             data["athletes"].append(entry)
-        entry.update(name=name, body_height_m=height, body_mass_kg=_valid(body_mass_kg, 20, 250))
+        entry.update(name=name, body_height_m=height, body_mass_kg=_valid(body_mass_kg, 20, 250),
+                     reach_tape_cm=_valid(reach_tape_cm, 120, 330))
         if entry.get("reach") and height:
             # The stored proportions stay valid; only the centimetre value follows the body height.
             ref_m = float(entry["reach"].get("ref_frac") or 0.936) * height
             entry["reach"]["standing_reach_cm"] = round(100 * entry["reach"]["reach_ratio"] * ref_m, 1)
             if entry["reach"].get("tip_ratio"):
-                entry["reach"]["standing_touch_cm"] = round(100 * entry["reach"]["tip_ratio"] * ref_m, 1)
+                camera = 100 * entry["reach"]["tip_ratio"] * ref_m
+                tape = entry.get("reach_tape_cm")
+                if tape and 0.90 <= tape / camera <= 1.10:      # the tape is the ruler (see analysis/heights.py)
+                    entry["reach"]["standing_reach_cm"] = round(entry["reach"]["standing_reach_cm"] * tape / camera, 1)
+                    camera = tape
+                entry["reach"]["standing_touch_cm"] = round(camera, 1)
         data["current"] = entry["id"]
         _write(data, path)
         return entry
@@ -134,10 +141,11 @@ def snapshot(athlete_id: str | None = None, path: Path = ATHLETES_FILE, settings
     wanted = athlete_id or data["current"]
     entry = next((a for a in data["athletes"] if a["id"] == wanted), None)
     if entry is None:
-        return {"id": None, "label": "unknown athlete", "body_mass_kg": None, "body_height_m": None, "reach": None}
+        return {"id": None, "label": "unknown athlete", "body_mass_kg": None, "body_height_m": None, "reach": None,
+                "reach_tape_cm": None}
     reach = entry.get("reach")
     return {"id": entry["id"], "label": entry["name"], "body_mass_kg": entry.get("body_mass_kg"),
-            "body_height_m": entry.get("body_height_m"),
+            "body_height_m": entry.get("body_height_m"), "reach_tape_cm": entry.get("reach_tape_cm"),
             "reach": {k: reach[k] for k in ("reach_ratio", "seg_ratio", "hip_ratio", "tip_ratio", "ref_frac", "ref_kind",
                                              "depth_k", "standing_reach_cm", "standing_touch_cm", "jump_id") if k in reach}
             if reach else None}

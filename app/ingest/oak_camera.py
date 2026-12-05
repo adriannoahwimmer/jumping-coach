@@ -125,7 +125,10 @@ class OakCamera:
                     stereo.setSubpixelFractionalBits(5)
                 except Exception:
                     pass
-                color_out.link(stereo.inputAlignTo)  # depth laid over the colour picture
+                # Depth laid over the colour picture, at half its size: a full-size depth picture
+                # is 1.8 MB, too much for a USB 2 connection next to the two video streams.
+                small = color.requestOutput((int(s.color_size[0]) // 2, int(s.color_size[1]) // 2), fps=s.color_fps)
+                small.link(stereo.inputAlignTo)
                 self._depth_queue = stereo.depth.createOutputQueue(maxSize=6, blocking=False)
                 self.depth_info = {"fps": round(s.mono_fps / every, 1), **self._focal(device, s)}
 
@@ -165,12 +168,15 @@ class OakCamera:
         return frames
 
     def read_depth(self) -> list[DepthFrame]:
-        """Depth pictures that arrived since the last call, halved in size and rotated like the pictures."""
+        """Depth pictures that arrived since the last call, rotated like the pictures."""
         if self._depth_queue is None:
             return []
         out = []
         for msg in self._depth_queue.tryGetAll():
-            mm = np.ascontiguousarray(rotate_image(msg.getFrame()[::2, ::2], self.settings.rotate))
+            mm = msg.getFrame()
+            if mm.shape[1] > 800:                      # the camera sent it full size after all
+                mm = mm[::2, ::2]
+            mm = np.ascontiguousarray(rotate_image(mm, self.settings.rotate))
             out.append(DepthFrame(msg.getSequenceNum(), msg.getTimestampDevice().total_seconds(), mm))
             if self.depth_info is not None and "width" not in self.depth_info:
                 self.depth_info.update(width=int(mm.shape[1]), height=int(mm.shape[0]))
