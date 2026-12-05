@@ -199,6 +199,34 @@ def _level(t: np.ndarray, x: np.ndarray, t0: float, t1: float) -> float:
     return float(np.median(x[sel])) if sel.sum() >= 2 else float("nan")
 
 
+def flight_candidates(pose: PoseSeries, side: str) -> list[tuple[float, float, float]]:
+    """Moments in which both feet and the hips were clearly up: (from, to, height in body
+    heights), highest first. A quick look without the careful checks of detect_jump, used
+    to find the interesting part of a long clip from a few pictures per second."""
+    if pose.valid.sum() < 6:
+        return []
+    t = pose.t
+    fps = pose.fps or 30.0
+    gap = max(1, int(round(0.08 * fps)))
+    body = body_size_series(pose, side)
+    if not np.isfinite(body).any():
+        return []
+    body = np.where(np.isfinite(body), body, np.nanmedian(body))
+    foot = fill_gaps(lowest_foot_y(pose), gap)
+    hip = fill_gaps(hip_y(pose), gap)
+    rise = rolling_median(t, foot, 0.7) - foot
+    hip_rise = rolling_median(t, hip, 0.7) - hip
+    airborne = np.nan_to_num(rise, nan=0.0) > 0.035 * body
+    found = []
+    for i0, i1 in _runs(airborne, max_gap=gap):
+        size = body[(i0 + i1) // 2]
+        peak = float(np.nanmax(rise[i0:i1 + 1])) / size
+        hip_peak = float(np.nanmax(np.nan_to_num(hip_rise[i0:i1 + 1], nan=0.0))) / size
+        if 0.08 <= t[i1] - t[i0] <= 1.0 and peak >= 0.06 and hip_peak >= 0.05:
+            found.append((float(t[i0]), float(t[i1]), peak))
+    return sorted(found, key=lambda c: -c[2])
+
+
 def body_size_series(pose: PoseSeries, side: str) -> np.ndarray:
     """Body height in pixels around every sample (median over about a second), from the
     segment lengths of one body side. It changes when the athlete moves towards the camera."""

@@ -21,7 +21,7 @@ from typing import Callable, Iterator
 
 import cv2
 
-from app import pipeline
+from app import athletes, pipeline
 from app.analysis.overlay import draw_skeleton, to_bgr
 from app.config import JUMPS_DIR, Settings, save_settings
 from app.ingest.clip_recorder import ClipRecorder, new_jump_folder, save_clip
@@ -274,15 +274,16 @@ class Engine:
 
     # ---- recording ---------------------------------------------------------------------
 
-    def record_countdown(self, delay: float = 3.0, seconds: float = 5.0) -> bool:
-        """Count down, then record `seconds` of video and analyse it."""
+    def record_countdown(self, delay: float = 3.0, seconds: float = 5.0, trigger: str = "button") -> bool:
+        """Count down, then record `seconds` of video and analyse it. With trigger "reach"
+        the clip is meant to hold a standing reach (one hand stretched up) instead of a jump."""
         if self.state != "idle":
             return False
         self.state = "countdown"
-        threading.Thread(target=self._countdown, args=(delay, seconds), daemon=True).start()
+        threading.Thread(target=self._countdown, args=(delay, seconds, trigger), daemon=True).start()
         return True
 
-    def _countdown(self, delay: float, seconds: float) -> None:
+    def _countdown(self, delay: float, seconds: float, trigger: str = "button") -> None:
         try:
             for n in range(int(round(delay)), 0, -1):
                 self.emit({"type": "countdown", "n": n})
@@ -290,11 +291,11 @@ class Engine:
                     return
             t_start = self.recorder.latest_time()
             self.state = "recording"
-            self.emit({"type": "countdown", "n": 0, "seconds": seconds})
+            self.emit({"type": "countdown", "n": 0, "seconds": seconds, "trigger": trigger})
             if self._stop.wait(seconds) or t_start is None:
                 return
             t_end = self.recorder.latest_time()
-            self._jobs.put({"kind": "save", "t_start": t_start - 0.3, "t_end": t_end, "trigger": "button"})
+            self._jobs.put({"kind": "save", "t_start": t_start - 0.3, "t_end": t_end, "trigger": trigger})
         finally:
             self.state = "idle"
             self.emit({"type": "countdown", "n": None})
@@ -307,8 +308,25 @@ class Engine:
         self._jobs.put({"kind": "save", "t_start": t_end - seconds, "t_end": t_end, "trigger": "last"})
         return True
 
-    def reprocess(self, jump_id: str) -> None:
-        self._jobs.put({"kind": "analyse", "id": jump_id})
+    def reprocess(self, jump_id: str, rebuild: bool = False) -> None:
+        """Analyse a stored jump again. With `rebuild` the stored skeletons are kept and only
+        the numbers are recomputed (fast)."""
+        self._jobs.put({"kind": "analyse", "id": jump_id, "rebuild": rebuild})
+
+    def import_video(self, path, name: str) -> None:
+        """Take an uploaded video file as a new jump and analyse it."""
+        self._jobs.put({"kind": "import", "path": path, "name": name})
+
+    def assign_athlete(self, jump_id: str, athlete_id: str) -> bool:
+        """Say who jumped; the numbers are recomputed with that athlete's body height and reach."""
+        folder = JUMPS_DIR / jump_id
+        meta = pipeline.read_meta(folder)
+        if not meta:
+            return False
+        meta["athlete"] = athletes.snapshot(athlete_id, settings=self.settings)
+        pipeline.write_meta(folder, meta)
+        self.reprocess(jump_id, rebuild=True)
+        return True
 
     # ---- worker ------------------------------------------------------------------------
 
@@ -325,9 +343,12 @@ class Engine:
                     if folder is None:
                         continue
                     jump_id = folder.name
+                elif job["kind"] == "import":
+                    folder = self._import(job)
+                    jump_id = folder.name
                 else:
                     folder = JUMPS_DIR / job["id"]
-                self._analyse(folder)
+                self._analyse(folder, rebuild=bool(job.get("rebuild")))
             except Exception as exc:
                 traceback.print_exc()
                 self.emit({"type": "error", "id": jump_id, "message": f"{type(exc).__name__}: {exc}"})
@@ -351,15 +372,39 @@ class Engine:
             "device": self.device,
             "trigger": job.get("trigger", "manual"),
             "rotate": self.settings.camera.rotate,
-            "athlete": {"label": self.settings.athlete.label,
-                        "body_mass_kg": self.settings.athlete.body_mass_kg,
-                        "body_height_m": self.settings.athlete.body_height_m},
+            "athlete": athletes.snapshot(settings=self.settings),
             "streams": summary,
         })
         self.emit({"type": "jump_saved", "id": folder.name})
         return folder
 
-    def _analyse(self, folder) -> None:
+    def _import(self, job: dict):
+        """Uploaded video -> jump folder. The upload is deleted afterwards, also on failure."""
+        folder = new_jump_folder()
+        self.processing = folder.name
+        self.emit({"type": "jump_saved", "id": folder.name})
+        self.emit({"type": "progress", "id": folder.name, "stage": "reading the video", "fraction": 0.0})
+        try:
+            summary = pipeline.import_video(job["path"], folder)
+        except Exception:
+            import shutil
+
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        finally:
+            try:
+                job["path"].unlink()
+            except OSError:
+                pass
+        pipeline.write_meta(folder, {
+            "created": datetime.now().isoformat(timespec="seconds"),
+            "source": "upload", "device": job.get("name", "uploaded video"), "trigger": "upload", "rotate": 0,
+            "athlete": athletes.snapshot(settings=self.settings),
+            "streams": summary,
+        })
+        return folder
+
+    def _analyse(self, folder, rebuild: bool = False) -> None:
         self.processing = folder.name
 
         def progress(stage: str, fraction: float) -> None:
@@ -368,6 +413,22 @@ class Engine:
         def ready(kind: str) -> None:
             self.emit({"type": "jump_updated", "id": folder.name, "what": kind})
 
-        progress("finding the skeleton", 0.0)
-        self.worker.run(folder, self.settings, progress, ready)
+        if not rebuild:
+            progress("finding the skeleton", 0.0)
+        self.worker.run(folder, self.settings, progress, ready, rebuild=rebuild)
+        self._keep_standing_reach(folder)
         self.emit({"type": "jump_ready", "id": folder.name})
+
+    def _keep_standing_reach(self, folder) -> None:
+        """A standing reach measured in this clip goes into the athlete's profile, so later
+        jumps without one can use it."""
+        try:
+            import json
+
+            result = json.loads((folder / "result.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        calibration = (result.get("reach") or {}).get("calibration")
+        athlete_id = (pipeline.read_meta(folder).get("athlete") or {}).get("id")
+        if calibration and athlete_id and athletes.set_reach(athlete_id, calibration, folder.name):
+            self.emit({"type": "athletes"})

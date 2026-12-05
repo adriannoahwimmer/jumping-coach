@@ -21,6 +21,10 @@ def _read_json(path: Path) -> dict:
         return {}
 
 
+def _rounded(value) -> float | None:
+    return round(value, 3) if isinstance(value, (int, float)) else None
+
+
 def jump_folder(jump_id: str) -> Path | None:
     """Folder of a jump, or None when the id is malformed or unknown."""
     if not JUMP_ID.match(jump_id):
@@ -45,6 +49,13 @@ def _summary(folder: Path) -> dict:
         "headline": headline,
         "tip_title": tip.get("title"),
         "confidence": (result.get("quality") or {}).get("confidence"),
+        "athlete": {"id": (meta.get("athlete") or {}).get("id"), "label": (meta.get("athlete") or {}).get("label")},
+        "jump_type": (result.get("jump") or {}).get("type"),
+        "jump_label": (result.get("jump") or {}).get("label"),
+        # A few numbers per jump, for the history of an athlete.
+        "numbers": {key: _rounded((result.get("values") or {}).get(key))
+                    for key in ("jump_height_cm", "reach_jump_cm", "ground_contact_s", "rsi", "time_to_takeoff_s",
+                                "rsi_mod", "flight_time_s", "profile_index")},
     }
 
 

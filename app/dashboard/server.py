@@ -2,20 +2,22 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import unquote
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import numpy as np
 
-from app import store
+from app import athletes, store
 from app.analysis.pose import IDX, PoseSeries
 from app.ingest.frame_source import read_frame_times
-from app.config import JUMPS_DIR, save_settings
+from app.config import JUMPS_DIR, VIDEOS_DIR, save_settings
 from app.engine import Engine
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -24,10 +26,25 @@ OVERLAY_JOINTS = ["nose", "left_shoulder", "right_shoulder", "left_elbow", "righ
                   "right_ankle", "left_heel", "right_heel", "left_foot_index", "right_foot_index"]
 
 
+VIDEO_SUFFIXES = (".mp4", ".mov", ".m4v", ".avi", ".mkv", ".webm", ".3gp")
+MAX_UPLOAD_BYTES = 700 * 1024 * 1024
+
+
 class RecordRequest(BaseModel):
-    mode: str = "countdown"      # "countdown" or "last"
+    mode: str = "countdown"      # "countdown", "last" (save the last seconds) or "reach" (standing reach)
     delay: float = 3.0
     seconds: float = 5.0
+
+
+class AthleteRequest(BaseModel):
+    id: str | None = None        # given: change this profile; missing: create one
+    name: str = ""
+    body_height_m: float | None = None
+    body_mass_kg: float | None = None
+
+
+class AthleteChoice(BaseModel):
+    athlete_id: str
 
 
 class SettingsRequest(BaseModel):
@@ -140,10 +157,67 @@ def create_app(engine: Engine) -> FastAPI:
         engine.reprocess(jump_id)
         return {"ok": True}
 
+    @app.post("/api/jumps/{jump_id}/athlete")
+    def assign(jump_id: str, choice: AthleteChoice):
+        """Say who jumped. The numbers are recomputed with that athlete's height and reach."""
+        if store.jump_folder(jump_id) is None or not engine.assign_athlete(jump_id, choice.athlete_id):
+            raise HTTPException(404, "unknown jump")
+        return {"ok": True}
+
+    @app.get("/api/athletes")
+    def list_athletes():
+        return athletes.load(settings=engine.settings)
+
+    @app.post("/api/athletes")
+    def save_athlete(request: AthleteRequest):
+        athletes.save_athlete(request.name, request.body_height_m, request.body_mass_kg, request.id)
+        return athletes.load(settings=engine.settings)
+
+    @app.post("/api/athletes/current")
+    def choose_athlete(choice: AthleteChoice):
+        if not athletes.select(choice.athlete_id):
+            raise HTTPException(404, "unknown athlete")
+        return athletes.load(settings=engine.settings)
+
+    @app.delete("/api/athletes/{athlete_id}")
+    def delete_athlete(athlete_id: str):
+        """Removes the profile. The athlete's jumps stay in the history."""
+        if not athletes.delete(athlete_id):
+            raise HTTPException(404, "unknown athlete")
+        return athletes.load(settings=engine.settings)
+
+    @app.post("/api/upload")
+    async def upload(request: Request):
+        """A video file as the raw request body; its name in the X-Filename header."""
+        name = unquote(request.headers.get("x-filename", "video.mp4"))[:80]
+        suffix = Path(name).suffix.lower()
+        if suffix not in VIDEO_SUFFIXES:
+            raise HTTPException(415, "please upload a video file (mp4 or mov)")
+        VIDEOS_DIR.mkdir(parents=True, exist_ok=True)
+        path = VIDEOS_DIR / f"upload_{time.time_ns()}{suffix}"
+        size = 0
+        try:
+            with path.open("wb") as fh:
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > MAX_UPLOAD_BYTES:
+                        raise HTTPException(413, "the video is larger than 700 MB")
+                    fh.write(chunk)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        if size == 0:
+            path.unlink(missing_ok=True)
+            raise HTTPException(400, "the upload was empty")
+        engine.import_video(path, name)
+        return {"ok": True}
+
     @app.post("/api/record")
     def record(request: RecordRequest):
         if request.mode == "last":
-            ok = engine.save_last(min(max(request.seconds, 1.0), engine.settings.recording.buffer_seconds))
+            ok = engine.save_last(min(max(request.seconds, 1.0), engine.settings.recording.buffer_seconds - 0.5))
+        elif request.mode == "reach":
+            ok = engine.record_countdown(3.0, 3.0, trigger="reach")
         else:
             ok = engine.record_countdown(min(max(request.delay, 0.0), 10.0), min(max(request.seconds, 1.0), 8.0))
         if not ok:

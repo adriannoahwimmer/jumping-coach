@@ -34,7 +34,7 @@ class CameraSettings:
 
 @dataclass
 class RecordingSettings:
-    buffer_seconds: float = 10.0  # rolling buffer kept in memory
+    buffer_seconds: float = 16.0  # rolling buffer kept in memory ("Save last 15 s" needs it)
     pre_seconds: float = 1.6      # saved before takeoff
     post_seconds: float = 0.7     # saved after landing
     jpeg_quality: int = 90
@@ -95,4 +95,6 @@ def load_settings(path: Path = SETTINGS_FILE) -> Settings:
         _apply(settings.recording, data.get("recording"))
         _apply(settings.analysis, data.get("analysis"))
         _apply(settings.athlete, data.get("athlete"))
+    # "Save last 15 s" needs the buffer; an older settings file may still hold 10 s.
+    settings.recording.buffer_seconds = max(settings.recording.buffer_seconds, 16.0)
     return settings

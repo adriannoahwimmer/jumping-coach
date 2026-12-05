@@ -9,12 +9,15 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g,
 
 // Chart colours follow the body part, never the position in a list.
 const SERIES_COLORS = { 1: "#338ced", 2: "#e76624", 3: "#00a888", 4: "#d28e05" };
+const FOOT_COLORS = { left: "#3caaff", right: "#ffaa3c" };   // same as the skeleton drawing
 const INK = { text: "#efefef", secondary: "#9c9c9c", grid: "#303030", axis: "#474747" };
 const STREAM_NAMES = { color: "Colour", mono: "High-speed", video: "Video" };
-const EVENT_NAMES = { start: "Start", lowest: "Lowest point", takeoff: "Takeoff", peak: "Peak", landing: "Landing" };
+const EVENT_NAMES = { start: "Start", plant: "Plant", lowest: "Lowest point", takeoff: "Takeoff", peak: "Peak", landing: "Landing" };
+const TYPE_SHORT = { standing: "Standing", approach_two: "Approach · 2 feet", approach_one: "Approach · 1 foot" };
 
 const state = {
   jumps: [],
+  athletes: { current: null, athletes: [] },
   currentId: null,
   detail: null,
   series: null,
@@ -23,17 +26,28 @@ const state = {
   status: null,
   videoT: null,
   player: { stream: null, skeleton: true, rate: 0.25 },
+  showFar: false,
+  explains: {},
   version: 0,
 };
 
 async function api(path, options) {
   const response = await fetch(path, options);
-  if (!response.ok) throw new Error((await response.text()) || response.statusText);
+  if (!response.ok) {
+    let text = await response.text();
+    try { text = JSON.parse(text).detail || text; } catch (e) { /* plain text */ }
+    throw new Error(text || response.statusText);
+  }
   return response.json();
 }
 const post = (path, body) => api(path, {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}),
 });
+const number3 = (n) => `#${String(n).padStart(3, "0")}`;
+const median = (values) => {
+  const v = [...values].sort((a, b) => a - b);
+  return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null;
+};
 
 /* ---------- status ---------- */
 
@@ -64,6 +78,7 @@ function renderStatus(s) {
   $("#live-state").textContent = liveState;
   $("#live-state").title = s.camera_error || s.pose_error || "";
   $("#btn-record").disabled = s.state !== "idle";
+  $("#btn-reach").disabled = s.state !== "idle";
   const auto = $("#auto-trigger");
   if (document.activeElement !== auto) auto.checked = !!s.auto_trigger;
 }
@@ -73,7 +88,63 @@ function showCountdown(msg) {
   if (msg.n === null || msg.n === undefined) { el.hidden = true; return; }
   el.hidden = false;
   if (msg.n > 0) { el.className = "countdown"; el.textContent = msg.n; }
-  else { el.className = "countdown rec"; el.textContent = "Recording: jump now"; }
+  else {
+    el.className = "countdown rec";
+    el.textContent = msg.trigger === "reach" ? "Recording: stand still, one hand stretched up" : "Recording: jump now";
+  }
+}
+
+/* ---------- athletes ---------- */
+
+const athleteById = (id) => state.athletes.athletes.find((a) => a.id === id) || null;
+const currentAthlete = () => athleteById(state.athletes.current);
+
+function renderAthletes() {
+  const select = $("#athlete-select");
+  const list = state.athletes.athletes;
+  select.innerHTML = list.length
+    ? list.map((a) => `<option value="${esc(a.id)}" ${a.id === state.athletes.current ? "selected" : ""}>${esc(a.name)}</option>`).join("")
+    : `<option value="">no athlete yet</option>`;
+  select.disabled = !list.length;
+  $("#btn-athlete-edit").disabled = !list.length;
+  const a = currentAthlete();
+  const facts = [];
+  if (!a) {
+    facts.push(`<div class="hint">Create an athlete with name and body height. The height turns pixels into centimetres.</div>`);
+  } else {
+    facts.push(`<div><span class="muted">Height</span> <b>${a.body_height_m ? Math.round(a.body_height_m * 100) + " cm" : "not entered"}</b>
+      ${a.body_mass_kg ? `<span class="muted"> · Mass</span> <b>${esc(a.body_mass_kg)} kg</b>` : ""}</div>`);
+    if (a.reach && a.reach.standing_reach_cm) {
+      facts.push(`<div><span class="muted">Standing reach</span> <b>${Math.round(a.reach.standing_reach_cm)} cm</b>
+        <span class="muted small">measured ${esc((a.reach.measured || "").replace("T", " ").slice(5, 16))}</span></div>`);
+    } else {
+      facts.push(`<div class="hint">No standing reach yet. Measure it once, and every jump with a raised hand shows the
+        reach height.${a.body_height_m ? "" : " Enter the body height first."}</div>`);
+    }
+    const own = state.jumps.filter((j) => j.status === "ok" && j.athlete && j.athlete.id === a.id && j.numbers.jump_height_cm !== null);
+    if (own.length) {
+      const heights = own.map((j) => j.numbers.jump_height_cm);
+      facts.push(`<div><span class="muted">${own.length} jump${own.length > 1 ? "s" : ""} · typical</span>
+        <b>${median(heights).toFixed(1)} cm</b> <span class="muted small">(${Math.min(...heights).toFixed(0)}–${Math.max(...heights).toFixed(0)} cm, flight time)</span></div>`);
+    }
+  }
+  $("#athlete-facts").innerHTML = facts.join("");
+}
+
+async function refreshAthletes() {
+  try { state.athletes = await api("/api/athletes"); } catch (e) { return; }
+  renderAthletes();
+}
+
+function openAthleteForm(athlete) {
+  const form = $("#athlete-form");
+  form.hidden = false;
+  form.dataset.id = athlete ? athlete.id : "";
+  $("#athlete-name").value = athlete ? athlete.name : "";
+  $("#athlete-height").value = athlete && athlete.body_height_m ? Math.round(athlete.body_height_m * 100) : "";
+  $("#athlete-mass").value = athlete && athlete.body_mass_kg ? athlete.body_mass_kg : "";
+  $("#btn-athlete-delete").hidden = !athlete;
+  $("#athlete-name").focus();
 }
 
 /* ---------- history ---------- */
@@ -82,25 +153,33 @@ function headlineText(h) {
   return h && h.value !== undefined && h.value !== null ? `${h.value} ${h.unit || ""}` : "";
 }
 
+function shownJumps() {
+  if (!$("#history-filter").checked || !state.athletes.current) return state.jumps;
+  return state.jumps.filter((j) => j.athlete && j.athlete.id === state.athletes.current);
+}
+
 function renderHistory() {
   const list = $("#history");
-  $("#history-count").textContent = state.jumps.length ? `${state.jumps.length}` : "";
-  if (!state.jumps.length) {
+  const jumps = shownJumps();
+  if (!jumps.length) {
     list.innerHTML = `<li class="muted" style="cursor:default">Recorded jumps appear here.</li>`;
     return;
   }
-  list.innerHTML = state.jumps.map((j) => {
+  list.innerHTML = jumps.map((j) => {
     const progress = state.progress[j.id];
     const sub = progress ? `analysing: ${progress.stage} ${Math.round(progress.fraction * 100)} %`
       : j.status === "ok" ? (j.tip_title || "")
+      : j.status === "reach" ? "standing reach"
       : j.status === "recorded" ? "recorded"
       : j.status === "no_person" ? "no person found"
       : j.status === "no_jump" ? "no jump found" : j.status;
+    const who = j.athlete && j.athlete.label ? j.athlete.label : "";
+    const kind = j.jump_type ? TYPE_SHORT[j.jump_type] : "";
     return `<li data-id="${esc(j.id)}" class="${j.id === state.currentId ? "current" : ""}">
-      <span class="num">#${String(j.number).padStart(3, "0")}</span>
-      <span>${esc(j.time)}</span>
+      <span class="num">${number3(j.number)}</span>
+      <span>${esc(j.time)} <span class="muted small">${esc(who)}</span></span>
       <span class="val">${esc(headlineText(j.headline))}</span>
-      <span class="sub">${esc(sub)}</span></li>`;
+      <span class="sub">${kind ? `<span class="kind">${esc(kind)}</span> ` : ""}${esc(sub)}</span></li>`;
   }).join("");
 }
 
@@ -108,6 +187,7 @@ async function refreshJumps(selectId) {
   state.jumps = await api("/api/jumps");
   const wanted = selectId || state.currentId || (state.jumps[0] && state.jumps[0].id);
   renderHistory();
+  renderAthletes();
   if (wanted && state.jumps.some((j) => j.id === wanted)) {
     if (wanted !== state.currentId || selectId) await loadJump(wanted);
   } else if (!state.jumps.length) {
@@ -118,18 +198,76 @@ async function refreshJumps(selectId) {
   }
 }
 
+/* ---------- explanations on hover ---------- */
+
+function explainHtml(title, value, e, reason) {
+  e = e || {};
+  const pictures = (e.pictures || []).map((key) => {
+    const frame = ((state.detail.result || {}).keyframes || []).find((k) => k.key === key);
+    const url = frame && fileUrl(frame.file);
+    return url ? `<figure><img src="${esc(url)}" alt="${esc(frame.name)}"><figcaption>${esc(frame.name)}
+      ${typeof frame.t === "number" ? `<span class="muted">${frame.t >= 0 ? "+" : ""}${frame.t.toFixed(2)} s</span>` : ""}</figcaption></figure>` : "";
+  }).join("");
+  const span = e.span && e.span[0] !== null && e.span[1] !== null && e.span[0] !== e.span[1]
+    ? `<div class="row"><span class="k">Measured</span><span>from ${e.span[0] >= 0 ? "+" : ""}${e.span[0].toFixed(2)} s to
+       ${e.span[1] >= 0 ? "+" : ""}${e.span[1].toFixed(2)} s (0 = takeoff)</span></div>` : "";
+  return `<div class="pop-title">${esc(title)}${value ? ` <b>${esc(value)}</b>` : ""}</div>
+    ${reason ? `<div class="row"><span class="k">Not shown</span><span>${esc(reason)}</span></div>` : ""}
+    ${e.what ? `<div class="row"><span class="k">What</span><span>${esc(e.what)}</span></div>` : ""}
+    ${e.how ? `<div class="row"><span class="k">How</span><span>${esc(e.how)}</span></div>` : ""}
+    ${span}
+    ${e.caveat ? `<div class="row"><span class="k">Note</span><span>${esc(e.caveat)}</span></div>` : ""}
+    ${pictures ? `<div class="pop-pictures">${pictures}</div>` : ""}`;
+}
+
+function showPopover(target) {
+  const html = state.explains[target.dataset.explain];
+  const pop = $("#popover");
+  if (!html) { pop.hidden = true; return; }
+  pop.innerHTML = html;
+  pop.hidden = false;
+  const box = target.getBoundingClientRect();
+  const width = Math.min(460, window.innerWidth - 24);
+  pop.style.width = `${width}px`;
+  let left = Math.min(Math.max(12, box.left), window.innerWidth - width - 12);
+  pop.style.left = `${left}px`;
+  const height = pop.offsetHeight;
+  const below = box.bottom + 8;
+  const top = below + height <= window.innerHeight - 8 ? below : Math.max(8, box.top - height - 8);
+  pop.style.top = `${top}px`;
+}
+
+function hidePopover() { $("#popover").hidden = true; }
+
+document.addEventListener("mouseover", (event) => {
+  const target = event.target.closest && event.target.closest("[data-explain]");
+  if (target) showPopover(target);
+});
+document.addEventListener("mouseout", (event) => {
+  const target = event.target.closest && event.target.closest("[data-explain]");
+  if (target && !target.contains(event.relatedTarget)) hidePopover();
+});
+document.addEventListener("focusin", (event) => {
+  const target = event.target.closest && event.target.closest("[data-explain]");
+  if (target) showPopover(target);
+});
+document.addEventListener("focusout", hidePopover);
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") hidePopover(); });
+window.addEventListener("scroll", hidePopover, true);
+
 /* ---------- jump panel ---------- */
 
 function renderEmpty() {
   destroyCharts();
   $("#jump").innerHTML = `<div class="empty"><h1>No jump yet</h1>
-    <p>Stand side-on to the camera with your whole body in the picture, then press <b>Record jump</b>.</p></div>`;
+    <p>Keep your whole body in the picture, then press <b>Record jump</b>.</p></div>`;
 }
 
 async function loadJump(id) {
   state.currentId = id;
   state.version += 1;
   const version = state.version;
+  history.replaceState(null, "", `#${id}`);
   renderHistory();
   let detail;
   try { detail = await api(`/api/jumps/${id}`); } catch (e) { return; }
@@ -154,8 +292,107 @@ function availableStreams() {
     .filter((n) => /^video_.+\.mp4$/.test(n)).map((n) => n.slice(6, -4));
 }
 
+function heightsHtml(r) {
+  const rows = (r.heights || []).filter((h) => h.key !== (r.headline || {}).key);
+  if (!rows.length) return "";
+  return `<div class="heights"><div class="heights-head">The other ways to measure it</div>${rows.map((h) => {
+    const id = `height:${h.key}`;
+    state.explains[id] = explainHtml(h.label, h.value === null ? "" : `${h.value} ${h.unit}`, h.explain, h.reason);
+    return `<div class="height-row" tabindex="0" data-explain="${esc(id)}">
+      <span class="name">${esc(h.label)}</span>
+      <span class="num">${h.value === null ? "–" : esc(h.value)}<small>${h.value === null ? "" : esc(h.unit)}</small></span>
+      <span class="what">${esc(h.value === null ? (h.reason || "") : h.text)}</span></div>`;
+  }).join("")}</div>`;
+}
+
+function profileHtml(r) {
+  const p = r.profile;
+  if (!p) return "";
+  const side = (score) => score < -0.33 ? "points to hip and strength" : score > 0.33 ? "points to ankle and elastic" : "in between";
+  state.explains["profile"] = `<div class="pop-title">Jumper profile <b>${esc(p.label)}</b></div>
+    <div class="row"><span class="k">What</span><span>Where this jump sits between a deep, slower, hip-driven jump and a short,
+      stiff, bouncy one that lives off the Achilles tendon.</span></div>
+    ${p.parts.map((part) => `<div class="row"><span class="k">${esc(part.label)}</span><span>${esc(part.text)}: ${side(part.score)}</span></div>`).join("")}
+    <div class="row"><span class="k">Note</span><span>${esc(p.note)}</span></div>`;
+  return `<div class="card profile" tabindex="0" data-explain="profile">
+    <div class="category">Jumper profile <span class="help">?</span></div>
+    <div class="title">${esc(p.label[0].toUpperCase() + p.label.slice(1))}</div>
+    <div class="spectrum"><div class="track"></div><div class="marker" style="left:${Math.min(98, Math.max(2, p.position))}%"></div></div>
+    <div class="ends"><span>hip and strength</span><span>ankle and elastic</span></div>
+    <div class="muted small">${p.parts.map((part) => esc(part.text)).join(" · ")}${p.confidence === "low" ? " · based on one sign only" : ""}</div>
+  </div>`;
+}
+
+function phasesHtml(r) {
+  const ph = r.phases;
+  if (!ph || ph.t1 <= ph.t0) return "";
+  const x = (t) => `${(100 * (t - ph.t0) / (ph.t1 - ph.t0)).toFixed(2)}%`;
+  const w = (a, b) => `${(100 * (b - a) / (ph.t1 - ph.t0)).toFixed(2)}%`;
+  const ticks = [];
+  for (let t = Math.ceil(ph.t0 * 4) / 4; t <= ph.t1 + 1e-9; t += 0.25) {
+    ticks.push(`<span class="tick" style="left:${x(t)}">${Math.abs(t) < 1e-9 ? "takeoff" : (t > 0 ? "+" : "") + t.toFixed(2).replace(/0$/, "") + " s"}</span>`);
+  }
+  const feet = ["left", "right"].map((foot) => `<div class="lane"><span class="lane-name">${foot} foot</span>
+    <div class="lane-track">${((ph.feet || {})[foot] || []).map(([a, b]) =>
+      `<span class="contact" style="left:${x(a)};width:${w(a, b)};background:${FOOT_COLORS[foot]}"></span>`).join("")}</div></div>`).join("");
+  return `<div class="card phases">
+    <div class="card-head"><h2>Phases of the jump</h2>
+      <span class="muted small">coloured bars: foot on the ground · click to move the video there · ±${esc(ph.resolution_ms)} ms</span></div>
+    <div class="timeline" id="timeline" data-t0="${ph.t0}" data-t1="${ph.t1}">
+      <div class="lane"><span class="lane-name">phase</span><div class="lane-track segs">${ph.segments.map((s) =>
+        `<span class="seg ${esc(s.key)}" style="left:${x(s.from)};width:${w(s.from, s.to)}" title="${esc(s.label)}: ${((s.to - s.from) * 1000).toFixed(0)} ms">
+          <span>${esc(s.label)}</span></span>`).join("")}</div></div>
+      ${feet}
+      <div class="lane axis"><span class="lane-name"></span><div class="lane-track">${ticks.join("")}</div></div>
+      <div class="cursor" id="timeline-cursor" hidden></div>
+    </div></div>`;
+}
+
+function jointsHtml(r) {
+  const j = r.joints;
+  if (!j) return "";
+  const head = ["left", "right"].map((s) => `<th colspan="2">${s} <span class="muted small">${esc((j.sides[s] || {}).state || "")}</span></th>`).join("");
+  const sub = ["left", "right"].map(() => j.columns.map((c) => `<th>${esc(c)}</th>`).join("")).join("");
+  return `<div class="card"><div class="card-head"><h2>Every joint, left and right</h2>
+    <span class="muted small">${esc(j.note)}</span></div>
+    <table class="values"><thead><tr><th></th>${head}</tr><tr><th></th>${sub}</tr></thead>
+    <tbody>${j.rows.map((row) => `<tr><td>${esc(row.label)}</td>${row.left.map((v) => `<td>${esc(v)}</td>`).join("")}
+      ${row.right.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+
+function comparisonHtml(d, r) {
+  const who = d.athlete && d.athlete.id;
+  const mine = state.jumps.filter((j) => j.status === "ok" && j.numbers.jump_height_cm !== null
+    && j.jump_type === d.jump_type && who && j.athlete && j.athlete.id === who);
+  const all = state.jumps.filter((j) => j.status === "ok" && j.numbers.jump_height_cm !== null);
+  if (mine.length < 2 && all.length < 3) return "";
+  const own = d.numbers.jump_height_cm;
+  const parts = [];
+  if (mine.length >= 2) {
+    const heights = mine.map((j) => j.numbers.jump_height_cm);
+    const lo = Math.min(...heights), hi = Math.max(...heights);
+    const pos = (v) => hi > lo ? 4 + 92 * (v - lo) / (hi - lo) : 50;
+    const typical = median(heights);
+    parts.push(`<div class="compare-line"><b>${esc(d.athlete.label || "This athlete")}</b>, ${mine.length} ${esc((TYPE_SHORT[d.jump_type] || "").toLowerCase())} jumps:
+        typical <b>${typical.toFixed(1)} cm</b>, range ${lo.toFixed(1)}–${hi.toFixed(1)} cm (flight time)</div>
+      <div class="dots">${mine.map((j) => `<span class="dot-jump ${j.id === d.id ? "this" : ""}" style="left:${pos(j.numbers.jump_height_cm)}%"
+        title="${number3(j.number)}: ${j.numbers.jump_height_cm.toFixed(1)} cm" data-id="${esc(j.id)}"></span>`).join("")}
+        <span class="typical" style="left:${pos(typical)}%" title="typical (median)"></span></div>
+      <div class="ends"><span>${lo.toFixed(0)} cm</span><span>${hi.toFixed(0)} cm</span></div>`);
+  }
+  if (all.length >= 3 && own !== null && own !== undefined) {
+    const below = all.filter((j) => j.numbers.jump_height_cm < own).length;
+    parts.push(`<div class="compare-line muted">Higher than ${Math.round(100 * below / Math.max(1, all.length - 1))} % of the
+      ${all.length} jumps stored on this laptop (all athletes, all jump types, flight-time height).</div>`);
+  }
+  return `<div class="card compare"><div class="card-head"><h2>Compared with other jumps</h2>
+    <span class="muted small">one jump says little: look at the typical value and the spread</span></div>${parts.join("")}</div>`;
+}
+
 function renderJump() {
   destroyCharts();
+  hidePopover();
+  state.explains = {};
   const d = state.detail;
   const oldVideo = $("#video");
   state.resume = oldVideo && oldVideo.dataset.jump === d.id && oldVideo.currentTime > 0
@@ -163,50 +400,79 @@ function renderJump() {
   const r = d.result || {};
   const progress = state.progress[d.id];
   const parts = [];
+  const measured = r.status === "ok" || r.status === "reach";
 
   const conf = r.quality && r.quality.confidence;
   const confLevel = conf === "high" ? "good" : conf === "medium" ? "warning" : conf === "low" ? "critical" : "";
+  const athleteOptions = state.athletes.athletes.map((a) =>
+    `<option value="${esc(a.id)}" ${d.athlete && d.athlete.id === a.id ? "selected" : ""}>${esc(a.name)}</option>`).join("");
+  const unknown = !d.athlete || !d.athlete.id || !athleteById(d.athlete.id);
   parts.push(`<div class="jump-head">
-    <h1>Jump #${String(d.number).padStart(3, "0")}</h1>
+    <h1>${r.status === "reach" ? "Standing reach" : "Jump"} ${number3(d.number)}</h1>
     <span class="muted">${esc(d.date)} · ${esc(d.time)}</span>
+    ${r.jump ? `<span class="badge type" tabindex="0" data-explain="jumptype">${esc(r.jump.label)} · ${esc(r.jump.takeoff_feet_label)}</span>` : ""}
     ${conf ? `<span class="badge"><span class="dot ${confLevel}"></span>Confidence: ${esc(conf)}</span>` : ""}
-    ${progress && r.status === "ok" ? `<span class="badge"><span class="dot warning"></span><span id="progress-text">${esc(progress.stage)}</span>…</span>` : ""}
+    ${progress && measured ? `<span class="badge"><span class="dot warning"></span><span id="progress-text">${esc(progress.stage)}</span>…</span>` : ""}
     <span class="spacer"></span>
+    ${state.athletes.athletes.length ? `<label class="who">Athlete <select id="jump-athlete" title="Who jumped here? Changing it recalculates the numbers">
+      ${unknown ? `<option value="" selected>${esc((d.athlete && d.athlete.label) || "not set")}</option>` : ""}${athleteOptions}</select></label>` : ""}
     <button class="ghost" id="btn-reprocess" title="Run the analysis again">Analyse again</button>
     <button class="ghost" id="btn-delete">Delete</button>
   </div>`);
+  if (r.jump) {
+    state.explains["jumptype"] = `<div class="pop-title">${esc(r.jump.label)}</div>
+      <div class="row"><span class="k">Why</span><span>${esc(r.jump.why)}</span></div>
+      <div class="row"><span class="k">Takeoff</span><span>${esc(r.jump.takeoff_feet_label)}. A foot that was lifted more than 0.1 s
+        before takeoff did not push off.</span></div>
+      <div class="row"><span class="k">Types</span><span>Standing jump · approach jump with two-foot takeoff · approach jump with one-foot takeoff.</span></div>`;
+  }
 
-  if (progress && r.status !== "ok") {
+  if (progress && !measured) {
     parts.push(`<div class="card"><b>Analysing…</b> <span class="muted" id="progress-text">${esc(progress.stage)}</span>
       <div class="progress"><div id="progress-bar" style="width:${Math.round(progress.fraction * 100)}%"></div></div></div>`);
   }
 
-  if (r.status === "ok") {
+  if (measured) {
     const h = r.headline || {};
     const tip = r.tip;
     const flags = (r.quality && r.quality.flags) || [];
-    parts.push(`<div class="summary">
+    state.explains["headline"] = explainHtml(`${h.label}: ${h.sub || ""}`, `${h.value} ${h.unit || ""}`, h.explain);
+    parts.push(`<div class="summary ${r.profile ? "three" : ""}">
       <div class="card hero">
-        <div class="label">${esc(h.label || "Jump height")}</div>
-        <div class="value">${esc(h.value)}<small>${esc(h.unit || "")}</small></div>
-        <div class="note">${esc(h.note || "")}</div>
+        <div class="hero-main" tabindex="0" data-explain="headline">
+          <div class="label">${esc(h.label || "Jump height")} <span class="help">?</span></div>
+          <div class="value">${esc(h.value ?? "–")}<small>${esc(h.unit || "")}</small></div>
+          <div class="sub">${esc(h.sub || "")}</div>
+          <div class="note">${esc(h.note || "")}</div>
+        </div>
+        ${heightsHtml(r)}
         ${flags.length ? `<div class="flags">${flags.map((f) => `<div class="flag ${esc(f.level)}">
           <span class="icon">${f.level === "info" ? "i" : "!"}</span><span>${esc(f.text)}</span></div>`).join("")}</div>` : ""}
       </div>
-      <div class="card tip">${tip ? `
+      ${r.status === "reach" ? `<div class="card tip"><div class="category">Standing reach</div>
+        <div class="title">${h.value ? "Stored in the profile" : "Body height missing"}</div>
+        <div class="text">${esc(r.message || "")} ${h.value ? "From now on every jump of this athlete with a raised hand shows the reach height." : ""}</div></div>`
+      : `<div class="card tip">${tip ? `
         <div class="category">${esc(tip.category_label || tip.category || "Tip")}</div>
         <div class="title">${esc(tip.title)}</div>
         <div class="text">${esc(tip.text)}</div>
         ${tip.why ? `<div class="why">Why: ${esc(tip.why)}</div>` : ""}`
         : `<div class="category">Tip</div><div class="text muted">No tip for this jump yet.</div>`}
-      </div>
+      </div>`}
+      ${profileHtml(r)}
     </div>`);
     if (r.metrics && r.metrics.length) {
-      parts.push(`<div class="tiles">${r.metrics.map((m) => `<div class="tile" title="${esc(m.help || "")}">
-        <div class="label">${esc(m.label)}</div>
-        <div class="value">${esc(m.value)}<small>${esc(m.unit || "")}</small></div>
-        ${m.note ? `<div class="note">${esc(m.note)}</div>` : ""}</div>`).join("")}</div>`);
+      parts.push(`<div class="tiles">${r.metrics.map((m) => {
+        const id = `tile:${m.key || m.label}`;
+        const missing = m.value === null || m.value === undefined;
+        state.explains[id] = explainHtml(m.label, missing ? "" : `${m.value} ${m.unit || ""}`, m.explain, missing ? m.reason : "");
+        return `<div class="tile ${missing ? "missing" : ""}" tabindex="0" data-explain="${esc(id)}">
+          <div class="label">${esc(m.label)} <span class="help">?</span></div>
+          <div class="value">${missing ? "–" : esc(m.value)}<small>${missing ? "" : esc(m.unit || "")}</small></div>
+          <div class="note">${esc(missing ? "not for this jump: hover for why" : (m.note || ""))}</div></div>`;
+      }).join("")}</div>`);
     }
+    parts.push(phasesHtml(r));
   } else if (r.status) {
     parts.push(`<div class="card"><b>${r.status === "no_person" ? "No person found in this clip"
       : r.status === "no_jump" ? "No jump found in this clip" : "Analysis problem"}</b>
@@ -224,48 +490,74 @@ function renderJump() {
     let right = "";
     if (keyframes.length) {
       right = `<div class="card keyframes"><div class="card-head"><h2>Key moments</h2>
-        <span class="muted">click a picture to jump there in the video</span></div>
+        <span class="muted small">measured heights and distances are drawn in · click a picture to move the video there</span></div>
         <div class="strip">${keyframes.map((k) => `<figure class="keyframe" data-t="${k.t}">
           <img src="${esc(fileUrl(k.file) || "")}" alt="${esc(k.name)}">
           <figcaption><div class="name">${esc(k.name)}</div>
           <div class="lines">${(k.lines || []).map(esc).join("<br>")}</div></figcaption></figure>`).join("")}</div></div>`;
-    } else {
-      const sheet = fileUrl(`contact_${state.player.stream}.jpg`);
-      if (sheet) right = `<div class="card contact"><div class="card-head"><h2>Frames with skeleton</h2></div>
-        <img src="${esc(sheet)}" alt="Frames of the clip with the skeleton drawn in"></div>`;
     }
     parts.push(`<div class="media">
       <div class="card player">
-        <div class="video-wrap"><video id="video" controls muted playsinline preload="auto"></video>
-          <canvas id="skeleton"></canvas></div>
-        <div class="controls" id="player-controls"></div>
+        <div class="player-shell" id="player-shell">
+          <div class="video-wrap"><video id="video" controls controlslist="nofullscreen nodownload" disablepictureinpicture muted playsinline preload="auto"></video>
+            <canvas id="skeleton"></canvas></div>
+          <div class="controls" id="player-controls"></div>
+        </div>
       </div>${right}</div>`);
   }
 
   if (state.series && state.series.charts && state.series.charts.length) {
-    parts.push(`<div class="card" id="charts"></div>`);
+    parts.push(`<div class="card"><div class="card-head"><h2>Curves</h2>
+      <button class="ghost ${state.showFar ? "on" : ""}" id="btn-far" title="Also draw the body side away from the camera (dashed)">Both body sides</button></div>
+      <div id="charts"></div></div>`);
   }
-  if (r.table && r.table.rows && r.table.rows.length) {
-    parts.push(`<details class="card"><summary>Values as a table</summary>
-      <table class="values"><thead><tr><th></th>${r.table.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
-      <tbody>${r.table.rows.map((row) => `<tr><td>${esc(row.label)}</td>${row.values.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}
-      </tbody></table></details>`);
+  if (r.status === "ok") {
+    parts.push(jointsHtml(r));
+    parts.push(comparisonHtml(d, r));
   }
 
   $("#jump").innerHTML = parts.join("");
 
   $("#btn-delete").onclick = async () => {
-    if (!confirm(`Delete jump #${String(d.number).padStart(3, "0")} and its video?`)) return;
+    if (!confirm(`Delete ${number3(d.number)} and its video?`)) return;
     try { await api(`/api/jumps/${d.id}`, { method: "DELETE" }); } catch (e) { alert(e.message); return; }
     state.currentId = null;
     await refreshJumps();
   };
   $("#btn-reprocess").onclick = () => post(`/api/jumps/${d.id}/reprocess`).catch((e) => alert(e.message));
+  if ($("#jump-athlete")) {
+    $("#jump-athlete").onchange = (event) => {
+      if (event.target.value) post(`/api/jumps/${d.id}/athlete`, { athlete_id: event.target.value }).catch((e) => alert(e.message));
+    };
+  }
+  if ($("#btn-far")) $("#btn-far").onclick = () => { state.showFar = !state.showFar; renderJump(); };
   for (const el of document.querySelectorAll(".keyframe")) {
     el.onclick = () => seekTo(parseFloat(el.dataset.t));
   }
+  for (const el of document.querySelectorAll(".dot-jump")) el.onclick = () => loadJump(el.dataset.id);
+  const timeline = $("#timeline");
+  if (timeline) {
+    timeline.onclick = (event) => {
+      const track = $(".lane-track", timeline).getBoundingClientRect();
+      const f = (event.clientX - track.left) / track.width;
+      if (f < 0 || f > 1) return;
+      const t0 = parseFloat(timeline.dataset.t0), t1 = parseFloat(timeline.dataset.t1);
+      seekTo(t0 + f * (t1 - t0));
+    };
+  }
   if (streams.length) setupPlayer();
   if ($("#charts")) buildCharts();
+}
+
+function moveTimelineCursor() {
+  const timeline = $("#timeline"), cursor = $("#timeline-cursor");
+  if (!timeline || !cursor) return;
+  const t0 = parseFloat(timeline.dataset.t0), t1 = parseFloat(timeline.dataset.t1);
+  const t = state.videoT;
+  if (t === null || t === undefined || t < t0 || t > t1) { cursor.hidden = true; return; }
+  const track = $(".lane-track", timeline);
+  cursor.hidden = false;
+  cursor.style.left = `${track.offsetLeft + track.offsetWidth * (t - t0) / (t1 - t0)}px`;
 }
 
 /* ---------- video player ---------- */
@@ -276,10 +568,44 @@ function streamOffset(stream) {
   return offsets[stream] || 0;
 }
 
+function toggleFullscreen() {
+  const shell = $("#player-shell");
+  if (!shell) return;
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (shell.requestFullscreen) shell.requestFullscreen().catch(() => {});
+}
+document.addEventListener("fullscreenchange", () => { renderPlayerControls(); setTimeout(drawSkeleton, 60); });
+
+function renderPlayerControls() {
+  const el = $("#player-controls");
+  if (!el || !state.detail) return;
+  const p = state.player;
+  const streams = availableStreams();
+  const btn = (label, on, action, title) =>
+    `<button data-action="${action}" class="${on ? "on" : ""}" title="${esc(title || "")}">${esc(label)}</button>`;
+  const html = [];
+  if (streams.length > 1) {
+    for (const s of streams) html.push(btn(STREAM_NAMES[s] || s, s === p.stream, `stream:${s}`,
+      s === "mono" ? "Global-shutter camera, about 99 pictures per second" : "Colour camera, 30 pictures per second"));
+    html.push(`<span class="sep"></span>`);
+  }
+  html.push(btn("Skeleton", p.skeleton, "skeleton", "Show or hide the skeleton"));
+  html.push(`<span class="sep"></span>`);
+  for (const [label, rate] of [["1×", 1], ["½×", 0.5], ["¼×", 0.25], ["⅒×", 0.1]]) {
+    html.push(btn(label, p.rate === rate, `rate:${rate}`, "Playback speed"));
+  }
+  html.push(`<span class="sep"></span>`);
+  html.push(btn("◀", false, "step:-1", "One picture back"));
+  html.push(btn("▶", false, "step:1", "One picture forward"));
+  html.push(`<span class="sep"></span>`);
+  html.push(btn(document.fullscreenElement ? "Exit full screen" : "Full screen", !!document.fullscreenElement, "fullscreen",
+    "Large view with the skeleton drawn in"));
+  el.innerHTML = html.join("");
+}
+
 function setupPlayer() {
   const video = $("#video");
   const p = state.player;
-  const streams = availableStreams();
 
   const load = (keepTime) => {
     const chartTime = keepTime && !Number.isNaN(video.currentTime) ? video.currentTime + streamOffset(p.loaded) : null;
@@ -301,29 +627,14 @@ function setupPlayer() {
         video.currentTime = state.resume.time;
         if (!state.resume.paused) video.play().catch(() => {});
         state.resume = null;
+      } else {
+        // A long clip: start shortly before the jump, not at the walking-in.
+        const r = state.detail.result || {};
+        const from = r.phases ? r.phases.t0 - streamOffset(p.stream) : 0;
+        if (from > 0.5) video.currentTime = from;
       }
     };
-    renderControls();
-  };
-
-  const renderControls = () => {
-    const btn = (label, on, action, title) =>
-      `<button data-action="${action}" class="${on ? "on" : ""}" title="${esc(title || "")}">${esc(label)}</button>`;
-    const html = [];
-    if (streams.length > 1) {
-      for (const s of streams) html.push(btn(STREAM_NAMES[s] || s, s === p.stream, `stream:${s}`,
-        s === "mono" ? "Global-shutter camera, about 99 pictures per second" : "Colour camera, 30 pictures per second"));
-      html.push(`<span class="sep"></span>`);
-    }
-    html.push(btn("Skeleton", p.skeleton, "skeleton", "Show or hide the skeleton"));
-    html.push(`<span class="sep"></span>`);
-    for (const [label, rate] of [["1×", 1], ["½×", 0.5], ["¼×", 0.25], ["⅒×", 0.1]]) {
-      html.push(btn(label, p.rate === rate, `rate:${rate}`, "Playback speed"));
-    }
-    html.push(`<span class="sep"></span>`);
-    html.push(btn("◀", false, "step:-1", "One picture back"));
-    html.push(btn("▶", false, "step:1", "One picture forward"));
-    $("#player-controls").innerHTML = html.join("");
+    renderPlayerControls();
   };
 
   $("#player-controls").onclick = (event) => {
@@ -331,18 +642,22 @@ function setupPlayer() {
     if (!action) return;
     const [kind, value] = action.split(":");
     if (kind === "stream") { p.stream = value; load(true); }
-    else if (kind === "skeleton") { p.skeleton = !p.skeleton; renderControls(); drawSkeleton(); }
-    else if (kind === "rate") { p.rate = parseFloat(value); video.playbackRate = p.rate; renderControls(); }
+    else if (kind === "skeleton") { p.skeleton = !p.skeleton; renderPlayerControls(); drawSkeleton(); }
+    else if (kind === "rate") { p.rate = parseFloat(value); video.playbackRate = p.rate; renderPlayerControls(); }
+    else if (kind === "fullscreen") toggleFullscreen();
     else if (kind === "step") {
       video.pause();
       const meta = (state.detail.meta.streams || {})[p.stream] || {};
       video.currentTime = Math.max(0, video.currentTime + parseInt(value, 10) / (meta.fps || 30));
     }
   };
+  // The browser's own full screen would show the bare video without the skeleton.
+  video.addEventListener("dblclick", (event) => { event.preventDefault(); toggleFullscreen(); });
 
   const onTime = () => {
     drawSkeleton();
     state.videoT = video.currentTime + streamOffset(p.loaded);
+    moveTimelineCursor();
     for (const chart of state.charts) { chart.plot.redraw(false); chart.readout(); }
   };
   video.ontimeupdate = onTime;
@@ -382,9 +697,11 @@ function drawSkeleton() {
   const pose = state.pose;
   if (!state.player.skeleton || !pose || !pose.t.length || !video.videoWidth) return;
   const i = nearestIndex(pose.t, video.currentTime);
-  const spacing = pose.t.length > 1 ? (pose.t[pose.t.length - 1] - pose.t[0]) / (pose.t.length - 1) : 0.033;
+  // Usual spacing of the skeleton pictures. Part of a long clip may have no skeleton at
+  // all (only the jump is analysed), so the nearest one must also be close in time.
+  const near = pose.t.length > 1 ? Math.abs(pose.t[Math.min(i + 1, pose.t.length - 1)] - pose.t[Math.max(i - 1, 0)]) / 2 : 0.033;
   const points = pose.points[i];
-  if (!points || Math.abs(pose.t[i] - video.currentTime) > Math.max(0.05, 1.5 * spacing)) return;
+  if (!points || Math.abs(pose.t[i] - video.currentTime) > Math.max(0.05, Math.min(0.12, 1.5 * near))) return;
   // The picture is letterboxed inside the video element; find where it actually is.
   const k = Math.min(cw / video.videoWidth, ch / video.videoHeight) * dpr;
   const ox = (canvas.width - video.videoWidth * k) / 2, oy = (canvas.height - video.videoHeight * k) / 2;
@@ -393,7 +710,7 @@ function drawSkeleton() {
     return pt ? [ox + pt[0] * k, oy + pt[1] * k] : null;
   };
   ctx.lineCap = "round";
-  ctx.lineWidth = Math.max(2, 0.006 * Math.max(canvas.width, canvas.height));
+  ctx.lineWidth = Math.max(2, 0.006 * Math.max(video.videoWidth, video.videoHeight) * k);
   for (const [a, b, colour] of BONES) {
     const pa = at(a), pb = at(b);
     if (!pa || !pb) continue;
@@ -442,16 +759,17 @@ function buildCharts() {
     const { left, top, width, height } = u.bbox;
     const x = (v) => u.valToPos(v, "x", true);
     const inside = (px) => px >= left && px <= left + width;
+    const known = (v) => v !== undefined && v !== null;
     ctx.save();
-    if (events.takeoff !== undefined && events.landing !== undefined) {
+    if (known(events.takeoff) && known(events.landing)) {
       const a = Math.max(left, x(events.takeoff)), b = Math.min(left + width, x(events.landing));
       if (b > a) { ctx.fillStyle = "rgba(255,255,255,0.06)"; ctx.fillRect(a, top, b - a, height); }
     }
     ctx.lineWidth = Math.max(1, devicePixelRatio);
     ctx.font = `${11 * devicePixelRatio}px system-ui, sans-serif`;
     ctx.textBaseline = "top";
-    for (const key of ["lowest", "takeoff", "landing"]) {
-      if (events[key] === undefined) continue;
+    for (const key of ["plant", "lowest", "takeoff", "landing"]) {
+      if (!known(events[key])) continue;
       const px = x(events[key]);
       if (!inside(px)) continue;
       ctx.strokeStyle = INK.axis;
@@ -459,7 +777,8 @@ function buildCharts() {
       if (u === state.charts[0]?.plot || !state.charts.length) {
         ctx.fillStyle = INK.secondary;
         ctx.textAlign = key === "landing" ? "left" : "right";
-        ctx.fillText(EVENT_NAMES[key], px + (key === "landing" ? 4 : -4) * devicePixelRatio, top + 2 * devicePixelRatio);
+        ctx.fillText(EVENT_NAMES[key], px + (key === "landing" ? 4 : -4) * devicePixelRatio,
+          top + (key === "lowest" ? 15 : 2) * devicePixelRatio);
       }
     }
     if (state.videoT !== null && state.videoT !== undefined) {
@@ -473,12 +792,12 @@ function buildCharts() {
   };
 
   for (const def of series.charts) {
-    const curves = series.curves.filter((c) => c.chart === def.key);
+    const curves = series.curves.filter((c) => c.chart === def.key && (!c.far || state.showFar));
     if (!curves.length) continue;
     const el = document.createElement("div");
     el.className = "chart";
     el.innerHTML = `<div class="chart-head"><h3>${esc(def.title)}</h3><div class="legend"></div></div>
-      <div class="chart-body"></div>${def.note ? `<div class="chart-foot">${esc(def.note)}</div>` : ""}`;
+      <div class="chart-body"></div>${def.note ? `<div class="chart-foot">${esc(def.note)}${state.showFar && curves.some((c) => c.far) ? " Dashed: the body side away from the camera, estimated by the model." : ""}</div>` : ""}`;
     root.appendChild(el);
     const body = $(".chart-body", el);
     const legend = $(".legend", el);
@@ -497,19 +816,19 @@ function buildCharts() {
         { ...axis, values: (u, vals) => vals.map((v) => v.toFixed(1) + " s") },
         { ...axis, size: 56, values: (u, vals) => vals.map((v) => `${Math.round(v)}${unit === "°" ? "°" : " " + unit}`) },
       ],
-      series: [{}, ...curves.map((c, i) => ({ label: c.label, stroke: colors[i], width: 2, points: { show: false }, spanGaps: false }))],
+      series: [{}, ...curves.map((c, i) => ({ label: c.label, stroke: colors[i], width: c.far ? 1.5 : 2,
+        dash: c.far ? [5, 4] : undefined, points: { show: false }, spanGaps: false }))],
       hooks: { draw: [drawEvents], setCursor: [() => readout()] },
     }, [t, ...curves.map((c) => c.values)], body);
 
     const readout = () => {
       let idx = plot.cursor.idx;
-      let when = "pointer";
       if (idx === null || idx === undefined) {
         if (state.videoT === null || state.videoT === undefined) idx = null;
-        else { idx = nearestIndex(t, state.videoT); when = "video"; }
+        else idx = nearestIndex(t, state.videoT);
       }
       const fmt = (v) => (v === null || v === undefined || Number.isNaN(v)) ? "–" : `${v.toFixed(unit === "cm" ? 1 : 0)}${unit === "°" ? "°" : " " + unit}`;
-      const keys = curves.map((c, i) => `<span class="key">${curves.length > 1 ? `<span class="swatch" style="background:${colors[i]}"></span>${esc(c.label)}` : ""}
+      const keys = curves.map((c, i) => `<span class="key">${curves.length > 1 ? `<span class="swatch ${c.far ? "far" : ""}" style="background:${colors[i]}"></span>${esc(c.label)}` : ""}
         <b>${idx === null ? "–" : fmt(c.values[idx])}</b></span>`).join("");
       legend.innerHTML = keys + (idx === null ? "" : `<span class="key">at ${t[idx].toFixed(2)} s</span>`);
     };
@@ -532,6 +851,7 @@ function buildCharts() {
 function onMessage(msg) {
   if (msg.type === "status") renderStatus(msg);
   else if (msg.type === "countdown") showCountdown(msg);
+  else if (msg.type === "athletes") refreshAthletes();
   else if (msg.type === "jump_saved") {
     state.progress[msg.id] = { stage: "saved", fraction: 0 };
     refreshJumps(msg.id);
@@ -545,13 +865,14 @@ function onMessage(msg) {
       else if (state.detail) renderJump();
     }
   } else if (msg.type === "jump_updated") {
-    // A stage of the analysis finished: first result, refined result or the preview video.
+    // A stage of the analysis finished: first result or refined result.
     if (msg.id === state.currentId) refreshJumps(msg.id); else refreshJumps();
   } else if (msg.type === "jump_ready") {
     delete state.progress[msg.id];
     if (msg.id === state.currentId) refreshJumps(msg.id); else refreshJumps();
   } else if (msg.type === "error") {
     if (msg.id) delete state.progress[msg.id];
+    $("#upload-state").textContent = msg.message || "";
     console.error(msg.message);
     refreshJumps();
   }
@@ -564,28 +885,87 @@ function connect() {
     $("#chips").innerHTML = chip("critical", "Dashboard", "disconnected, retrying");
     setTimeout(connect, 1500);
   };
-  ws.onopen = () => {
+  ws.onopen = async () => {
     // The live picture stops when the server restarts; reconnect it too.
     $("#live-img").src = `/live.mjpg?t=${Date.now()}`;
-    refreshJumps();
+    await refreshAthletes();
+    // A jump id after "#" in the address opens that jump (the address follows the selection).
+    refreshJumps(/^#\d{8}-\d{6}_\d{3}$/.test(location.hash) && !state.currentId ? location.hash.slice(1) : undefined);
   };
 }
 
+/* ---------- controls ---------- */
+
 $("#btn-record").onclick = () => post("/api/record", { mode: "countdown", delay: 3, seconds: 5 }).catch((e) => alert(e.message));
 $("#btn-last").onclick = () => post("/api/record", { mode: "last", seconds: 8 }).catch((e) => alert(e.message));
+$("#btn-last-long").onclick = () => post("/api/record", { mode: "last", seconds: 15 }).catch((e) => alert(e.message));
+$("#btn-reach").onclick = () => {
+  const a = currentAthlete();
+  if (!a) { alert("Create an athlete first."); return; }
+  post("/api/record", { mode: "reach" }).catch((e) => alert(e.message));
+};
 $("#btn-rotate").onclick = () => post("/api/settings", { rotate: (((state.status && state.status.rotate) || 0) + 90) % 360 });
 $("#auto-trigger").onchange = (event) => post("/api/settings", { auto_trigger: event.target.checked });
-// Athlete details: used for the picture scale (height) and later for forces (mass).
-api("/api/settings").then((s) => {
-  if (s.body_height_m) $("#athlete-height").value = Math.round(s.body_height_m * 100);
-  if (s.body_mass_kg) $("#athlete-mass").value = s.body_mass_kg;
-}).catch(() => {});
-$("#athlete-height").onchange = (event) => post("/api/settings", { body_height_m: (parseFloat(event.target.value) || 0) / 100 });
-$("#athlete-mass").onchange = (event) => post("/api/settings", { body_mass_kg: parseFloat(event.target.value) || 0 });
+
+$("#btn-upload").onclick = () => $("#upload-file").click();
+$("#upload-file").onchange = async (event) => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  const note = $("#upload-state");
+  note.textContent = `uploading ${file.name}…`;
+  $("#btn-upload").disabled = true;
+  try {
+    await api("/api/upload", { method: "POST", headers: { "X-Filename": encodeURIComponent(file.name) }, body: file });
+    note.textContent = "uploaded, analysing…";
+    setTimeout(() => { if (note.textContent === "uploaded, analysing…") note.textContent = ""; }, 6000);
+  } catch (e) {
+    note.textContent = e.message;
+  } finally {
+    $("#btn-upload").disabled = false;
+  }
+};
+
+$("#athlete-select").onchange = async (event) => {
+  if (!event.target.value) return;
+  try { state.athletes = await post("/api/athletes/current", { athlete_id: event.target.value }); } catch (e) { alert(e.message); }
+  $("#athlete-form").hidden = true;
+  renderAthletes();
+  renderHistory();
+};
+$("#btn-athlete-new").onclick = () => openAthleteForm(null);
+$("#btn-athlete-edit").onclick = () => openAthleteForm(currentAthlete());
+$("#btn-athlete-cancel").onclick = () => { $("#athlete-form").hidden = true; };
+$("#athlete-form").onsubmit = async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const height = parseFloat($("#athlete-height").value);
+  const mass = parseFloat($("#athlete-mass").value);
+  try {
+    state.athletes = await post("/api/athletes", {
+      id: form.dataset.id || null, name: $("#athlete-name").value,
+      body_height_m: Number.isFinite(height) ? height / 100 : null, body_mass_kg: Number.isFinite(mass) ? mass : null,
+    });
+  } catch (e) { alert(e.message); return; }
+  form.hidden = true;
+  renderAthletes();
+  renderHistory();
+  if (state.detail) renderJump();
+};
+$("#btn-athlete-delete").onclick = async () => {
+  const id = $("#athlete-form").dataset.id;
+  const a = athleteById(id);
+  if (!a || !confirm(`Delete the profile of ${a.name}? The jumps stay.`)) return;
+  try { state.athletes = await api(`/api/athletes/${id}`, { method: "DELETE" }); } catch (e) { alert(e.message); return; }
+  $("#athlete-form").hidden = true;
+  renderAthletes();
+  renderHistory();
+};
+$("#history-filter").onchange = renderHistory;
 $("#history").onclick = (event) => {
   const li = event.target.closest("li[data-id]");
   if (li) loadJump(li.dataset.id);
 };
 
-window.addEventListener("resize", drawSkeleton);
+window.addEventListener("resize", () => { drawSkeleton(); moveTimelineCursor(); });
 connect();

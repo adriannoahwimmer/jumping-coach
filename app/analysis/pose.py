@@ -120,9 +120,12 @@ class PoseSeries:
 
     @property
     def fps(self) -> float:
+        """Pictures per second, from the usual spacing of the pictures. (Not from first to
+        last: a series may cover two separate parts of a clip, or have dropped pictures.)"""
         if len(self.t) < 2:
             return 0.0
-        return float((len(self.t) - 1) / (self.t[-1] - self.t[0]))
+        dt = float(np.median(np.diff(self.t)))
+        return 1.0 / dt if dt > 0 else 0.0
 
     def point(self, name: str) -> np.ndarray:
         """(N, 2) pixel positions of one landmark."""

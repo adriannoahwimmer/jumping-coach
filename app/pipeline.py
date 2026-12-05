@@ -126,33 +126,119 @@ def render_contact_sheet(video: Path, stream: str, pose: PoseSeries, out: Path, 
 
 def extract_stream_pose(folder: Path, stream: str, model: str = "full",
                         on_frame: Callable[[int, int], None] | None = None,
-                        window: tuple[float, float] | None = None) -> PoseSeries:
+                        window: tuple[float, float] | None = None,
+                        windows: list[tuple[float, float]] | None = None,
+                        role: str | None = None, step: int = 1, coarse: bool = False) -> PoseSeries:
     """Run the skeleton model over one stream of a jump folder and store pose_<stream>.csv.
 
-    With `window` only the frames in that time span are analysed and stored (role "flight":
-    the high-speed stream around the flight). Without it the whole clip (role "full").
+    With `window`/`windows` only the frames in those time spans are analysed and stored.
+    `role` says what the stored skeleton covers: "full" (enough to analyse the whole jump)
+    or "flight" (the high-speed stream, only around the flight). `step` takes every n-th
+    picture; `coarse` stores the result as coarse_<stream>.csv, a quick look to find the
+    jump in a long clip, which is not used for measuring.
     """
     from app.analysis.pose import extract_pose
 
     video = folder / f"video_{stream}.mp4"
     times = read_frame_times(folder / f"frames_{stream}.csv") or []
-    inside = (lambda t: window[0] <= t <= window[1]) if window else (lambda t: True)
-    total = sum(1 for t in times if inside(t))
-    frames = ((t, image) for t, image in iter_video(video, stream) if inside(t))
+    spans = list(windows or []) + ([window] if window else [])
+    inside = (lambda t: any(a <= t <= b for a, b in spans)) if spans else (lambda t: True)
+    total = sum(1 for i, t in enumerate(times) if i % step == 0 and inside(t))
+    frames = ((t, image) for i, (t, image) in enumerate(iter_video(video, stream)) if i % step == 0 and inside(t))
     t0 = time.perf_counter()
     pose = extract_pose(frames, stream, model, progress=(lambda i: on_frame(i, total)) if on_frame and total else None)
     elapsed = time.perf_counter() - t0
-    pose.save(folder / f"pose_{stream}.csv")
+    pose.save(folder / (f"coarse_{stream}.csv" if coarse else f"pose_{stream}.csv"))
     meta = read_meta(folder)
-    meta.setdefault("pose", {})[stream] = {
-        "role": "flight" if window else "full",
+    meta.setdefault("coarse" if coarse else "pose", {})[stream] = {
+        "role": role or ("flight" if spans else "full"),
         "model": model,
         "frames": len(pose),
         "found": int(pose.valid.sum()),
         "ms_per_frame": round(1000 * elapsed / max(1, len(pose)), 1),
+        **({"windows": [[round(a, 3), round(b, 3)] for a, b in spans]} if spans else {}),
     }
     write_meta(folder, meta)
     return pose
+
+
+LONG_CLIP_S = 6.5      # longer clips are searched for the jump first and then analysed only around it
+COARSE_RATE = 10.0     # pictures per second for that search
+BEFORE_JUMP_S = 2.6    # analysed before takeoff: approach, plant and dip
+AFTER_JUMP_S = 0.9     # analysed after landing
+
+
+def find_clip_windows(coarse: PoseSeries) -> list[tuple[float, float]]:
+    """The parts of a long clip worth analysing carefully: around the highest jump, and a
+    standing reach (one hand stretched up) if the athlete did one. Empty when there is neither."""
+    from app.analysis.angles import choose_side
+    from app.analysis.heights import find_reach_stance
+    from app.analysis.video_events import flight_candidates
+
+    if coarse.valid.sum() < 6:
+        return []
+    side = choose_side(coarse)
+    spans = []
+    jumps = flight_candidates(coarse, side)
+    exclude = None
+    if jumps:
+        up, down, _ = jumps[0]
+        spans.append((up - BEFORE_JUMP_S, down + AFTER_JUMP_S))
+        exclude = (up - 1.0, down + 0.5)
+    stance = find_reach_stance(coarse, side, exclude=exclude)
+    if stance is not None:
+        spans.append((stance["t0"] - 0.25, min(stance["t1"], stance["t0"] + 1.5) + 0.25))
+    spans.sort()
+    merged: list[tuple[float, float]] = []
+    for a, b in spans:
+        if merged and a <= merged[-1][1] + 0.3:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+        else:
+            merged.append((a, b))
+    return merged
+
+
+def import_video(source: Path, folder: Path, max_side: int = 1280, max_fps: float = 60.0) -> dict:
+    """Bring a video file (for example from a phone) into a jump folder.
+
+    The video is re-encoded to a constant frame rate at its real speed, at most `max_side`
+    pixels and `max_fps` pictures per second, and stored as the "color" stream, so the rest
+    of the pipeline treats it like a camera clip. Returns a summary like the clip recorder.
+    """
+    import subprocess
+
+    from app.ingest.clip_recorder import ffmpeg_path
+
+    cap = cv2.VideoCapture(str(source))
+    src_fps = cap.get(cv2.CAP_PROP_FPS) or 0.0
+    cap.release()
+    if not 5.0 <= src_fps <= 1000.0:
+        src_fps = 30.0
+    fps = min(src_fps, max_fps)
+    out = folder / "video_color.mp4"
+    scale = (f"scale='if(gt(iw,ih),min({max_side},iw),-2)':'if(gt(iw,ih),-2,min({max_side},ih))',"
+             "pad=ceil(iw/2)*2:ceil(ih/2)*2")
+    cmd = [ffmpeg_path(), "-loglevel", "error", "-y", "-i", str(source), "-an", "-vf", f"fps={fps:.3f},{scale}",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+           "-movflags", "+faststart", str(out)]
+    proc = subprocess.run(cmd, capture_output=True)
+    if proc.returncode != 0 or not out.exists():
+        raise RuntimeError("this file could not be read as a video: " + proc.stderr.decode(errors="replace")[:300])
+    cap = cv2.VideoCapture(str(out))
+    count = 0
+    while cap.grab():
+        count += 1
+    width, height = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    cap.release()
+    if count < 10:
+        raise RuntimeError("the video is too short")
+    with (folder / "frames_color.csv").open("w", encoding="utf-8", newline="") as fh:
+        fh.write("index,seq,t\n")
+        for i in range(count):
+            fh.write(f"{i},{i},{i / fps:.6f}\n")
+    return {"color": {"frames": count, "fps": round(fps, 2), "duration_s": round((count - 1) / fps, 3),
+                      "t_start": 0.0, "t_end": round((count - 1) / fps, 6), "dropped": 0,
+                      "source_fps": round(src_fps, 2), "width": width, "height": height}}
 
 
 def stream_order(folder: Path) -> list[str]:
@@ -836,7 +922,9 @@ def analyse_folder(folder: Path, settings, progress: Progress | None = None,
                    notify: Callable[[str], None] | None = None) -> dict:
     """Full analysis of a recorded clip, in stages so a first result appears quickly.
 
-    1. Skeleton of the main stream (colour) over the whole clip -> complete first result.
+    0. Long clips only: a quick look at a few pictures per second to find the jump (and a
+       standing reach). Only those parts are analysed carefully.
+    1. Skeleton of the main stream (colour) -> complete first result.
     2. Skeleton of the high-speed stream, only around the flight -> refined jump height.
     The dashboard draws the skeleton over the video itself, from the stored pose files.
     `notify("result")` is called whenever a new result is ready.
@@ -854,7 +942,32 @@ def analyse_folder(folder: Path, settings, progress: Progress | None = None,
                 progress(label, lo + (hi - lo) * i / total)
         return on_frame
 
-    poses = {main: extract_stream_pose(folder, main, model, stage("finding the skeleton", 0.0, 0.55))}
+    times = read_frame_times(folder / f"frames_{main}.csv") or []
+    duration = times[-1] - times[0] if len(times) > 1 else 0.0
+    windows = None
+    begin = 0.0
+    if duration > LONG_CLIP_S:
+        rate = (len(times) - 1) / duration
+        step = max(1, int(round(rate / COARSE_RATE)))
+        coarse = extract_stream_pose(folder, main, settings.analysis.live_model,
+                                     stage("looking for the jump", 0.0, 0.25), step=step, coarse=True)
+        windows = find_clip_windows(coarse)
+        begin = 0.25
+        if not windows:
+            # Nothing to look at closely: report what the quick look saw.
+            coarse.save(folder / f"pose_{main}.csv")
+            meta = read_meta(folder)
+            meta.setdefault("pose", {})[main] = {**meta["coarse"][main], "role": "full"}
+            write_meta(folder, meta)
+            result = build_result(folder, {main: coarse}, settings)
+            if notify:
+                notify("result")
+            if progress:
+                progress("done", 1.0)
+            return result
+
+    poses = {main: extract_stream_pose(folder, main, model, stage("finding the skeleton", begin, 0.55),
+                                       windows=windows, role="full")}
     result = build_result(folder, poses, settings, refining=bool(extra))
     if notify:
         notify("result")

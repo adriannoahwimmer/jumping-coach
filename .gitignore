@@ -31,6 +31,10 @@ data/videos/*
 !data/videos/.gitkeep
 # Continuous full-session stream logs get large; per-jump windows are kept instead.
 data/sessions/
+# Athlete profiles hold names of real people: local only.
+data/athletes.json
+# Quick-look skeletons of long clips are not needed for replay.
+data/jumps/**/coarse_*.csv
 *.mp4
 *.mov
 *.avi

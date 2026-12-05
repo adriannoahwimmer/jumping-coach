@@ -41,11 +41,15 @@ def _main(conn) -> None:
             break
         if job is None:
             break
-        folder, settings = job
+        folder, settings, rebuild = job
         try:
-            pipeline.analyse_folder(Path(folder), settings,
-                                    progress=lambda stage, fraction: conn.send(("progress", stage, fraction)),
-                                    notify=lambda kind: conn.send(("ready", kind, None)))
+            if rebuild:
+                # Same skeletons, new numbers (for example after the athlete was changed): fast.
+                pipeline.reanalyse_folder(Path(folder), settings)
+            else:
+                pipeline.analyse_folder(Path(folder), settings,
+                                        progress=lambda stage, fraction: conn.send(("progress", stage, fraction)),
+                                        notify=lambda kind: conn.send(("ready", kind, None)))
             conn.send(("done", None, None))
         except Exception as exc:
             traceback.print_exc()
@@ -68,10 +72,11 @@ class AnalysisWorker:
         self._conn = parent
 
     def run(self, folder: Path, settings, progress: Callable[[str, float], None],
-            ready: Callable[[str], None] | None = None, timeout: float = 240.0) -> None:
-        """Analyse one jump folder; blocks until done. Raises on failure."""
+            ready: Callable[[str], None] | None = None, timeout: float = 240.0, rebuild: bool = False) -> None:
+        """Analyse one jump folder; blocks until done. Raises on failure.
+        With `rebuild` only the result is recomputed from the stored skeletons."""
         self.start()
-        self._conn.send((str(folder), settings))
+        self._conn.send((str(folder), settings, rebuild))
         deadline = time.monotonic() + timeout
         while True:
             if self._conn.poll(0.2):
