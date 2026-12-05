@@ -165,7 +165,10 @@ class Speaker:
         return {"enabled": self.enabled, "has_key": bool(os.environ.get("ELEVENLABS_API_KEY", "").strip()),
                 "player": bool(self._player), **self.last}
 
-    def say(self, parts: list[str], tag: str = "") -> None:
+    def say(self, parts: list, tag: str = "", wording: dict | None = None) -> None:
+        """Say the parts one after the other. A part is a sentence, or a function that returns
+        one (it is called when its turn comes, so it can be prepared while the part before it
+        is spoken). `wording` says who wrote the words; it is read after the last part."""
         if not parts:
             return
         if self._thread is None or not self._thread.is_alive():
@@ -176,15 +179,22 @@ class Speaker:
                 self._queue.get_nowait()
             except queue.Empty:
                 break
-        self._queue.put((parts, tag))
+        self._queue.put((parts, tag, wording))
 
     def _run(self) -> None:
         while True:
-            parts, tag = self._queue.get()
-            sources, problems = [], []
-            for text in parts:
+            parts, tag, wording = self._queue.get()
+            sources, problems, said = [], [], []
+            for part in parts:
                 if not self._queue.empty():       # something newer is waiting
                     break
+                try:
+                    text = part() if callable(part) else part
+                except Exception:
+                    text = ""
+                if not text:
+                    continue
+                said.append(text)
                 path, source, problem = synthesize(text)
                 sources.append(source)
                 if problem:
@@ -192,9 +202,10 @@ class Speaker:
                 if path is not None:
                     self._play(path)
             order = [SOURCE_NONE, SOURCE_WINDOWS, SOURCE_STORED, SOURCE_ELEVENLABS]
-            self.last = {"text": " ".join(parts), "tag": tag,
+            self.last = {"text": " ".join(said), "tag": tag,
                          "source": min(sources, key=order.index) if sources else SOURCE_NONE,
-                         "problem": problems[0] if problems else (None if self._player else "ffplay was not found")}
+                         "problem": problems[0] if problems else (None if self._player else "ffplay was not found"),
+                         "wording": (wording or {}).get("source"), "wording_problem": (wording or {}).get("problem")}
             if self._on_done:
                 try:
                     self._on_done(dict(self.last))

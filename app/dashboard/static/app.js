@@ -27,6 +27,7 @@ const state = {
   videoT: null,
   player: { stream: null, skeleton: true, rate: 0.25 },
   showFar: false,
+  said: {},
   explains: {},
   version: 0,
 };
@@ -104,9 +105,28 @@ function renderVoice(v) {
   const how = !voice.player ? "no audio player found"
     : voice.source ? voice.source
     : voice.has_key ? "ElevenLabs" : "no ElevenLabs key: Windows voice";
+  const words = voice.claude ? "tip worded by Claude" : "fixed tip sentences (no Claude key)";
   const note = $("#voice-state");
-  note.textContent = voice.enabled ? how : "";
-  note.title = voice.problem || "";
+  note.textContent = voice.enabled ? `${how} · ${words}` : "";
+  note.title = [voice.problem, voice.wording_problem].filter(Boolean).join(" · ");
+  if (v.text && v.tag) {
+    // What was just said for a jump, shown with its tip.
+    state.said[v.tag] = { text: v.text, source: v.source, wording: v.wording, problem: v.wording_problem };
+    if (v.tag === state.currentId && $("#said")) $("#said").innerHTML = saidHtml(v.tag);
+  }
+}
+
+function saidHtml(id) {
+  const live = state.said[id];
+  const kept = state.detail && state.detail.id === id ? state.detail.spoken : null;
+  if (live) {
+    return `<b>Spoken:</b> ${esc(live.text)} <span class="muted small">voice: ${esc(live.source || "")} · tip worded by: ${esc(live.wording || "fixed sentence")}${
+      live.problem ? ` (${esc(live.problem)})` : ""}</span>`;
+  }
+  if (kept && kept.text && String(kept.source || "").startsWith("Claude")) {
+    return `<b>Spoken tip:</b> ${esc(kept.text)} <span class="muted small">worded by ${esc(kept.source)}</span>`;
+  }
+  return "";
 }
 
 function showCountdown(msg) {
@@ -603,6 +623,7 @@ function renderJump() {
         <div class="title">${esc(tip.title)}</div>
         <div class="text">${esc(tip.text)}</div>
         ${tip.why ? `<div class="why">Why: ${esc(tip.why)}</div>` : ""}
+        <div class="said" id="said">${saidHtml(d.id)}</div>
         <div class="controls"><button class="ghost" id="btn-speak" title="Say the height and this tip through the speaker">Say it again</button></div>`
         : `<div class="category">Tip</div><div class="text muted">No tip for this jump yet.</div>`}
       </div>`}

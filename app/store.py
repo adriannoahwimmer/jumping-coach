@@ -77,6 +77,7 @@ def get_jump(jump_id: str) -> dict | None:
         **_summary(folder),
         "meta": _read_json(folder / "meta.json"),
         "result": _read_json(folder / "result.json"),
+        "spoken": _read_json(folder / "spoken.json") or None,     # what the speaker said for the tip, if Claude worded it
         "files": files,
     }
 

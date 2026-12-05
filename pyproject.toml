@@ -12,6 +12,7 @@ dependencies = [
     "fastapi",
     "uvicorn[standard]",
     "pyyaml",
+    "anthropic>=2.17.0",
 ]
 
 [dependency-groups]

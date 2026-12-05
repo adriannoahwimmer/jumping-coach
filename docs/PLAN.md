@@ -6,24 +6,30 @@ Status: revision 2, waiting for Adrian's go-ahead · Fri 04.12.2026 · build fre
 
 Every milestone ends in something that can be demoed on its own, and `main` never leaves a demo-able state.
 
-## Status (Sat 05.12, evening)
+## Status (Sat 05.12, late evening)
 
 | Step | State |
 |---|---|
 | V0–V5 Video track | Done (see below). |
 | V6 Jump types and reach height | Done on Sat evening: the jump is found in the clip first; jump type (standing, approach two-foot, approach one-foot); ground contact time, RSI, approach speed, horizontal distance; jump height at the hand (jump reach minus standing reach) next to the flight-time height; both body sides; jumper profile. The reach height is tested on the simulated figure only. |
 | V7 Dashboard 2 | Done: explanation with numbers and pictures on hover for every value, phases timeline, athlete profiles, video upload, "Save last 15 s", full screen with skeleton. |
-| P1 Pressure insoles (brought hardware, replaces part of S1/S2) | Not connected. Data format read from the firmware repository; sensor layout stored in `app/ingest/insole_layout.yaml`. First step: measure the frame rate with both feet on this laptop. |
-| J2 Voice | Built Sat evening: the speaker says height and tip after every new jump (ElevenLabs, stored recordings, Windows voice as fallback). To do: put the API key into `.env` and listen to it once with ElevenLabs; choose the voice; optional LLM phrasing. |
-| S1, S2, J1, J3 | Not started. |
+| V8 Two phases and measured height | Done late Sat evening after the first camera session with the new build: the dashboard leads through athlete → step 1 calibration (standing reach) → step 2 jump. The jump height is a measured distance (hand above standing reach; hips above standing upright as the stand-in) and the flight-time value is only a labelled estimate. Every remark names the numbers it concerns; confidence rates only the shown height. Fixed: key pictures were taken about 0.7 s too early in camera clips. |
+| P1 Pressure insoles (brought hardware, replaces part of S1/S2) | Not connected. Data format read from the firmware repository. The layout in `app/ingest/insole_layout.yaml` now comes from the manufacturer's wiring drawing: multiplexer channel k is zone k+1 on both feet, so the place of each channel under the foot is known (to confirm by pressing the big-toe pad: channel 6). Next: measure the frame rate with both feet on this laptop (`insoles_ratetest.bat`), then the Bluetooth receiver, a standing baseline in the calibration step (body weight on both feet), and pressure over time per jump. |
+| J2 Voice | Done: the speaker says height and tip after every new jump. ElevenLabs was run with a real key (1–2 s per sentence); stored recordings and the Windows voice are the fallbacks. |
+| J3 Wording by Claude | Built, **not yet run against the real API** (no key yet): the rules choose the tip, Claude words it for this jump in at most two sentences while the height is being spoken; numbers are checked against the measurements; the fixed sentence is the fallback. Needs `ANTHROPIC_API_KEY` in `.env`. |
+| S1, S2, J1 | Not started. |
 
 Decisions on Sat 05.12 (Adrian): jump types before voice; the three jump types above are enough; the big number is the reach height when a standing reach exists, with the other heights next to it; the same set of numbers for every jump; the insoles are declared as brought hardware and Alex agreed to the use of his firmware repository.
+
+Decisions late on Sat 05.12 (Adrian): athlete, height and weight are chosen before anything is recorded; two phases, calibration and jump; the jump height is the one measured against the standing reach, with the hip height from the same calibration next to it; a height from flight time alone is not shown as "the" jump height; better results matter more than a short wait; recognising a person automatically is dropped.
 
 What Saturday's jumps showed:
 
 - **The athletes do not jump from standing.** Almost every recorded jump had a step or an approach, so the "start from standing still" answer was dropped and the jump type is recognised instead.
 - **"Time to takeoff" is not defined for approach jumps**, which is why RSImod varied between 0.16 and 0.85. Approach jumps now get ground contact time and RSI.
-- **Flight time is a valid height**, but not the height athletes mean: the hip rise measured in the picture agrees with it within 0.5 cm on average (13 jumps, ±4 cm per jump), while the hips are about 13 cm higher than when standing. Hence the reach height as the main number.
+- **The flight-time height is unstable when the legs are pulled up**: for one jump it was 42 cm or 63 cm depending on camera and skeleton model, while the hip rise measured in the picture stayed at 52–54 cm. Measured distances are now the headline.
+- **The camera must see the hand at the top**: in the first session with the new build the raised hand left the picture. The calibration now reports how high a jump fits into the picture.
+- **Flight time is a valid height on clean jumps**, but not the height athletes mean: the hip rise measured in the picture agrees with it within 0.5 cm on average (13 jumps, ±4 cm per jump), while the hips are about 13 cm higher than when standing. Hence the reach height as the main number.
 - **Long clips cost most of their time in saving the video**, not in the analysis. The colour video is saved first and analysed at once; the high-speed video is saved in the background. The live skeleton tells where the jump is in the clip.
 - **The laptop's speed varies** (30–100 ms per picture for the skeleton model, apparently thermal): the first result takes 10–20 s.
 

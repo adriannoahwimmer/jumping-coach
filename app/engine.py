@@ -12,11 +12,13 @@ The web server talks to this object only; it never touches the camera itself.
 """
 from __future__ import annotations
 
+import json
 import queue
 import threading
 import time
 import traceback
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import Callable, Iterator
 
@@ -24,6 +26,7 @@ import cv2
 
 from app import athletes, pipeline
 from app.analysis.overlay import draw_skeleton, to_bgr
+from app.coaching import phrasing
 from app.coaching.voice import Speaker, spoken_parts
 from app.config import JUMPS_DIR, Settings, save_settings
 from app.ingest.clip_recorder import ClipRecorder, clip_summary, new_jump_folder, save_clip
@@ -72,6 +75,7 @@ class Engine:
         self._threads: list[threading.Thread] = []
         self.worker = AnalysisWorker()
         self.speaker = Speaker(on_done=lambda info: self.emit({"type": "voice", **info}))
+        self._wording_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="wording")
 
     # ---- lifecycle ---------------------------------------------------------------------
 
@@ -124,7 +128,7 @@ class Engine:
             "processing": self.processing,
             "auto_trigger": self.auto_trigger and self.detector is not None,
             "rotate": self.settings.camera.rotate,
-            "voice": self.speaker.describe(),
+            "voice": {**self.speaker.describe(), **phrasing.describe()},
         }
 
     def _status_loop(self) -> None:
@@ -465,13 +469,51 @@ class Engine:
     def speak_result(self, folder) -> bool:
         """Say the height and the tip of a jump through the speaker."""
         try:
-            import json
-
             result = json.loads((folder / "result.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return False
-        self.speaker.say(spoken_parts(result), tag=folder.name)
+        parts = spoken_parts(result)
+        wording = {"source": phrasing.SOURCE_FIXED, "problem": None}
+        facts = phrasing.tip_facts(result, self._earlier_jumps(folder)) if len(parts) == 2 else None
+        if facts is not None:
+            # The rules chose the tip; Claude only words it. The height is spoken first, and the
+            # wording is worked out meanwhile. What was said is kept, so "Say it again" repeats it.
+            kept = folder / "spoken.json"
+            key = {"tip": result["tip"].get("id"), "height": result["headline"]["value"], "fixed": parts[1]}
+            try:
+                stored = json.loads(kept.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                stored = {}
+            if stored.get("key") == key and str(stored.get("source", "")).startswith(phrasing.SOURCE_CLAUDE):
+                parts[1] = stored["text"]
+                wording.update(source=stored["source"])
+            elif phrasing.available():
+                pending = self._wording_pool.submit(phrasing.phrase_tip, facts)
+
+                def tip_sentence(pending=pending, fixed=parts[1]):
+                    try:
+                        out = pending.result(timeout=phrasing.TIMEOUT_S + 3)
+                    except Exception as exc:
+                        out = {"text": fixed, "source": phrasing.SOURCE_FIXED, "problem": f"{type(exc).__name__}"}
+                    wording.update(source=out["source"], problem=out["problem"])
+                    try:
+                        kept.write_text(json.dumps({"key": key, **out}, indent=1), encoding="utf-8")
+                    except OSError:
+                        pass
+                    return out["text"] or fixed
+
+                parts[1] = tip_sentence
+        self.speaker.say(parts, tag=folder.name, wording=wording)
         return True
+
+    def _earlier_jumps(self, folder) -> list[dict]:
+        """Summaries of the same athlete's jumps before this one, newest first."""
+        from app import store
+
+        athlete_id = (pipeline.read_meta(folder).get("athlete") or {}).get("id")
+        if not athlete_id:
+            return []
+        return [j for j in store.list_jumps() if j["id"] < folder.name and (j.get("athlete") or {}).get("id") == athlete_id]
 
     def _analyse(self, folder, rebuild: bool = False, speak: bool = False) -> None:
         self.processing = folder.name

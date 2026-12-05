@@ -328,3 +328,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .popover .row.careful .k { color: var(--warning); }
 .badge[data-explain] { cursor: help; }
+
+.said { margin-top: 10px; font-size: 13px; line-height: 1.45; }
+.said:empty { display: none; }
+.said b { font-weight: 600; }
