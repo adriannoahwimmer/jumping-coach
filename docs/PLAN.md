@@ -26,6 +26,8 @@ Decisions late on Sat 05.12 (Adrian): athlete, height and weight are chosen befo
 
 What Saturday's jumps showed:
 
+- **Standing reach against a tape measure** (5 athletes, 15 calibration clips): the first version was 12.5 cm low on average, because the skeleton follows the knuckles and not the fingertips. With the hand model it is 0.6 cm low on average, with a spread of 5 cm per clip. A tape-measured reach can now be entered per athlete and is then the ruler. Jump heights have no reference measurement yet.
+
 - **The athletes run towards the camera** (from about 8 m to 4 m), not across the picture. Heights measured in the picture against the stored standing reach were then far off (hips "73 cm" above standing where the flight time says 45 cm), because the body-length scale of one moment does not fit another distance and bent legs look shorter from the front. Hence the depth pictures.
 
 - **The athletes do not jump from standing.** Almost every recorded jump had a step or an approach, so the "start from standing still" answer was dropped and the jump type is recognised instead.

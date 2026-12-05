@@ -41,6 +41,7 @@ uv sync
 uv run python -m app.main            # dashboard on http://127.0.0.1:8000, stop with Ctrl+C
 uv run python -m app.cli check       # camera check: frame rates, test pictures, depth pictures
 uv run python -m app.cli voice       # fetch the coach's fixed sentences once, so they work without internet
+uv run python -m app.cli redo        # analyse every stored recording again with the current analysis and profiles
 uv run pytest                        # tests, no hardware needed (simulated and recorded jumps)
 ```
 
@@ -51,7 +52,7 @@ Voice: copy `.env.example` to `.env` and put the ElevenLabs API key into it (`EL
 Camera set-up: tripod at hip height, 3–4 m away, turned to portrait (use "Rotate 90°" in the dashboard), whole body in the picture including the raised hand at the top of the jump. Film from the side for joint angles and technique tips; from the front only heights and timing are measured.
 
 Jump protocol (the left column of the dashboard leads through it):
-- **Athlete**: choose or create the athlete with name, height and weight. Nothing is recorded before that; the body height turns pixels into centimetres.
+- **Athlete**: choose or create the athlete with name, height and weight. Nothing is recorded before that; the body height turns pixels into centimetres. Optional and better: the standing reach measured with a tape (stand flat at a wall, one hand up, fingertips above the floor).
 - **Step 1, calibration**: "Measure standing reach". The voice leads: stand where you will jump, flat on both feet (not on the toes), first tall with the arms down, then one hand stretched up as high as possible, and hold. The result also says how high a jump the picture has room for.
 - **Step 2, jump**: from standing or with an approach, reaching up with one hand at the top. The hand must stay in the picture. With the depth camera on, the approach may come towards the camera; without it, jump across the picture.
 
@@ -88,6 +89,18 @@ Recorded jumps are saved automatically in `data/jumps/<date-time>_<number>/` and
 
 **Built, tested only on simulated data, NOT yet run on the camera:**
 - Depth pictures from the OAK-D Lite and everything that uses them. The camera pipeline (second global-shutter camera, stereo depth laid over the colour picture) was written without access to the camera. If it does not start, the app falls back to running without depth and says so in the dashboard; `python -m app.cli check` reports whether depth pictures arrive and what distance they show. The maths behind it (scale from distance, floor line during the flight) is tested on a simulated athlete who comes towards the camera: the reach height is then within about 4 cm with depth and far off without.
+
+**Real, and checked against a tape measure (standing reach only):**
+- Five athletes measured their standing reach at a wall with a tape (fingertips). Against it, on their 15 calibration clips:
+
+  | Method | Mean error | Spread (1 SD) | Worst clip |
+  |---|---|---|---|
+  | Before: skeleton's hand point (knuckles), eye height as the ruler | −12.5 cm | 5.0 cm | −19.6 cm |
+  | Now: fingertips from the hand model, eye height as the ruler | −0.6 cm | 5.1 cm | +10.0 cm |
+  | Fingertips, top of the head (found while reaching) as the ruler | −1.6 cm | about 7 cm | +14 cm |
+
+  So the camera alone gives the standing reach to about ±5 cm, and the same athlete differs by several centimetres between two calibrations. That is why the profile takes an optional **tape-measured standing reach**: with it, the fingertips found in the picture are set to that height and the camera's own value is shown next to it. The top of the head was the worse ruler on these clips (tilted head while reaching, hair) and is only used when found while standing tall and close to what the eyes say.
+- **Jump heights have no reference yet.** Nobody has measured a jump of ours with a Vertec, a jump mat or a mark on the wall.
 
 **Real, but not validated against a reference:**
 - Top of the head and fingertips: the two models were tried on our own clips (a calibration and a jump); in the calibration clip the fingertips were found in all 20 pictures, about 10 cm above the skeleton's hand point. At the top of a jump the hand is small (about 20 pixels) and was found in only some pictures; then the knuckles are used.
