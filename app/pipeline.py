@@ -164,7 +164,7 @@ def extract_stream_pose(folder: Path, stream: str, model: str = "full",
 
 LONG_CLIP_S = 6.5      # longer clips are searched for the jump first and then analysed only around it
 COARSE_RATE = 10.0     # pictures per second for that search
-BEFORE_JUMP_S = 2.6    # analysed before takeoff: approach, plant and dip
+BEFORE_JUMP_S = 2.2    # analysed before takeoff: approach, plant and dip
 AFTER_JUMP_S = 0.9     # analysed after landing
 
 
@@ -934,7 +934,9 @@ def analyse_folder(folder: Path, settings, progress: Progress | None = None,
     if not names:
         return build_result(folder, {}, settings)
     main = names[0]
-    extra = [n for n in names[1:] if n == "mono"]
+    # The high-speed video may still be written while the first stage runs.
+    recorded = list((read_meta(folder).get("streams") or {}).keys())
+    extra = [n for n in dict.fromkeys(names[1:] + recorded) if n == "mono" and n != main]
 
     def stage(label: str, lo: float, hi: float):
         def on_frame(i, total):
@@ -946,18 +948,38 @@ def analyse_folder(folder: Path, settings, progress: Progress | None = None,
     duration = times[-1] - times[0] if len(times) > 1 else 0.0
     windows = None
     begin = 0.0
-    if duration > LONG_CLIP_S:
-        rate = (len(times) - 1) / duration
-        step = max(1, int(round(rate / COARSE_RATE)))
-        coarse = extract_stream_pose(folder, main, settings.analysis.live_model,
-                                     stage("looking for the jump", 0.0, 0.25), step=step, coarse=True)
+    # The live skeleton recorded with the clip already tells where the jump is, if it covers
+    # the clip well: then only that part is analysed, also in a short clip.
+    coarse = None
+    stored = folder / f"coarse_{main}.csv"
+    if stored.exists() and (read_meta(folder).get("coarse") or {}).get(main, {}).get("model") == "live skeleton":
+        live = PoseSeries.load(stored, stream=main)
+        if len(live) >= 12 and live.t[-1] - live.t[0] >= 0.8 * duration and live.fps >= 5.0:
+            coarse = live
+    if duration > LONG_CLIP_S or (coarse is not None and duration > BEFORE_JUMP_S + AFTER_JUMP_S + 1.0):
+        # Without a usable live skeleton: a quick look at a few pictures per second.
+        if coarse is None:
+            rate = (len(times) - 1) / duration
+            step = max(1, int(round(rate / COARSE_RATE)))
+            coarse = extract_stream_pose(folder, main, settings.analysis.live_model,
+                                         stage("looking for the jump", 0.0, 0.25), step=step, coarse=True)
+            begin = 0.25
         windows = find_clip_windows(coarse)
-        begin = 0.25
-        if not windows:
+        if not windows and duration <= LONG_CLIP_S:
+            windows = None           # short clip, nothing seen live: analyse all of it
+        elif not windows and coarse.fps < COARSE_RATE - 1:
+            # The live skeleton saw nothing; make sure with the proper quick look.
+            rate = (len(times) - 1) / duration
+            step = max(1, int(round(rate / COARSE_RATE)))
+            coarse = extract_stream_pose(folder, main, settings.analysis.live_model,
+                                         stage("looking for the jump", 0.0, 0.25), step=step, coarse=True)
+            windows = find_clip_windows(coarse)
+            begin = 0.25
+        if windows is not None and not windows:
             # Nothing to look at closely: report what the quick look saw.
             coarse.save(folder / f"pose_{main}.csv")
             meta = read_meta(folder)
-            meta.setdefault("pose", {})[main] = {**meta["coarse"][main], "role": "full"}
+            meta.setdefault("pose", {})[main] = {**(meta.get("coarse") or {}).get(main, {}), "role": "full"}
             write_meta(folder, meta)
             result = build_result(folder, {main: coarse}, settings)
             if notify:
@@ -972,13 +994,19 @@ def analyse_folder(folder: Path, settings, progress: Progress | None = None,
     if notify:
         notify("result")
 
+    for stream in list(extra):
+        deadline = time.monotonic() + 45.0
+        while not (folder / f"video_{stream}.mp4").exists() and time.monotonic() < deadline:
+            time.sleep(0.2)
+        if not (folder / f"video_{stream}.mp4").exists():
+            extra.remove(stream)
     if extra and result.get("status") == "ok":
         t0, t1 = result["analysis"]["t_takeoff_abs"], result["analysis"]["t_landing_abs"]
         for stream in extra:
             label = f"refining with the {STREAM_LABEL.get(stream, stream)}"
             poses[stream] = extract_stream_pose(folder, stream, model, stage(label, 0.55, 0.9),
                                                 window=(t0 - 0.20, t1 + 0.20))
-    if extra:
+    if extra or result.get("refining"):
         result = build_result(folder, poses, settings)
         if notify:
             notify("result")

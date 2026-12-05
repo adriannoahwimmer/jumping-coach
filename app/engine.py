@@ -16,6 +16,7 @@ import queue
 import threading
 import time
 import traceback
+from collections import deque
 from datetime import datetime
 from typing import Callable, Iterator
 
@@ -24,7 +25,7 @@ import cv2
 from app import athletes, pipeline
 from app.analysis.overlay import draw_skeleton, to_bgr
 from app.config import JUMPS_DIR, Settings, save_settings
-from app.ingest.clip_recorder import ClipRecorder, new_jump_folder, save_clip
+from app.ingest.clip_recorder import ClipRecorder, clip_summary, new_jump_folder, save_clip
 from app.ingest.frame_source import EndOfStream, Frame, open_source
 from app.worker import AnalysisWorker
 
@@ -62,6 +63,9 @@ class Engine:
         self._listeners: set[Listener] = set()
         self._listeners_lock = threading.Lock()
         self._jobs: queue.Queue = queue.Queue()
+        # Live skeletons of the last seconds (time, landmarks in full-picture pixels). They are
+        # saved with a "Save last N s" clip, so the jump is found in it without extra work.
+        self._live_poses: deque = deque(maxlen=400)
         self._stop = threading.Event()
         self._restart = threading.Event()
         self._threads: list[threading.Thread] = []
@@ -238,9 +242,12 @@ class Engine:
                     self.pose_error = f"{type(exc).__name__}: {exc}"
                 self.person = landmarks is not None
                 last_landmarks = (frame.t, landmarks) if landmarks is not None else None
-                if landmarks is not None and self.detector is not None and self.auto_trigger and self.state == "idle":
+                full = None
+                if landmarks is not None:
                     full = landmarks.copy()
                     full[:, :3] /= scale
+                self._live_poses.append((frame.t, name, full, full_w, full_h))
+                if full is not None and self.detector is not None and self.auto_trigger and self.state == "idle":
                     self._on_live_pose(frame.t, full, full_w, full_h)
             if last_landmarks is not None and frame.t - last_landmarks[0] < 0.4 and not busy:
                 draw_skeleton(small, last_landmarks[1][:, :2], last_landmarks[1][:, 3])
@@ -365,7 +372,28 @@ class Engine:
             return None
         folder = new_jump_folder()
         self.processing = folder.name
-        summary = save_clip(frames, folder)
+        # The main stream is written now; the high-speed stream is written in the background
+        # while the first analysis already runs (it is only needed for the refinement).
+        summary = clip_summary(frames)
+        main = "color" if "color" in summary else next(iter(summary), None)
+        if main is None:
+            self.emit({"type": "error", "id": None, "message": "the clip is too short to save"})
+            return None
+        try:
+            save_clip({main: frames[main]}, folder)
+        except Exception:
+            import shutil
+
+            shutil.rmtree(folder, ignore_errors=True)      # no empty entry in the jump list
+            raise
+        later = {name: f for name, f in frames.items() if name != main and name in summary}
+        if later:
+            def write_later():
+                try:
+                    save_clip(later, folder)
+                except Exception:
+                    traceback.print_exc()
+            threading.Thread(target=write_later, name="save-extra-streams", daemon=True).start()
         pipeline.write_meta(folder, {
             "created": datetime.now().isoformat(timespec="seconds"),
             "source": self.source_spec,
@@ -375,8 +403,34 @@ class Engine:
             "athlete": athletes.snapshot(settings=self.settings),
             "streams": summary,
         })
+        self._save_live_skeleton(folder, job)
         self.emit({"type": "jump_saved", "id": folder.name})
         return folder
+
+    def _save_live_skeleton(self, folder, job: dict) -> None:
+        """Store the live skeletons that fall into a long clip as its quick look
+        (coarse_<stream>.csv). The analysis then knows where the jump is without searching."""
+        import numpy as np
+
+        from app.analysis.pose import N_LANDMARKS, PoseSeries
+
+        entries = [e for e in list(self._live_poses) if job["t_start"] <= e[0] <= job["t_end"]]
+        if len(entries) < 12 or len({e[1] for e in entries}) != 1:
+            return
+        stream, width, height = entries[0][1], entries[0][3], entries[0][4]
+        n = len(entries)
+        xy = np.full((n, N_LANDMARKS, 2), np.nan)
+        z = np.full((n, N_LANDMARKS), np.nan)
+        vis = np.zeros((n, N_LANDMARKS))
+        valid = np.zeros(n, bool)
+        for i, (_, _, lm, _, _) in enumerate(entries):
+            if lm is not None:
+                xy[i], z[i], vis[i], valid[i] = lm[:, :2], lm[:, 2], lm[:, 3], True
+        series = PoseSeries(stream, int(width), int(height), np.array([e[0] for e in entries], float), xy, z, vis, valid)
+        series.save(folder / f"coarse_{stream}.csv")
+        meta = pipeline.read_meta(folder)
+        meta["coarse"] = {stream: {"role": "full", "model": "live skeleton", "frames": n, "found": int(valid.sum())}}
+        pipeline.write_meta(folder, meta)
 
     def _import(self, job: dict):
         """Uploaded video -> jump folder. The upload is deleted afterwards, also on failure."""

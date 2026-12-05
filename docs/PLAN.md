@@ -6,21 +6,28 @@ Status: revision 2, waiting for Adrian's go-ahead · Fri 04.12.2026 · build fre
 
 Every milestone ends in something that can be demoed on its own, and `main` never leaves a demo-able state.
 
-## Status (Sat 05.12, early morning)
+## Status (Sat 05.12, evening)
 
 | Step | State |
 |---|---|
-| V0 Camera on the laptop | Done. OAK-D Lite over USB 3. |
-| V1 Record and replay | Done. |
-| V2 Skeleton | Done. Works well on real full-body footage in the colour stream. |
-| V3 Dashboard | Done. |
-| V4 Video metrics | Done. Tests on simulated jumps and replay of five real jumps. The two cameras agree on jump height within about 1–2 cm. Not validated against a reference. |
-| V5 First tip | Done (`app/coaching/rules.yaml`); thresholds are still our starting values. |
-| S1, S2, J1–J3 | Not started. |
+| V0–V5 Video track | Done (see below). |
+| V6 Jump types and reach height | Done on Sat evening: the jump is found in the clip first; jump type (standing, approach two-foot, approach one-foot); ground contact time, RSI, approach speed, horizontal distance; jump height at the hand (jump reach minus standing reach) next to the flight-time height; both body sides; jumper profile. The reach height is tested on the simulated figure only. |
+| V7 Dashboard 2 | Done: explanation with numbers and pictures on hover for every value, phases timeline, athlete profiles, video upload, "Save last 15 s", full screen with skeleton. |
+| P1 Pressure insoles (brought hardware, replaces part of S1/S2) | Not connected. Data format read from the firmware repository; sensor layout stored in `app/ingest/insole_layout.yaml`. First step: measure the frame rate with both feet on this laptop. |
+| J2 Voice | Not started. Priority 2 of the project and its own award: to be built before the freeze. |
+| S1, S2, J1, J3 | Not started. |
 
-Merged into `main` on Sat 05.12 after the first real jumps ran cleanly.
+Decisions on Sat 05.12 (Adrian): jump types before voice; the three jump types above are enough; the big number is the reach height when a standing reach exists, with the other heights next to it; the same set of numbers for every jump; the insoles are declared as brought hardware and Alex agreed to the use of his firmware repository.
 
-What the build showed, and how the plan changed because of it:
+What Saturday's jumps showed:
+
+- **The athletes do not jump from standing.** Almost every recorded jump had a step or an approach, so the "start from standing still" answer was dropped and the jump type is recognised instead.
+- **"Time to takeoff" is not defined for approach jumps**, which is why RSImod varied between 0.16 and 0.85. Approach jumps now get ground contact time and RSI.
+- **Flight time is a valid height**, but not the height athletes mean: the hip rise measured in the picture agrees with it within 0.5 cm on average (13 jumps, ±4 cm per jump), while the hips are about 13 cm higher than when standing. Hence the reach height as the main number.
+- **Long clips cost most of their time in saving the video**, not in the analysis. The colour video is saved first and analysed at once; the high-speed video is saved in the background. The live skeleton tells where the jump is in the clip.
+- **The laptop's speed varies** (30–100 ms per picture for the skeleton model, apparently thermal): the first result takes 10–20 s.
+
+V0–V5 were merged into `main` on Sat 05.12 early morning, after the first real jumps ran cleanly. What that first build showed, and how the plan changed because of it:
 
 - **Camera frame rates.** The colour camera gives clean pictures at 30 per second (35 tears). The global-shutter camera gives 99 per second at 640×480. Both are recorded, on one clock.
 - **The laptop has two CPU cores** (Core i5-7300U), and the skeleton model needs 30–40 ms per picture. So the analysis is staged: the colour stream gives the complete result first; the high-speed stream is analysed only around the flight and then takes over the jump height; the preview video comes last.

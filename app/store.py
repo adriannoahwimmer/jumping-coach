@@ -63,7 +63,8 @@ def list_jumps() -> list[dict]:
     """All jumps, newest first."""
     if not JUMPS_DIR.is_dir():
         return []
-    folders = [p for p in JUMPS_DIR.iterdir() if p.is_dir() and JUMP_ID.match(p.name)]
+    # A folder without meta.json is a recording that failed while being saved.
+    folders = [p for p in JUMPS_DIR.iterdir() if p.is_dir() and JUMP_ID.match(p.name) and (p / "meta.json").exists()]
     return [_summary(p) for p in sorted(folders, key=lambda p: p.name, reverse=True)]
 
 

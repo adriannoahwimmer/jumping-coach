@@ -95,35 +95,36 @@ def ffmpeg_path() -> str:
 _TRANSPOSE = {0: "", 90: "transpose=1,", 180: "hflip,vflip,", 270: "transpose=2,"}
 
 
-def write_mp4(jpegs: list[bytes], path: Path, fps: float, rotate: int = 0) -> None:
-    """Encode a list of JPEG images as H.264 mp4 (even dimensions, browser playable)."""
+def write_mp4(jpegs: list[bytes], path: Path, fps: float, rotate: int = 0, preset: str = "veryfast") -> None:
+    """Encode a list of JPEG images as H.264 mp4 (even dimensions, browser playable).
+
+    The file appears under its name only when it is complete, so a reader never sees half
+    a video.
+    """
+    tmp = path.with_name("tmp_" + path.name)
     cmd = [
         ffmpeg_path(), "-loglevel", "error", "-y",
         "-f", "image2pipe", "-framerate", f"{fps:.3f}", "-c:v", "mjpeg", "-i", "-",
         "-vf", _TRANSPOSE[int(rotate) % 360] + "pad=ceil(iw/2)*2:ceil(ih/2)*2",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
-        "-movflags", "+faststart", str(path),
+        "-c:v", "libx264", "-preset", preset, "-crf", "18", "-pix_fmt", "yuv420p",
+        "-movflags", "+faststart", str(tmp),
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     _, err = proc.communicate(b"".join(jpegs))
     if proc.returncode != 0:
+        tmp.unlink(missing_ok=True)
         raise RuntimeError(f"ffmpeg failed: {err.decode(errors='replace')[:500]}")
+    tmp.replace(path)
 
 
-def save_clip(frames_by_stream: dict[str, list[EncodedFrame]], folder: Path) -> dict[str, dict]:
-    """Write every stream of a clip into `folder`. Returns a summary per stream."""
+def clip_summary(frames_by_stream: dict[str, list[EncodedFrame]]) -> dict[str, dict]:
+    """What a clip holds per stream (frames, rate, duration, dropped pictures), before anything is written."""
     summary = {}
     for name, frames in frames_by_stream.items():
         if len(frames) < 2:
             continue
         duration = frames[-1].t - frames[0].t
         fps = (len(frames) - 1) / duration if duration > 0 else 30.0
-        write_mp4([f.jpeg for f in frames], folder / f"video_{name}.mp4", fps, rotate=frames[0].rotate)
-        with (folder / f"frames_{name}.csv").open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.writer(fh)
-            writer.writerow(["index", "seq", "t"])
-            for i, f in enumerate(frames):
-                writer.writerow([i, f.seq, f"{f.t:.6f}"])
         expected = frames[-1].seq - frames[0].seq + 1
         summary[name] = {
             "frames": len(frames),
@@ -133,4 +134,26 @@ def save_clip(frames_by_stream: dict[str, list[EncodedFrame]], folder: Path) -> 
             "t_end": round(frames[-1].t, 6),
             "dropped": expected - len(frames),
         }
+    return summary
+
+
+def save_clip(frames_by_stream: dict[str, list[EncodedFrame]], folder: Path) -> dict[str, dict]:
+    """Write every stream of a clip into `folder`. Returns a summary per stream.
+
+    The frame times are written first, then the video. Long clips are encoded with the
+    fastest setting: the wait matters more than the file size.
+    """
+    summary = clip_summary(frames_by_stream)
+    for name, frames in frames_by_stream.items():
+        if name not in summary:
+            continue
+        with (folder / f"frames_{name}.csv").open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.writer(fh)
+            writer.writerow(["index", "seq", "t"])
+            for i, f in enumerate(frames):
+                writer.writerow([i, f.seq, f"{f.t:.6f}"])
+        preset = "ultrafast" if summary[name]["duration_s"] > 7.0 else "veryfast"
+        duration = frames[-1].t - frames[0].t
+        fps = (len(frames) - 1) / duration if duration > 0 else 30.0
+        write_mp4([f.jpeg for f in frames], folder / f"video_{name}.mp4", fps, rotate=frames[0].rotate, preset=preset)
     return summary
