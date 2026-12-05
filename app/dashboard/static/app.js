@@ -81,6 +81,21 @@ function renderStatus(s) {
   $("#btn-reach").disabled = s.state !== "idle";
   const auto = $("#auto-trigger");
   if (document.activeElement !== auto) auto.checked = !!s.auto_trigger;
+  renderVoice(s.voice);
+}
+
+function renderVoice(v) {
+  if (!v) return;
+  state.voice = { ...(state.voice || {}), ...v };
+  const voice = state.voice;
+  const box = $("#voice-on");
+  if (document.activeElement !== box) box.checked = !!voice.enabled;
+  const how = !voice.player ? "no audio player found"
+    : voice.source ? voice.source
+    : voice.has_key ? "ElevenLabs" : "no ElevenLabs key: Windows voice";
+  const note = $("#voice-state");
+  note.textContent = voice.enabled ? how : "";
+  note.title = voice.problem || "";
 }
 
 function showCountdown(msg) {
@@ -456,7 +471,8 @@ function renderJump() {
         <div class="category">${esc(tip.category_label || tip.category || "Tip")}</div>
         <div class="title">${esc(tip.title)}</div>
         <div class="text">${esc(tip.text)}</div>
-        ${tip.why ? `<div class="why">Why: ${esc(tip.why)}</div>` : ""}`
+        ${tip.why ? `<div class="why">Why: ${esc(tip.why)}</div>` : ""}
+        <div class="controls"><button class="ghost" id="btn-speak" title="Say the height and this tip through the speaker">Say it again</button></div>`
         : `<div class="category">Tip</div><div class="text muted">No tip for this jump yet.</div>`}
       </div>`}
       ${profileHtml(r)}
@@ -530,6 +546,7 @@ function renderJump() {
       if (event.target.value) post(`/api/jumps/${d.id}/athlete`, { athlete_id: event.target.value }).catch((e) => alert(e.message));
     };
   }
+  if ($("#btn-speak")) $("#btn-speak").onclick = () => post(`/api/jumps/${d.id}/speak`).catch((e) => alert(e.message));
   if ($("#btn-far")) $("#btn-far").onclick = () => { state.showFar = !state.showFar; renderJump(); };
   for (const el of document.querySelectorAll(".keyframe")) {
     el.onclick = () => seekTo(parseFloat(el.dataset.t));
@@ -852,6 +869,7 @@ function onMessage(msg) {
   if (msg.type === "status") renderStatus(msg);
   else if (msg.type === "countdown") showCountdown(msg);
   else if (msg.type === "athletes") refreshAthletes();
+  else if (msg.type === "voice") renderVoice(msg);
   else if (msg.type === "jump_saved") {
     state.progress[msg.id] = { stage: "saved", fraction: 0 };
     refreshJumps(msg.id);
@@ -906,6 +924,7 @@ $("#btn-reach").onclick = () => {
 };
 $("#btn-rotate").onclick = () => post("/api/settings", { rotate: (((state.status && state.status.rotate) || 0) + 90) % 360 });
 $("#auto-trigger").onchange = (event) => post("/api/settings", { auto_trigger: event.target.checked });
+$("#voice-on").onchange = (event) => post("/api/settings", { voice: event.target.checked });
 
 $("#btn-upload").onclick = () => $("#upload-file").click();
 $("#upload-file").onchange = async (event) => {

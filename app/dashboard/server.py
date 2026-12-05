@@ -50,6 +50,7 @@ class AthleteChoice(BaseModel):
 class SettingsRequest(BaseModel):
     rotate: int | None = None
     auto_trigger: bool | None = None
+    voice: bool | None = None
     athlete_label: str | None = None
     body_mass_kg: float | None = None
     body_height_m: float | None = None
@@ -157,6 +158,14 @@ def create_app(engine: Engine) -> FastAPI:
         engine.reprocess(jump_id)
         return {"ok": True}
 
+    @app.post("/api/jumps/{jump_id}/speak")
+    def speak(jump_id: str):
+        """Say the result of this jump again through the speaker."""
+        folder = store.jump_folder(jump_id)
+        if folder is None or not engine.speak_result(folder):
+            raise HTTPException(404, "no result to say for this jump")
+        return {"ok": True}
+
     @app.post("/api/jumps/{jump_id}/athlete")
     def assign(jump_id: str, choice: AthleteChoice):
         """Say who jumped. The numbers are recomputed with that athlete's height and reach."""
@@ -241,6 +250,8 @@ def create_app(engine: Engine) -> FastAPI:
             a.body_height_m = request.body_height_m if 1.0 <= request.body_height_m <= 2.5 else None
         if request.auto_trigger is not None:
             engine.auto_trigger = request.auto_trigger
+        if request.voice is not None:
+            engine.speaker.enabled = request.voice
         if request.rotate is not None and request.rotate % 90 == 0:
             engine.set_rotation(request.rotate)   # also saves
         else:

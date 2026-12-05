@@ -6,7 +6,7 @@ Built at the KA:IGNITE hardware hackathon (KIT nova, Karlsruhe, 04.–06.12.2026
 
 ## Status (Sat 05.12, evening)
 
-The **video track** runs end to end on the laptop: camera → clip → skeleton → metrics → one rule-chosen tip → dashboard. It has been run on about 30 real jumps of several people (five of them are stored in `data/jumps/` and replayed by the tests). The pressure insoles, the belt sensor and the voice are not connected yet. The plan is in [docs/PLAN.md](docs/PLAN.md).
+The **video track** runs end to end on the laptop: camera → clip → skeleton → metrics → one rule-chosen tip → dashboard. It has been run on about 30 real jumps of several people (five of them are stored in `data/jumps/` and replayed by the tests). After every new jump the speaker says the height and the tip. The pressure insoles and the belt sensor are not connected yet. The plan is in [docs/PLAN.md](docs/PLAN.md).
 
 ## What it does today
 
@@ -22,7 +22,9 @@ The **video track** runs end to end on the laptop: camera → clip → skeleton 
 7. Fixed, readable rules ([app/coaching/rules.yaml](app/coaching/rules.yaml)) pick exactly one tip.
 8. A dashboard in the browser shows the live picture, the jump height, the tip, the phases of the jump, key moments, curves linked to the video and the history per athlete. **Every number explains itself on hover**: what it is, how it was computed from this jump, and the pictures it was measured in.
 
-Still to come: pressure insoles (ground contact and pressure under the feet), spoken feedback (ElevenLabs), LLM phrasing of the tip, belt sensor (force curve).
+9. After every new jump the **speaker says the height and the tip**: with ElevenLabs when an API key is set, from stored recordings of sentences it has already spoken when offline, and with the built-in Windows voice as the last fallback. The dashboard shows which voice spoke.
+
+Still to come: pressure insoles (ground contact and pressure under the feet), LLM phrasing of the tip, belt sensor (force curve).
 
 ## Running it
 
@@ -38,6 +40,8 @@ uv run pytest                        # tests, no hardware needed (simulated and 
 ```
 
 Other sources instead of the camera: `--source webcam` or `--source <video file>`.
+
+Voice: copy `.env.example` to `.env` and put the ElevenLabs API key into it (`ELEVENLABS_API_KEY=...`). `.env` is never committed. Without a key the Windows voice speaks.
 
 Camera set-up: tripod at hip height, 3–4 m away, turned to portrait (use "Rotate 90°" in the dashboard), whole body in the picture including the raised hand at the top of the jump. Film from the side for joint angles and technique tips; from the front only heights and timing are measured.
 
@@ -81,9 +85,12 @@ Recorded jumps are saved automatically in `data/jumps/<date-time>_<number>/` and
 - Reach height (hand): tested on the simulated figure only. It has not yet been checked on real jumps against a tape measure.
 - Jump type and ground contact time: checked by eye on our own clips. Contact times come from the 30-pictures-per-second camera, so they are only good to about ±33 ms.
 
+**Real, with a fallback that is labelled as such:**
+- Voice output. The ElevenLabs call follows the API reference but had **not been run with a real key** when this was written; until a key is set, the built-in Windows voice speaks, and the dashboard says so.
+
 **Not built yet (nothing is faked in their place):**
 - Pressure insoles, belt sensor, force curve, force-based tips (those rules are skipped while no force value exists).
-- Voice output and LLM phrasing. The tip text is a fixed sentence per tip.
+- LLM phrasing. The spoken and shown tip is a fixed sentence per tip.
 
 **By design, not a measurement:**
 - The tips come from thresholds we chose ourselves. They are heuristics, not validated limits.
@@ -115,6 +122,7 @@ Recorded jumps are saved automatically in `data/jumps/<date-time>_<number>/` and
 | [PyYAML](https://pyyaml.org/) | Reading `rules.yaml` | MIT |
 | [FFmpeg](https://ffmpeg.org/) | Writing video clips | LGPL/GPL |
 | [pytest](https://pytest.org/), [uv](https://docs.astral.sh/uv/) | Tests, environment | MIT / Apache 2.0 |
+| [ElevenLabs](https://elevenlabs.io/) text-to-speech API | Speaking the height and the tip | commercial API |
 | [SMOLEs firmware](https://github.com/AlexYcode/smoles_firmware) (Alex) | Pressure insoles: data format and sensor layout (`app/ingest/insole_layout.yaml`); not connected yet | no licence file, used with the author's permission |
 
 All application code in this repository was written during the event, with Claude Code.

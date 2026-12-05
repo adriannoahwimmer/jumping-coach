@@ -14,7 +14,7 @@ Every milestone ends in something that can be demoed on its own, and `main` neve
 | V6 Jump types and reach height | Done on Sat evening: the jump is found in the clip first; jump type (standing, approach two-foot, approach one-foot); ground contact time, RSI, approach speed, horizontal distance; jump height at the hand (jump reach minus standing reach) next to the flight-time height; both body sides; jumper profile. The reach height is tested on the simulated figure only. |
 | V7 Dashboard 2 | Done: explanation with numbers and pictures on hover for every value, phases timeline, athlete profiles, video upload, "Save last 15 s", full screen with skeleton. |
 | P1 Pressure insoles (brought hardware, replaces part of S1/S2) | Not connected. Data format read from the firmware repository; sensor layout stored in `app/ingest/insole_layout.yaml`. First step: measure the frame rate with both feet on this laptop. |
-| J2 Voice | Not started. Priority 2 of the project and its own award: to be built before the freeze. |
+| J2 Voice | Built Sat evening: the speaker says height and tip after every new jump (ElevenLabs, stored recordings, Windows voice as fallback). To do: put the API key into `.env` and listen to it once with ElevenLabs; choose the voice; optional LLM phrasing. |
 | S1, S2, J1, J3 | Not started. |
 
 Decisions on Sat 05.12 (Adrian): jump types before voice; the three jump types above are enough; the big number is the reach height when a standing reach exists, with the other heights next to it; the same set of numbers for every jump; the insoles are declared as brought hardware and Alex agreed to the use of his firmware repository.

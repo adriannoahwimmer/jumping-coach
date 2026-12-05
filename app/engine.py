@@ -24,6 +24,7 @@ import cv2
 
 from app import athletes, pipeline
 from app.analysis.overlay import draw_skeleton, to_bgr
+from app.coaching.voice import Speaker, spoken_parts
 from app.config import JUMPS_DIR, Settings, save_settings
 from app.ingest.clip_recorder import ClipRecorder, clip_summary, new_jump_folder, save_clip
 from app.ingest.frame_source import EndOfStream, Frame, open_source
@@ -70,6 +71,7 @@ class Engine:
         self._restart = threading.Event()
         self._threads: list[threading.Thread] = []
         self.worker = AnalysisWorker()
+        self.speaker = Speaker(on_done=lambda info: self.emit({"type": "voice", **info}))
 
     # ---- lifecycle ---------------------------------------------------------------------
 
@@ -122,6 +124,7 @@ class Engine:
             "processing": self.processing,
             "auto_trigger": self.auto_trigger and self.detector is not None,
             "rotate": self.settings.camera.rotate,
+            "voice": self.speaker.describe(),
         }
 
     def _status_loop(self) -> None:
@@ -355,7 +358,8 @@ class Engine:
                     jump_id = folder.name
                 else:
                     folder = JUMPS_DIR / job["id"]
-                self._analyse(folder, rebuild=bool(job.get("rebuild")))
+                # A new recording is answered by voice; analysing an old jump again is not.
+                self._analyse(folder, rebuild=bool(job.get("rebuild")), speak=job["kind"] in ("save", "import"))
             except Exception as exc:
                 traceback.print_exc()
                 self.emit({"type": "error", "id": jump_id, "message": f"{type(exc).__name__}: {exc}"})
@@ -458,18 +462,35 @@ class Engine:
         })
         return folder
 
-    def _analyse(self, folder, rebuild: bool = False) -> None:
+    def speak_result(self, folder) -> bool:
+        """Say the height and the tip of a jump through the speaker."""
+        try:
+            import json
+
+            result = json.loads((folder / "result.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        self.speaker.say(spoken_parts(result), tag=folder.name)
+        return True
+
+    def _analyse(self, folder, rebuild: bool = False, speak: bool = False) -> None:
         self.processing = folder.name
+        spoken = []
 
         def progress(stage: str, fraction: float) -> None:
             self.emit({"type": "progress", "id": folder.name, "stage": stage, "fraction": round(fraction, 3)})
 
         def ready(kind: str) -> None:
             self.emit({"type": "jump_updated", "id": folder.name, "what": kind})
+            # Speak at the first result; the refinement that follows changes the height by a centimetre at most.
+            if speak and self.speaker.enabled and not spoken:
+                spoken.append(self.speak_result(folder))
 
         if not rebuild:
             progress("finding the skeleton", 0.0)
         self.worker.run(folder, self.settings, progress, ready, rebuild=rebuild)
+        if speak and self.speaker.enabled and not spoken:
+            self.speak_result(folder)
         self._keep_standing_reach(folder)
         self.emit({"type": "jump_ready", "id": folder.name})
 

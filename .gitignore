@@ -33,6 +33,8 @@ data/videos/*
 data/sessions/
 # Athlete profiles hold names of real people: local only.
 data/athletes.json
+# Spoken sentences kept for offline use.
+data/voice_cache/
 # Quick-look skeletons of long clips are not needed for replay.
 data/jumps/**/coarse_*.csv
 *.mp4
