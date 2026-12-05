@@ -11,8 +11,7 @@
     "analysis": "color",
     "display": "color",
     "offsets": {
-      "color": 0.0,
-      "mono": 0.009077999999988151
+      "color": 0.0
     },
     "fps": {
       "color": 30.0

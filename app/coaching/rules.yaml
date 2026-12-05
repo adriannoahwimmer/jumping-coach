@@ -27,7 +27,9 @@
 #   hip_rom_deg, knee_rom_deg, hip_share     (hip_share = hip part of hip+knee extension)
 #   arm_range_deg, arm_takeoff_deg, arm_peak_velocity_time_s   (negative = before takeoff)
 #   free_leg_hip_takeoff_deg                 one-foot takeoff: hip angle of the free leg (small = knee driven up)
-#   landing_knee_bend_deg, quality_low (1 when the measurement is not trustworthy)
+#   landing_knee_bend_deg, quality_low (1 when the jump height is not trustworthy)
+#   height_measured (1 when the jump height is a distance measured at the hand or hips,
+#                    0 when it is only estimated from the flight time)
 #   rel_peak_force_bw, peak_force_n, rfd_n_per_s    (belt sensor, not available yet)
 
 categories:
@@ -39,7 +41,7 @@ tips:
   retry_landing:
     category: retry
     title: Land with straight legs
-    say: "Land on the balls of your feet with your legs almost straight, then bend. That way I can measure your height properly."
+    say: "Land on the balls of your feet with your legs almost straight, then bend. Or measure your standing reach first, then I measure the height at your hand and the landing does not matter."
     why: "Your knees were bent {landing_knee_bend_deg:.0f}° more at landing than at takeoff, which makes the flight look longer than it was."
 
   retry_view:
@@ -116,8 +118,10 @@ tips:
 
 rules:
   # --- First make sure the measurement is worth coaching on ---
+  # The landing only matters while the height is estimated from the flight time.
   - tip: retry_landing
     all:
+      - {metric: height_measured, below: 0.5}
       - {metric: side_view, above: 0.5}
       - {metric: landing_knee_bend_deg, above: 25}
 

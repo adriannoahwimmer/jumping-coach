@@ -11,8 +11,8 @@
     "analysis": "color",
     "display": "color",
     "offsets": {
-      "color": -1.8775672235369711,
-      "mono": -1.906111223536982
+      "color": -1.8775546265931666,
+      "mono": -1.9060986265931774
     },
     "fps": {
       "color": 30.0,
@@ -22,15 +22,15 @@
   },
   "headline": {
     "key": "flight",
-    "label": "Jump height",
-    "sub": "rise of the body after takeoff",
+    "label": "Jump height (estimate)",
+    "sub": "calculated from the time in the air, not measured as a distance",
     "value": 48.7,
     "unit": "cm",
-    "note": "Flight time 630 ms, measured with the high-speed camera at 99 pictures per second",
+    "note": "In the air for 630 ms. Only an estimate, because this athlete has no standing reach yet: do the calibration first.",
     "explain": {
-      "what": "How far your body rises after your feet leave the ground. No distance is measured for this, only time: whatever goes up for half the flight comes down for the other half.",
-      "how": "Flight time 630 ms \u2192 9.81 \u00d7 0.630\u00b2 \u00f7 8 = 48.7 cm. Takeoff and landing are the moments both feet leave and touch the floor line, timed with the high-speed camera at 99 pictures per second.",
-      "caveat": "Landing with bent knees makes the flight longer and this number too large.",
+      "what": "No distance is measured here. Once the feet have left the ground only gravity acts, so the time in the air fixes how far the body went up: it rises for half of that time and falls for the other half, and a falling body covers \u00bd \u00d7 9.81 m/s\u00b2 \u00d7 time\u00b2. Jump mats work the same way.",
+      "how": "In the air for 630 ms, so falling for 315 ms: \u00bd \u00d7 9.81 \u00d7 0.315\u00b2 = 48.7 cm. Takeoff and landing are the moments the feet leave and touch the floor line, timed with the high-speed camera at 99 pictures per second.",
+      "caveat": "This is the rise after the feet leave the ground, so it leaves out the stretch onto the toes and is smaller than the height at the hand or hips. It is only right if you land as stretched as you took off: pulled-up legs or bent knees keep you in the air longer and make it too large.",
       "span": [
         0.0,
         0.63
@@ -40,19 +40,20 @@
         "peak",
         "landing"
       ]
-    }
+    },
+    "measured": false
   },
   "heights": [
     {
       "key": "flight",
-      "label": "From flight time",
+      "label": "Estimated from flight time",
       "value": 48.7,
       "unit": "cm",
-      "text": "rise of the body after takeoff",
+      "text": "calculated from the time in the air, not measured as a distance",
       "explain": {
-        "what": "How far your body rises after your feet leave the ground. No distance is measured for this, only time: whatever goes up for half the flight comes down for the other half.",
-        "how": "Flight time 630 ms \u2192 9.81 \u00d7 0.630\u00b2 \u00f7 8 = 48.7 cm. Takeoff and landing are the moments both feet leave and touch the floor line, timed with the high-speed camera at 99 pictures per second.",
-        "caveat": "Landing with bent knees makes the flight longer and this number too large.",
+        "what": "No distance is measured here. Once the feet have left the ground only gravity acts, so the time in the air fixes how far the body went up: it rises for half of that time and falls for the other half, and a falling body covers \u00bd \u00d7 9.81 m/s\u00b2 \u00d7 time\u00b2. Jump mats work the same way.",
+        "how": "In the air for 630 ms, so falling for 315 ms: \u00bd \u00d7 9.81 \u00d7 0.315\u00b2 = 48.7 cm. Takeoff and landing are the moments the feet leave and touch the floor line, timed with the high-speed camera at 99 pictures per second.",
+        "caveat": "This is the rise after the feet leave the ground, so it leaves out the stretch onto the toes and is smaller than the height at the hand or hips. It is only right if you land as stretched as you took off: pulled-up legs or bent knees keep you in the air longer and make it too large.",
         "span": [
           0.0,
           0.63
@@ -66,11 +67,11 @@
     },
     {
       "key": "reach",
-      "label": "Reach height (hand)",
+      "label": "At the hand",
       "value": null,
       "unit": "cm",
-      "text": "jump reach minus standing reach",
-      "reason": "No standing reach yet: stand still and stretch one hand up before the jump, or measure it once for the profile."
+      "text": "hand above your standing reach",
+      "reason": "This athlete has no standing reach yet: do the calibration first."
     },
     {
       "key": "hips_flight",
@@ -79,7 +80,7 @@
       "unit": "cm",
       "text": "hip height at the top minus hip height at takeoff",
       "explain": {
-        "what": "The same rise the flight time gives, but measured as a distance in the picture. The two should agree within a few centimetres; that is the cross-check.",
+        "what": "The rise the flight time stands for, but measured as a distance in the picture. It checks the flight-time estimate: the two should agree within a few centimetres. If the estimate is clearly larger, the legs were pulled up.",
         "how": "Measured in the picture and converted with the entered body height and average body proportions.",
         "pictures": [
           "takeoff",
@@ -92,7 +93,7 @@
       "label": "Flight time, colour camera",
       "value": 54.7,
       "unit": "cm",
-      "text": "second camera, same method"
+      "text": "second camera, same estimate"
     }
   ],
   "cross_check": {
@@ -103,117 +104,132 @@
   },
   "quality": {
     "confidence": "medium",
+    "of": "the jump height estimated from the flight time",
+    "reasons": [
+      "The height is estimated from the flight time; no distance was measured."
+    ],
     "flags": [
       {
         "key": "not_side_on",
         "level": "info",
-        "text": "Filmed from the front or at an angle: heights and timing are measured as usual, but joint angles are not reliable. Film from the side for technique tips."
+        "text": "Filmed from the front or at an angle: heights and timing are measured as usual, but joint angles are not reliable. Film from the side for technique tips.",
+        "about": [
+          "angles"
+        ],
+        "topic": "Joint angles",
+        "counts": false
       },
       {
         "key": "toward_camera",
         "level": "warning",
-        "text": "The athlete moved towards or away from the camera before the jump, so distances in centimetres are less exact. Run in across the picture instead."
+        "text": "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected.",
+        "about": [
+          "distances"
+        ],
+        "topic": "Distances",
+        "counts": false
       }
     ]
   },
   "events": {
-    "start": -0.836940657805826,
-    "lowest": -0.20823422353697651,
+    "start": -0.8369356186470327,
+    "lowest": -0.208221626593172,
     "takeoff": 0.0,
-    "peak": 0.33393757501210075,
-    "landing": 0.6678751500242015,
+    "peak": 0.33391830104602604,
+    "landing": 0.6678366020920521,
     "plant": -0.425
   },
   "values": {
     "is_standing": 0.0,
     "is_approach": 1.0,
     "is_one_foot": 0.0,
-    "flight_time_s": 0.6302845456522732,
-    "jump_height_cm": 48.713836865852336,
+    "flight_time_s": 0.6302649458518204,
+    "jump_height_cm": 48.71080722902197,
     "fps": 29.951777637998582,
-    "ground_contact_s": 0.42524772353692697,
-    "rsi": 1.1455402150229783,
-    "contact_left_s": 0.29170172353701673,
-    "contact_right_s": 0.42524772353692697,
+    "ground_contact_s": 0.42523512659312246,
+    "rsi": 1.1455029037530549,
+    "contact_left_s": 0.2916891265932122,
+    "contact_right_s": 0.42523512659312246,
     "body_height_est_m": 1.8,
-    "hip_rise_flight_cm": 51.95183791204165,
-    "foot_clearance_cm": 44.18217057559664,
-    "cm_depth_cm": 26.997472686658416,
-    "hip_lowest_deg": 177.53272668872745,
-    "knee_lowest_deg": 148.2556266430811,
-    "ankle_lowest_deg": 151.97008956740885,
-    "trunk_lowest_deg": -15.064072817106545,
-    "knee_min_deg": 143.81179852595338,
-    "hip_takeoff_deg": 171.57339886291643,
-    "knee_takeoff_deg": 172.81319318248256,
-    "ankle_takeoff_deg": 159.53032939502367,
-    "arm_takeoff_deg": -175.9026969758873,
-    "hip_peak_velocity_dps": 99.05631865269106,
-    "hip_peak_velocity_time_s": -0.20823422353697651,
-    "hip_rom_deg": -5.959327825811016,
-    "knee_peak_velocity_dps": 210.71081096176022,
-    "knee_peak_velocity_time_s": -0.07468822353695259,
-    "knee_rom_deg": 24.557566539401478,
-    "ankle_peak_velocity_dps": 127.9024519694417,
-    "ankle_peak_velocity_time_s": -0.07468822353695259,
-    "ankle_rom_deg": 7.560239827614822,
-    "hip_share": -0.3204243110104992,
-    "arm_min_deg": -179.13122312788155,
-    "arm_max_deg": -22.419611313997198,
-    "arm_range_deg": 156.71161181388436,
-    "arm_peak_velocity_dps": 881.2633535005722,
-    "arm_peak_velocity_time_s": -0.30839522353699067,
-    "left_visibility": 0.9647244683102422,
-    "left_hip_lowest_deg": 177.53272668872745,
-    "left_hip_takeoff_deg": 171.57339886291643,
-    "left_hip_min_deg": 166.4208578260497,
-    "left_knee_lowest_deg": 148.2556266430811,
-    "left_knee_takeoff_deg": 172.81319318248256,
-    "left_knee_min_deg": 143.81179852595338,
-    "left_ankle_lowest_deg": 151.97008956740885,
-    "left_ankle_takeoff_deg": 159.53032939502367,
-    "left_ankle_min_deg": 147.28438616003712,
-    "left_arm_takeoff_deg": -175.9026969758873,
-    "left_arm_min_deg": -179.13122312788155,
-    "left_arm_range_deg": 156.71161181388436,
-    "right_visibility": 0.9475787871557734,
-    "right_hip_lowest_deg": 150.48126113506225,
-    "right_hip_takeoff_deg": 168.82106425442157,
-    "right_hip_min_deg": 137.94187336178877,
-    "right_knee_lowest_deg": 166.45188498786027,
-    "right_knee_takeoff_deg": 175.4333425681608,
-    "right_knee_min_deg": 156.47445952918787,
-    "right_ankle_lowest_deg": 166.43814681179097,
-    "right_ankle_takeoff_deg": 167.13708116367025,
-    "right_ankle_min_deg": 139.17809481607782,
-    "right_arm_takeoff_deg": -207.96415394374736,
-    "right_arm_min_deg": -338.6309744684175,
-    "right_arm_range_deg": 392.7224846185027,
-    "knee_landing_deg": 166.59803732812972,
-    "landing_knee_bend_deg": 6.215155854352844,
-    "approach_travel_body": 0.24815832536778307,
-    "flight_travel_body": 0.005430856218353599,
-    "flight_distance_cm": 0.9775541193036478,
-    "approach_speed_ms": 0.5445359465271896,
-    "side_on_ratio": 0.6072119540933868,
+    "hip_rise_flight_cm": 51.95559669195143,
+    "foot_clearance_cm": 44.18481851337772,
+    "cm_depth_cm": 26.99763120032139,
+    "hip_lowest_deg": 177.53208664672707,
+    "knee_lowest_deg": 148.2575425258643,
+    "ankle_lowest_deg": 151.98638619687438,
+    "trunk_lowest_deg": -15.0650740965677,
+    "knee_min_deg": 143.81157260131647,
+    "hip_takeoff_deg": 171.57577080194307,
+    "knee_takeoff_deg": 172.81339452810053,
+    "ankle_takeoff_deg": 159.52822182460022,
+    "arm_takeoff_deg": -175.90083966548193,
+    "hip_peak_velocity_dps": 98.92001965529334,
+    "hip_peak_velocity_time_s": -0.208221626593172,
+    "hip_rom_deg": -5.956315844784001,
+    "knee_peak_velocity_dps": 210.8972970537634,
+    "knee_peak_velocity_time_s": -0.07467562659314808,
+    "knee_rom_deg": 24.555852002236236,
+    "ankle_peak_velocity_dps": 128.08789156775856,
+    "ankle_peak_velocity_time_s": -0.07467562659314808,
+    "ankle_rom_deg": 7.541835627725845,
+    "hip_share": -0.3202400207382321,
+    "arm_min_deg": -179.1328421835106,
+    "arm_max_deg": -22.421399469747506,
+    "arm_range_deg": 156.7114427137631,
+    "arm_peak_velocity_dps": 881.3538805515345,
+    "arm_peak_velocity_time_s": -0.30838262659318616,
+    "left_visibility": 0.9647717391304348,
+    "left_hip_lowest_deg": 177.53208664672707,
+    "left_hip_takeoff_deg": 171.57577080194307,
+    "left_hip_min_deg": 166.415795611868,
+    "left_knee_lowest_deg": 148.2575425258643,
+    "left_knee_takeoff_deg": 172.81339452810053,
+    "left_knee_min_deg": 143.81157260131647,
+    "left_ankle_lowest_deg": 151.98638619687438,
+    "left_ankle_takeoff_deg": 159.52822182460022,
+    "left_ankle_min_deg": 147.2870064892183,
+    "left_arm_takeoff_deg": -175.90083966548193,
+    "left_arm_min_deg": -179.1328421835106,
+    "left_arm_range_deg": 156.7114427137631,
+    "right_visibility": 0.9476005434782608,
+    "right_hip_lowest_deg": 150.47855271092266,
+    "right_hip_takeoff_deg": 168.81666931545828,
+    "right_hip_min_deg": 137.9314537170523,
+    "right_knee_lowest_deg": 166.45511351400856,
+    "right_knee_takeoff_deg": 175.42845742864972,
+    "right_knee_min_deg": 156.47748450670088,
+    "right_ankle_lowest_deg": 166.43527713229383,
+    "right_ankle_takeoff_deg": 167.1371699140406,
+    "right_ankle_min_deg": 139.18934486658605,
+    "right_arm_takeoff_deg": -207.96413443960066,
+    "right_arm_min_deg": -338.6280153825365,
+    "right_arm_range_deg": 392.7203987144513,
+    "knee_landing_deg": 166.60490847099166,
+    "landing_knee_bend_deg": 6.208486057108871,
+    "approach_travel_body": 0.24815923341110227,
+    "flight_travel_body": 0.005424565660664255,
+    "flight_distance_cm": 0.976421818919566,
+    "approach_speed_ms": 0.5445578783312757,
+    "side_on_ratio": 0.6072135142379577,
     "side_view": 0.0,
-    "profile_index": -0.37623861768463485,
-    "quality_low": 0.0
+    "profile_index": -0.3761756329656123,
+    "quality_low": 0.0,
+    "height_measured": 0.0
   },
   "analysis": {
-    "t_takeoff_abs": 413.642561223537,
-    "t_landing_abs": 414.3104363735612,
+    "t_takeoff_abs": 413.64254862659317,
+    "t_landing_abs": 414.3103852286852,
     "t_window_abs": [
-      412.642561223537,
-      414.3104363735612
+      412.64254862659317,
+      414.3103852286852
     ],
     "side": "left",
     "facing": "left",
-    "px_per_m": 243.2543155325555,
+    "px_per_m": 243.25097084524285,
     "scale_source": "body height",
-    "fit_r2": 0.9663910058503795,
+    "fit_r2": 0.9663870760218695,
     "fit_used": false,
-    "flight_time_cross_s": 0.6678751500242015
+    "flight_time_cross_s": 0.6678366020920521
   },
   "jump": {
     "type": "approach_two",
@@ -315,10 +331,10 @@
       "label": "RSI",
       "value": 1.15,
       "unit": "m/s",
-      "note": "jump height \u00f7 ground contact time",
+      "note": "flight-time height \u00f7 ground contact time",
       "explain": {
         "what": "Reactive strength index: how much height you get per second on the ground. Higher is better; it rises when you jump higher or leave the ground faster.",
-        "how": "48.7 cm \u00f7 425 ms = 1.15 m/s (height from flight time).",
+        "how": "48.7 cm \u00f7 425 ms = 1.15 m/s The index is defined with the height estimated from the flight time, so it can be compared with other systems.",
         "caveat": "Only comparable between jumps of the same type.",
         "pictures": [
           "plant",
@@ -332,6 +348,9 @@
       "value": 0.5,
       "unit": "m/s",
       "note": "before the plant",
+      "careful": [
+        "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected."
+      ],
       "explain": {
         "what": "How fast your hips travelled across the picture in the 0.4 s before you planted for the jump.",
         "how": "Hip travel in the picture, converted with the entered body height and average body proportions.",
@@ -371,6 +390,9 @@
       "value": 1,
       "unit": "cm",
       "note": "takeoff to landing",
+      "careful": [
+        "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected."
+      ],
       "explain": {
         "what": "How far you travelled across the picture while in the air.",
         "how": "Hip position at landing minus hip position at takeoff, converted with the entered body height and average body proportions.",
@@ -448,6 +470,9 @@
       "value": 27,
       "unit": "cm",
       "note": "how far the hips dropped",
+      "careful": [
+        "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected."
+      ],
       "explain": {
         "what": "How far the hips went down before the push, relative to their height just before the dip.",
         "how": "Measured in the picture and converted with the entered body height and average body proportions.",
@@ -491,10 +516,10 @@
       "label": "RSImod",
       "value": null,
       "unit": "m/s",
-      "note": "jump height \u00f7 time to takeoff",
+      "note": "flight-time height \u00f7 time to takeoff",
       "reason": "Approach jump: there is no moment of standing still to start the clock from. Ground contact time is the matching number.",
       "explain": {
-        "what": "Jump height divided by time to takeoff, for jumps from standing."
+        "what": "Height estimated from the flight time, divided by time to takeoff, for jumps from standing."
       }
     }
   ],
@@ -603,13 +628,13 @@
     ]
   },
   "profile": {
-    "index": -0.37623861768463485,
+    "index": -0.3761756329656123,
     "label": "hip and strength driven",
     "parts": [
       {
         "key": "time",
         "label": "Time on the ground",
-        "score": -0.37623861768463485,
+        "score": -0.3761756329656123,
         "text": "ground contact 425 ms"
       }
     ],
@@ -663,7 +688,7 @@
       "file": "key_peak.jpg",
       "t": 0.334,
       "lines": [
-        "48.7 cm (from flight time)"
+        "48.7 cm (calculated from the time in the air, not measured as a distance)"
       ]
     },
     {

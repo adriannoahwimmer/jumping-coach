@@ -12,7 +12,7 @@ GOOD = {
     "jump_height_cm": 32.0, "time_to_takeoff_s": 0.75, "rsi_mod": 0.43, "cm_depth_cm": 28.0,
     "knee_min_deg": 95.0, "knee_takeoff_deg": 174.0, "hip_takeoff_deg": 176.0, "hip_share": 0.52,
     "hip_rom_deg": 95.0, "arm_range_deg": 180.0, "arm_takeoff_deg": 150.0,
-    "arm_peak_velocity_time_s": -0.15, "landing_knee_bend_deg": 5.0, "quality_low": 0.0,
+    "arm_peak_velocity_time_s": -0.15, "landing_knee_bend_deg": 5.0, "quality_low": 0.0, "height_measured": 0.0,
     "side_view": 1.0, "is_standing": 1.0, "is_approach": 0.0, "is_one_foot": 0.0,
 }
 APPROACH = {**GOOD, "is_standing": 0.0, "is_approach": 1.0, "ground_contact_s": 0.32, "rsi": 1.0,
@@ -22,6 +22,8 @@ APPROACH = {**GOOD, "is_standing": 0.0, "is_approach": 1.0, "ground_contact_s": 
 @pytest.mark.parametrize("change,expected", [
     ({}, "solid"),
     ({"landing_knee_bend_deg": 40.0}, "retry_landing"),
+    # Measured at the hand or hips, the landing does not change the height: no reason to repeat.
+    ({"landing_knee_bend_deg": 40.0, "height_measured": 1.0}, "solid"),
     ({"quality_low": 1.0}, "retry_view"),
     ({"arm_range_deg": 50.0}, "arm_swing"),
     ({"arm_takeoff_deg": 40.0}, "arm_swing"),
@@ -73,7 +75,14 @@ def test_result_from_stored_skeleton(tmp_path):
     pose.save(tmp_path / "pose_synthetic.csv")
     result = build_result(tmp_path, load_folder_pose(tmp_path), Settings())
     assert result["status"] == "ok"
-    assert result["headline"]["value"] == pytest.approx(truth["jump_height_cm"], abs=0.7)
+    # A jump from standing without calibration: the height is measured at the hips against the
+    # moment of standing still. The flight-time value is listed as an estimate only.
+    heights = {h["key"]: h for h in result["heights"]}
+    assert result["headline"]["key"] == "hips" and result["headline"]["measured"]
+    assert heights["flight"]["value"] == pytest.approx(truth["jump_height_cm"], abs=0.7)
+    assert result["headline"]["value"] == pytest.approx(result["values"]["hip_rise_cm"], abs=0.06)
+    assert 0.0 < result["headline"]["value"] - heights["flight"]["value"] < 15.0     # the stretch onto the toes
+    assert heights["reach"]["value"] is None and "No athlete" in heights["reach"]["reason"]
     assert result["tip"]["id"] == "arm_swing"
     assert result["events"]["takeoff"] == 0
     assert result["events"]["landing"] == pytest.approx(truth["flight_time"], abs=0.01)
@@ -117,8 +126,92 @@ def test_high_speed_stream_refines_the_height(tmp_path):
 
     result = build_result(tmp_path, load_folder_pose(tmp_path), Settings())
     assert result["streams"]["analysis"] == "color" and result["streams"]["flight"] == "mono"
-    assert result["headline"]["value"] == pytest.approx(truth["jump_height_cm"], abs=0.8)
-    assert "high-speed" in result["headline"]["note"]
+    flight = next(h for h in result["heights"] if h["key"] == "flight")
+    assert flight["value"] == pytest.approx(truth["jump_height_cm"], abs=0.8)
+    assert "high-speed" in flight["explain"]["how"]
     assert result["cross_check"]["stream"] == "color"
     assert not any(f["key"] == "fps" for f in result["quality"]["flags"])
     assert np.isfinite(result["values"]["rsi_mod"])
+
+
+def test_confidence_counts_only_warnings_about_the_shown_height(tmp_path):
+    """A warning about another number (here: the landing, which only matters for the flight
+    time) is shown with that number and does not lower the confidence of a measured height."""
+    pose, _ = make_jump(JumpSpec())
+    pose.save(tmp_path / "pose_synthetic.csv")
+    result = build_result(tmp_path, load_folder_pose(tmp_path), Settings())
+    quality = result["quality"]
+    assert result["headline"]["key"] == "hips" and quality["confidence"] == "high" and quality["reasons"] == []
+    assert all(f["about"] and f["topic"] for f in quality["flags"])
+    # The same jump with warnings that only concern the flight time keeps its confidence ...
+    from app.analysis import video_metrics as vm
+    from app import pipeline
+
+    real = pipeline.analyse_pose
+
+    def with_flight_warnings(*args, **kwargs):
+        va = real(*args, **kwargs)
+        va.flags.append(vm.flag("fit", "warning", "test: flight not clean", "flight"))
+        va.flags.append(vm.flag("bent_landing", "warning", "test: bent landing", "flight"))
+        return va
+
+    pipeline.analyse_pose = with_flight_warnings
+    try:
+        noisy = build_result(tmp_path, load_folder_pose(tmp_path), Settings())
+    finally:
+        pipeline.analyse_pose = real
+    assert noisy["quality"]["confidence"] == "high" and noisy["values"]["quality_low"] == 0.0
+    flight_tile = next(m for m in noisy["metrics"] if m["key"] == "flight_time")
+    assert len(flight_tile["careful"]) == 2                      # ... and the flight time carries them
+    assert "careful" not in next(m for m in noisy["metrics"] if m["key"] == "knee_min")
+
+
+def test_two_phases_calibration_then_jump(tmp_path):
+    """Phase 1: a clip with only the standing reach is the calibration. Phase 2: a later jump,
+    at another distance from the camera, is measured at the hand against it."""
+    from app.analysis.pose import PoseSeries
+    from app.pipeline import write_meta
+
+    first, truth = make_jump(JumpSpec(fps=30.0, reach_before=1.5))
+    keep = first.t < truth["t_reach_end"] + 1.2
+    standing = PoseSeries("color", first.width, first.height, first.t[keep], first.xy[keep], first.z[keep],
+                          first.vis[keep], first.valid[keep])
+    athlete = {"id": "a", "label": "A", "body_height_m": truth["body_height_m"], "body_mass_kg": 80.0, "reach": None}
+    cal_dir = tmp_path / "calibration"
+    cal_dir.mkdir()
+    standing.save(cal_dir / "pose_color.csv")
+    write_meta(cal_dir, {"trigger": "reach", "athlete": athlete})
+    cal = build_result(cal_dir, load_folder_pose(cal_dir), Settings(), keyframes=False)
+    assert cal["status"] == "reach"
+    assert cal["headline"]["value"] == pytest.approx(truth["standing_reach_cm"], abs=1.0)
+    assert 0.45 * 100 * truth["body_height_m"] < cal["calibration"]["hip_standing_cm"] < 0.62 * 100 * truth["body_height_m"]
+    assert cal["calibration"]["headroom_cm"] > 0
+    calibration = cal["reach"]["calibration"]
+
+    later, truth2 = make_jump(JumpSpec(fps=30.0, px_per_m=230.0, flight_time=0.56))
+    later.stream = "color"
+    jump_dir = tmp_path / "jump"
+    jump_dir.mkdir()
+    later.save(jump_dir / "pose_color.csv")
+    write_meta(jump_dir, {"trigger": "button", "athlete": {**athlete, "reach": calibration}})
+    result = build_result(jump_dir, load_folder_pose(jump_dir), Settings(), keyframes=False)
+    heights = {h["key"]: h for h in result["heights"]}
+    assert result["headline"]["key"] == "reach" and result["headline"]["label"] == "Jump height"
+    assert result["headline"]["value"] == pytest.approx(truth2["jump_reach_cm"] - truth["standing_reach_cm"], abs=2.5)
+    assert result["values"]["height_measured"] == 1.0
+    # The hips are measured against the same calibration and tell the same story.
+    assert heights["hips"]["value"] == pytest.approx(result["headline"]["value"], abs=6.0)
+    assert heights["flight"]["value"] < result["headline"]["value"]            # the estimate leaves out the toe stretch
+    assert "profile" in result["headline"]["note"]
+
+    # A calibration clip in which nobody reaches up says what was missing.
+    plain, _ = make_jump(JumpSpec(fps=30.0))
+    still = plain.t < plain.t[0] + 1.2
+    nothing = PoseSeries("color", plain.width, plain.height, plain.t[still], plain.xy[still], plain.z[still],
+                         plain.vis[still], plain.valid[still])
+    miss_dir = tmp_path / "missed"
+    miss_dir.mkdir()
+    nothing.save(miss_dir / "pose_color.csv")
+    write_meta(miss_dir, {"trigger": "reach", "athlete": athlete})
+    missed = build_result(miss_dir, load_folder_pose(miss_dir), Settings(), keyframes=False)
+    assert missed["status"] == "no_jump" and "No standing reach was found" in missed["message"]

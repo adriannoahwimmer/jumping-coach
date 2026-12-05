@@ -54,7 +54,7 @@ def _summary(folder: Path) -> dict:
         "jump_label": (result.get("jump") or {}).get("label"),
         # A few numbers per jump, for the history of an athlete.
         "numbers": {key: _rounded((result.get("values") or {}).get(key))
-                    for key in ("jump_height_cm", "reach_jump_cm", "ground_contact_s", "rsi", "time_to_takeoff_s",
+                    for key in ("jump_height_cm", "reach_jump_cm", "hip_rise_cm", "ground_contact_s", "rsi", "time_to_takeoff_s",
                                 "rsi_mod", "flight_time_s", "profile_index")},
     }
 

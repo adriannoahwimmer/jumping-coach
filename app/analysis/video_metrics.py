@@ -21,6 +21,7 @@ from app.analysis.pose import IDX, PoseSeries
 from app.analysis.video_events import G, SHOULDER_TO_ANKLE, JumpEvents, detect_jump, hip_y, lowest_foot_y
 
 ASSUMED_BODY_HEIGHT_M = 1.75
+HEADROOM_WANTED_CM = 90.0  # picture wanted above the standing hand, so that a high jump stays visible
 SIDE_SEEN = 0.6            # mean visibility above which a body side counts as "seen", not guessed
 OTHER = {"left": "right", "right": "left"}
 
@@ -38,7 +39,8 @@ class VideoAnalysis:
     sides: dict[str, AngleSeries] = field(default_factory=dict)   # both body sides
     phases: JumpPhases | None = None
     values: dict[str, float] = field(default_factory=dict)   # every metric as a plain number
-    flags: list[dict] = field(default_factory=list)          # {"key", "level", "text"}
+    flags: list[dict] = field(default_factory=list)          # {"key", "level", "text", "about"}
+    notes: dict[str, str] = field(default_factory=dict)      # short texts about how something was measured
     px_per_m: float = float("nan")
     scale_source: str = ""           # "standing reach", "profile", "body height", "gravity" or "assumed"
     hip_height_cm: np.ndarray | None = None                  # hip above standing height
@@ -53,6 +55,15 @@ class VideoAnalysis:
         if any(f["level"] == "critical" for f in self.flags) or warnings >= 2:
             return "low"
         return "medium" if warnings == 1 else "high"
+
+
+def flag(key: str, level: str, text: str, *about: str) -> dict:
+    """A remark about the measurement. `about` names the numbers it concerns:
+    "reach" (height at the hand), "hips" (height at the hips), "flight" (flight time and the
+    height estimated from it), "contact" (ground contact), "distances" (approach speed,
+    horizontal distance, dip depth), "angles" (joint angles, arm swing) or "all".
+    A remark only lowers the confidence of the numbers it is about."""
+    return {"key": key, "level": level, "text": text, "about": list(about)}
 
 
 def _window(t: np.ndarray, t0: float, t1: float) -> np.ndarray:
@@ -147,11 +158,20 @@ def _reach_only(pose: PoseSeries, side: str, stance: dict, body_height_m: float 
         return va
     va.px_per_m, va.scale_source = scale["px_per_m"], "standing reach"
     va.values = {"standing_reach_cm": scale["standing_reach_cm"], "reach_ratio": stance["reach_ratio"],
-                 "seg_ratio": stance["seg_ratio"]}
+                 "seg_ratio": stance["seg_ratio"],
+                 "hip_standing_cm": 100.0 * stance["hip_px"] / scale["px_per_m"],
+                 # How far the hand can rise before it leaves the picture, at this distance from the camera.
+                 "headroom_cm": 100.0 * stance["hand_y"] / scale["px_per_m"]}
     va.message = "Standing reach measured."
     if stance["tiptoe"]:
-        va.flags.append({"key": "tiptoe", "level": "warning",
-                         "text": "The heels were off the floor. Stand flat for the standing reach."})
+        va.flags.append(flag("tiptoe", "warning", "The heels looked lifted. Stand flat on both feet for the standing "
+                             "reach, otherwise every jump height comes out too low. Measure again if you were on your toes.",
+                             "reach"))
+    if va.values["headroom_cm"] < HEADROOM_WANTED_CM:
+        va.flags.append(flag("headroom", "warning",
+                             f"Only {va.values['headroom_cm']:.0f} cm of picture are left above the hand. A higher jump "
+                             "takes the hand out of the picture and cannot be measured. Move the camera back or turn it "
+                             "upright (Rotate 90°).", "reach"))
     return va
 
 
@@ -244,13 +264,26 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
         # Hip level when standing upright: measured standing (best), or just before a standing jump.
         if standing is not None and np.isfinite(standing["hip_px"]):
             standing_hip = ev.ground_y - standing["hip_px"]
+            va.notes["hip_standing"] = ("the standing reach in this clip" if standing["source"] == "this clip"
+                                        else "the standing reach stored in the profile")
         elif not approach and np.isfinite(ev.standing_hip_y):
             standing_hip = ev.standing_hip_y
+            va.notes["hip_standing"] = "the moment of standing still just before the dip"
         else:
             standing_hip = float("nan")
         if np.isfinite(standing_hip):
-            levels["standing_hip_y"] = standing_hip
-            v["hip_rise_cm"] = 100.0 * (standing_hip - hip_peak) / scale
+            rise = 100.0 * (standing_hip - hip_peak) / scale
+            # At takeoff the hips are already higher than when standing flat (stretched onto the
+            # toes), so the rise above standing cannot be smaller than the rise after takeoff.
+            # If it is, that "standing" level was not the athlete standing upright.
+            if rise >= max(3.0, v.get("hip_rise_flight_cm", 0.0) - 3.0):
+                levels["standing_hip_y"] = standing_hip
+                v["hip_rise_cm"] = rise
+                v["hip_standing_cm"] = 100.0 * (ev.ground_y - standing_hip) / scale
+                v["hip_peak_cm"] = 100.0 * (ev.ground_y - hip_peak) / scale
+            else:
+                flags.append(flag("hips_unclear", "info", "The height at the hips is not shown: the athlete was not "
+                                  "standing upright at the moment taken as standing.", "hips"))
     middle = _window(t, ev.t_takeoff + T / 3, ev.t_landing - T / 3)
     if len(middle) and np.isfinite(feet_s[middle]).any():
         # Middle third of the flight (within 3 % of the top of a parabola): one stray
@@ -272,17 +305,15 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
             v["jump_reach_cm"] = reach["jump_reach_cm"]
             v["reach_jump_cm"] = reach["gain_cm"]
             if reach["gain_cm"] < v["jump_height_cm"] - 3.0:
-                flags.append({"key": "reach_low", "level": "info",
-                              "text": "The hand rose less than the body did: the arm was probably not fully "
-                                      "stretched at the top, or the standing reach was taken on tiptoes."})
+                flags.append(flag("reach_low", "warning", "The hand rose less than the body did: the arm was probably "
+                                  "not fully stretched at the top, or the standing reach was taken on tiptoes.", "reach"))
         elif reach["cut_off"]:
-            flags.append({"key": "hand_cut_off", "level": "info",
-                          "text": "The hand left the picture at the top, so the reach height could not be measured. "
-                                  "Move the camera back or tilt it up."})
+            flags.append(flag("hand_cut_off", "info", "The hand left the picture at the top, so the height at the hand "
+                              "could not be measured. Move the camera back or turn it upright (Rotate 90°).", "reach"))
         va.reach = reach
     if stance is not None and stance["tiptoe"]:
-        flags.append({"key": "tiptoe", "level": "info",
-                      "text": "The heels were off the floor during the standing reach. Stand flat for it."})
+        flags.append(flag("tiptoe", "warning", "The heels looked lifted during the standing reach. Stand flat on both "
+                          "feet for it, otherwise the jump height comes out too low.", "reach"))
 
     # ---- countermovement ----
     if np.isfinite(ev.standing_hip_y):
@@ -360,52 +391,53 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
     if approach and np.isfinite(phases.approach_speed_body):
         v["approach_speed_ms"] = phases.approach_speed_body * ev.body_px / scale
 
-    # ---- quality flags ----
+    # ---- remarks on the measurement: each one names the numbers it is about ----
     if not ev.fit_used:
-        flags.append({"key": "fit", "level": "warning",
-                      "text": "The flight could not be fitted cleanly (legs tucked or feet hidden), "
-                              "so the jump height from flight time is a rougher estimate."})
+        flags.append(flag("fit", "warning", "The flight of the feet did not follow a clean curve (legs pulled up or feet "
+                          "hidden), so the flight time, and the height estimated from it, is rougher.", "flight"))
     move = _window(t, dip_start - 0.2, ev.t_landing + 0.2)
     if len(move) and pose.valid[move].mean() < 0.9:
-        flags.append({"key": "lost", "level": "warning",
-                      "text": "The skeleton was lost during part of the jump."})
+        flags.append(flag("lost", "warning", "The skeleton was lost during part of the jump.", "all"))
     if np.isfinite(v["landing_knee_bend_deg"]) and v["landing_knee_bend_deg"] > 25:
-        flags.append({"key": "bent_landing", "level": "warning",
-                      "text": "Landed with bent knees: the flight-time method then overestimates the height."})
+        flags.append(flag("bent_landing", "warning", "Landed with bent knees: that keeps you in the air longer, so the "
+                          "height estimated from the flight time is too large.", "flight"))
     shoulders = np.abs(pose.point("left_shoulder")[:, 0] - pose.point("right_shoulder")[:, 0])
     torso = np.linalg.norm(pose.point(f"{side}_shoulder") - pose.point(f"{side}_hip"), axis=1)
     ratio = np.nanmedian(shoulders[move] / torso[move]) if len(move) else float("nan")
     v["side_on_ratio"] = float(ratio)
     v["side_view"] = 0.0 if (np.isfinite(ratio) and ratio > 0.45) else 1.0
     if v["side_view"] < 0.5:
-        flags.append({"key": "not_side_on", "level": "info",
-                      "text": "Filmed from the front or at an angle: heights and timing are measured as usual, "
-                              "but joint angles are not reliable. Film from the side for technique tips."})
+        flags.append(flag("not_side_on", "info", "Filmed from the front or at an angle: heights and timing are measured "
+                          "as usual, but joint angles are not reliable. Film from the side for technique tips.", "angles"))
     if abs(phases.depth_change) > DEPTH_CHANGE:
-        flags.append({"key": "toward_camera", "level": "warning",
-                      "text": "The athlete moved towards or away from the camera before the jump, so distances "
-                              "in centimetres are less exact. Run in across the picture instead."})
+        flags.append(flag("toward_camera", "warning", "The athlete came towards the camera (or moved away) during the "
+                          "approach. Approach speed and horizontal distance only see movement across the picture and "
+                          "are less exact here. The jump height is not affected.", "distances"))
     if len(flight):
         margin = 0.01
-        pts = pose.xy[flight][:, :, :]
+        pts = pose.xy[flight]
         outside = ((pts[:, :, 0] < margin * pose.width) | (pts[:, :, 0] > (1 - margin) * pose.width)
                    | (pts[:, :, 1] < margin * pose.height) | (pts[:, :, 1] > (1 - margin) * pose.height))
-        if np.nanmean(outside.any(axis=1)) > 0.2:
-            flags.append({"key": "out_of_frame", "level": "warning",
-                          "text": "Hands or feet left the picture during the jump."})
+
+        def left_picture(*parts: str) -> bool:
+            idx = [IDX[f"{s}_{part}"] for s in ("left", "right") for part in parts]
+            return bool(np.nanmean(outside[:, idx].any(axis=1)) > 0.2)
+
+        if left_picture("ankle", "heel", "foot_index"):
+            flags.append(flag("out_of_frame", "warning", "The feet left the picture during the flight, so takeoff and "
+                              "landing are timed less exactly.", "flight", "contact"))
+        if left_picture("wrist", "index", "pinky", "thumb") and not (va.reach and va.reach.get("usable")):
+            flags.append(flag("hands_out", "info", "A hand left the picture during the flight.", "reach"))
     if phases.takeoff_feet == "unknown":
-        flags.append({"key": "feet_unclear", "level": "info",
-                      "text": "The feet could not be followed cleanly before takeoff, so the takeoff foot "
-                              "and the ground contact time are missing."})
+        flags.append(flag("feet_unclear", "info", "The feet could not be followed cleanly before takeoff, so the takeoff "
+                          "foot and the ground contact time are missing.", "contact"))
     if source == "assumed":
-        flags.append({"key": "scale", "level": "info",
-                      "text": "Distances in cm use an assumed body height of 1.75 m. Enter the athlete's height "
-                              "for better values."})
+        flags.append(flag("scale", "warning", "No body height is known for this jump, so centimetres use an assumed "
+                          "height of 1.75 m. Choose the athlete to get real values.", "reach", "hips", "distances"))
     if pose.fps < 50:
         step_cm = 100.0 * G * T / 4.0 / pose.fps   # effect of one frame of timing error
-        flags.append({"key": "fps", "level": "info",
-                      "text": f"Measured at {pose.fps:.0f} pictures per second: one picture of timing error "
-                              f"is about {step_cm:.1f} cm of height."})
+        flags.append(flag("fps", "info", f"Flight time measured at {pose.fps:.0f} pictures per second: one picture of "
+                          f"timing error is about {step_cm:.1f} cm in the height estimated from it.", "flight"))
     va.profile = jumper_profile(v)
     if va.profile is not None:
         v["profile_index"] = va.profile["index"]

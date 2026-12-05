@@ -58,14 +58,23 @@ def spoken_parts(result: dict) -> list[str]:
     headline = result.get("headline") or {}
     value = headline.get("value")
     if status == "ok" and value is not None:
-        first = (f"{_cm(value)} above your standing reach." if headline.get("key") == "reach" else f"{_cm(value)}.")
+        kind = headline.get("key")
+        first = (f"{_cm(value)} above your standing reach." if kind == "reach" else
+                 f"Your hips rose {_cm(value)} above standing." if kind == "hips" else
+                 f"About {_cm(value)}, estimated from your time in the air.")
         tip = (result.get("tip") or {}).get("text")
         return [first] + ([tip] if tip else [])
     if status == "reach":
-        return [f"Standing reach, {_cm(value)}. Saved to your profile."] if value is not None else \
-               ["I need your body height before I can measure the standing reach."]
+        if value is None:
+            return ["I need your body height before I can measure the standing reach."]
+        low = (result.get("calibration") or {}).get("headroom_cm")
+        return [f"Standing reach, {_cm(value)}. Calibration saved."] + (
+            ["Careful: there is little room above your hand in the picture. Move the camera back."]
+            if low is not None and low < 90 else ["Now jump and reach up with one hand."])
     if status == "no_person":
         return ["I could not see you. Keep your whole body in the picture."]
+    if "standing reach" in (result.get("message") or ""):
+        return ["I could not see a standing reach. Stand still with one hand stretched up."]
     return ["I could not find a jump in that clip. Try again."]
 
 

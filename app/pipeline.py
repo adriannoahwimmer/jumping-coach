@@ -24,6 +24,7 @@ import numpy as np
 from app.analysis.overlay import contact_sheet, draw_skeleton, put_label, to_bgr
 from app.analysis.pose import IDX, PoseSeries
 from app.analysis.video_events import G, measure_flight
+from app.analysis.video_metrics import flag  # noqa: F401  (used below)
 from app.analysis.video_metrics import VideoAnalysis, analyse_pose
 from app.coaching.rules import choose_tip
 from app.ingest.clip_recorder import write_mp4
@@ -432,6 +433,10 @@ def _ms(seconds) -> str:
 
 
 FEET_TEXT = {"both": "both feet", "left": "left foot", "right": "right foot", "unknown": "takeoff foot unclear"}
+ABOUT_LABEL = {"reach": "Height at the hand", "hips": "Height at the hips", "flight": "Flight time",
+               "contact": "Ground contact", "distances": "Distances", "angles": "Joint angles", "all": "Whole jump"}
+HEIGHT_NAME = {"reach": "the jump height at the hand", "hips": "the jump height at the hips",
+               "flight": "the jump height estimated from the flight time"}
 SCALE_TEXT = {
     "standing reach": "the athlete measured standing in this clip",
     "profile": "the standing measurement stored in the athlete's profile",
@@ -449,27 +454,53 @@ def _calibration_of(stance: dict, standing_reach_cm: float | None) -> dict:
 
 
 def _reach_result(folder: Path, result: dict, va: VideoAnalysis, poses: dict, display: str, keyframes: bool) -> dict:
-    """Result of a clip that holds a standing reach but no jump."""
+    """Result of a calibration clip: the athlete standing with one hand stretched up, no jump."""
     stance = va.stance
-    cm = va.values.get("standing_reach_cm")
-    result["headline"] = {"key": "standing_reach", "label": "Standing reach", "sub": "hand above the floor",
-                          "value": _num(cm, 1), "unit": "cm",
-                          "note": "Measured at the knuckles; a fingertip measurement is about 9 cm more."}
-    result["quality"] = {"confidence": va.confidence, "flags": va.flags}
+    v = va.values
+    cm = v.get("standing_reach_cm")
+    hip_cm, headroom = v.get("hip_standing_cm"), v.get("headroom_cm")
+    flags = list(va.flags)
+    for f in flags:
+        f["topic"] = ABOUT_LABEL.get(f["about"][0], "") if f.get("about") else ""
+        f["counts"] = f["level"] != "info"
+    result["headline"] = {
+        "key": "standing_reach", "label": "Standing reach", "sub": "hand above the floor, standing flat",
+        "value": _num(cm, 1), "unit": "cm", "measured": True,
+        "note": "Followed at the knuckles; a fingertip measurement is about 9 cm more. Jump heights are not affected.",
+        "explain": {
+            "what": "How high your hand is when you stand flat on both feet and stretch one arm up. Every jump is "
+                    "compared with this: jump height = hand at the top of the jump minus this standing reach.",
+            "how": "Measured against your own body: in the picture the hand is "
+                   f"{stance['reach_ratio']:.2f} times as high as your eyes, and the eyes are at 93.6 % of the entered "
+                   "body height (a standard body proportion). The same picture also gives the height of your hips "
+                   "when standing.",
+            "caveat": "Stand still, heels on the floor, arm fully stretched. If the entered body height is wrong, "
+                      "all centimetres are wrong by the same share.",
+            "pictures": ["reach"],
+        } if cm else None,
+    }
+    result["calibration"] = {"standing_reach_cm": _num(cm, 1), "hip_standing_cm": _num(hip_cm, 1),
+                             "headroom_cm": _num(headroom), "hand": stance.get("hand"),
+                             "held_s": round(stance["t1"] - stance["t0"], 2)}
+    result["quality"] = {"confidence": va.confidence, "of": "the standing reach",
+                         "reasons": [f["text"] for f in flags if f["counts"]], "flags": flags}
     result["reach"] = {"source": "this clip", "standing_reach_cm": _num(cm, 1), "calibration": _calibration_of(stance, cm)}
     result["events"] = {"reach": 0.0}
     if keyframes and display in poses and poses[display].stream == va.stream:
         pose = poses[display]
         box = _crop_box(pose, stance["t0"], stance["t1"], extra_y=(stance["ground_y"], stance["hand_y"]))
         label = "standing reach" + (f" {cm:.0f} cm" if cm else "")
+        hip_y = stance["ground_y"] - stance["hip_px"]
 
         def draw(image, b):
             draw_levels(image, [(stance["ground_y"], "floor", C_FLOOR, "left"),
+                                (hip_y, "hips standing" + (f" {hip_cm:.0f} cm" if hip_cm else ""), C_HIPS, "left"),
                                 (stance["hand_y"], label, C_HAND, "right")], b)
 
         result["keyframes"] = render_keyframes(folder, pose, [
             {"key": "reach", "name": "Standing reach", "time": stance["t_best"], "t_rel": 0.0,
-             "lines": [f"Hand {cm:.0f} cm above the floor" if cm else "Enter the body height for centimetres"],
+             "lines": [f"Hand {cm:.0f} cm above the floor" if cm else "Enter the body height for centimetres",
+                       f"Hips {hip_cm:.0f} cm above the floor" if hip_cm else ""],
              "box": box, "draw": draw}], va.side, va.facing, box)
     (folder / "result.json").write_text(json.dumps(_clean(result), indent=2), encoding="utf-8")
     return result
@@ -517,6 +548,9 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
     if va.status == "reach":
         return _reach_result(folder, result, va, poses, display, keyframes)
     if not ok:
+        if meta.get("trigger") == "reach" and va.status != "no_person":
+            result["message"] = ("No standing reach was found in this clip. Stand still for two seconds, flat on both "
+                                 "feet, with one hand stretched up, and keep the whole body and the hand in the picture.")
         (folder / "result.json").write_text(json.dumps(_clean(result), indent=2), encoding="utf-8")
         return result
 
@@ -533,9 +567,8 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
                      "jump_height_cm": _num(other.values["jump_height_cm"], 1),
                      "flight_time_ms": _num(1000 * other.values["flight_time_s"])}
             if abs(other.values["jump_height_cm"] - v["jump_height_cm"]) > max(3.0, 0.15 * v["jump_height_cm"]):
-                flags.append({"key": "cameras_disagree", "level": "warning",
-                              "text": f"The two cameras disagree on the jump height "
-                                      f"({v['jump_height_cm']:.1f} cm vs {other.values['jump_height_cm']:.1f} cm)."})
+                flags.append(flag("cameras_disagree", "warning", "The two cameras disagree on the flight time (as height: "
+                                  f"{v['jump_height_cm']:.1f} cm vs {other.values['jump_height_cm']:.1f} cm).", "flight"))
             break
 
     # Flight time from the high-speed stream, which was only analysed around the flight.
@@ -545,16 +578,14 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
             continue
         flight = measure_flight(poses[name], va.side)
         if not flight.found:
-            flags.append({"key": "high_speed", "level": "info",
-                          "text": "The high-speed camera could not confirm the flight time ("
-                                  + flight.reason + ")."})
+            flags.append(flag("high_speed", "info", "The high-speed camera could not confirm the flight time ("
+                              + flight.reason + ").", "flight"))
             break
         fast_height = 100.0 * G * flight.flight_time ** 2 / 8.0
         slow_height = v["jump_height_cm"]
         if abs(fast_height - slow_height) > max(3.0, 0.15 * slow_height):
-            flags.append({"key": "cameras_disagree", "level": "warning",
-                          "text": f"The two cameras disagree on the jump height "
-                                  f"({slow_height:.1f} cm vs {fast_height:.1f} cm)."})
+            flags.append(flag("cameras_disagree", "warning", "The two cameras disagree on the flight time (as height: "
+                              f"{slow_height:.1f} cm vs {fast_height:.1f} cm).", "flight"))
         if flight.fit_used or not ev.fit_used:
             # The high-speed measurement becomes the flight-time height; the colour one the cross-check.
             cross = {"stream": chosen, "label": STREAM_LABEL.get(chosen, chosen),
@@ -572,62 +603,76 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
                      "jump_height_cm": _num(fast_height, 1), "flight_time_ms": _num(1000 * flight.flight_time)}
         break
 
-    warnings = sum(1 for f in flags if f["level"] == "warning")
-    confidence = "low" if warnings >= 2 else "medium" if warnings == 1 else "high"
-    v["quality_low"] = 1.0 if confidence == "low" else 0.0
-
     T = v["flight_time_s"]
     reach = va.reach if (va.reach and va.reach.get("usable")) else None
     camera_text = (f"the {STREAM_LABEL.get(measured_with, measured_with)} at {measured_fps:.0f} pictures per second")
     scale_text = SCALE_TEXT.get(va.scale_source, va.scale_source)
     rel = lambda x: None if x is None or not math.isfinite(x) else round(float(x - t_ref), 3)   # noqa: E731
 
-    # ---- the heights ----
-    flight_explain = {
-        "what": "How far your body rises after your feet leave the ground. No distance is measured for this, "
-                "only time: whatever goes up for half the flight comes down for the other half.",
-        "how": f"Flight time {1000 * T:.0f} ms → 9.81 × {T:.3f}² ÷ 8 = {v['jump_height_cm']:.1f} cm. "
-               f"Takeoff and landing are the moments both feet leave and touch the floor line, timed with {camera_text}.",
-        "caveat": "Landing with bent knees makes the flight longer and this number too large.",
-        "span": [0.0, round(T, 3)], "pictures": ["takeoff", "peak", "landing"],
-    }
-    heights = [{"key": "flight", "label": "From flight time", "value": _num(v["jump_height_cm"], 1), "unit": "cm",
-                "text": "rise of the body after takeoff", "explain": flight_explain}]
+    # ---- the jump height ----
+    # Measured at the hand against the standing reach when possible. Otherwise measured at the
+    # hips against standing upright. Only when neither exists: estimated from the flight time,
+    # and shown as an estimate, because no distance is measured for it.
+    no_reach = None if reach else (
+        "the hand left the picture at the top: move the camera back or turn it upright" if va.reach and va.reach["cut_off"] else
+        "no hand was raised above the head in this jump" if va.reach else
+        "this athlete has no standing reach yet: do the calibration first" if body_height else
+        "no athlete with a body height was chosen for this jump")
+    heights = []
     if reach:
-        heights.insert(0, {
-            "key": "reach", "label": "Reach height (hand)", "value": _num(reach["gain_cm"], 1), "unit": "cm",
-            "text": "jump reach minus standing reach",
+        heights.append({
+            "key": "reach", "label": "At the hand", "value": _num(reach["gain_cm"], 1), "unit": "cm",
+            "text": "hand above your standing reach",
             "explain": {
-                "what": "How much higher your hand gets in the jump than when you stand and reach up. "
-                        "This is the number a Vertec or a mark on the wall gives.",
+                "what": "How much higher your hand gets in the jump than when you stand flat and reach up. "
+                        "It is measured as a distance in the picture, like a mark on the wall or a Vertec.",
                 "how": f"Hand at the top {reach['jump_reach_cm']:.0f} cm above the floor, standing reach "
-                       f"{reach['standing_reach_cm']:.0f} cm → {reach['gain_cm']:.1f} cm. Both are measured in the picture "
-                       f"and converted with {scale_text}.",
-                "caveat": f"About ±{reach['accuracy_cm']:.0f} cm. The hand is tracked at the knuckles, so both heights are "
-                          "about 9 cm below a fingertip measurement; the difference is not affected. It is larger than "
-                          "the flight-time height because you stand flat for the standing reach but leave the ground stretched.",
+                       f"{reach['standing_reach_cm']:.0f} cm → {reach['gain_cm']:.1f} cm. Pixels become centimetres through "
+                       f"{scale_text}.",
+                "caveat": f"About ±{reach['accuracy_cm']:.0f} cm. The hand is followed at the knuckles, so both heights are "
+                          "about 9 cm below a fingertip measurement; their difference is not affected. Stretch the arm "
+                          "fully at the top, as in the standing reach.",
                 "span": [rel(reach["t"]), rel(reach["t"])], "pictures": (["reach"] if va.stance else []) + ["peak"],
             }})
-    else:
-        why = ("The hand left the picture at the top." if va.reach and va.reach["cut_off"] else
-               "The hand was not raised above the head in this jump." if va.reach else
-               "No standing reach yet: stand still and stretch one hand up before the jump, or measure it once for the profile."
-               if body_height else "Enter the athlete's body height first.")
-        heights.append({"key": "reach", "label": "Reach height (hand)", "value": None, "unit": "cm",
-                        "text": "jump reach minus standing reach", "reason": why})
     if "hip_rise_cm" in v:
-        heights.append({"key": "hips", "label": "Hips above standing", "value": _num(v["hip_rise_cm"], 1), "unit": "cm",
-                        "text": "hip height at the top minus hip height standing upright",
-                        "explain": {"what": "How much higher your hips are at the top of the jump than when you stand upright. "
-                                            "It includes the stretch onto your toes before takeoff, so it is larger than the "
-                                            "flight-time height. The dip before the jump does not count.",
-                                    "how": f"Measured in the picture and converted with {scale_text}.",
-                                    "pictures": ["peak"]}})
+        heights.append({
+            "key": "hips", "label": "At the hips", "value": _num(v["hip_rise_cm"], 1), "unit": "cm",
+            "text": "hips above standing upright",
+            "explain": {
+                "what": "How much higher your hips are at the top of the jump than when you stand upright. It is measured "
+                        "as a distance in the picture. The dip before the jump does not count.",
+                "how": f"Hips {v['hip_standing_cm']:.0f} cm above the floor when standing (from "
+                       f"{va.notes.get('hip_standing', 'standing upright')}), {v['hip_peak_cm']:.0f} cm at the top → "
+                       f"{v['hip_rise_cm']:.1f} cm. Pixels become centimetres through {scale_text}.",
+                "caveat": "The hip point is the model's estimate of the hip joints under the clothes; pulling the knees up "
+                          "tilts the pelvis and can shift it by a few centimetres.",
+                "pictures": (["reach"] if va.stance else []) + ["peak"],
+            }})
+    heights.append({
+        "key": "flight", "label": "Estimated from flight time", "value": _num(v["jump_height_cm"], 1), "unit": "cm",
+        "text": "calculated from the time in the air, not measured as a distance",
+        "explain": {
+            "what": "No distance is measured here. Once the feet have left the ground only gravity acts, so the time "
+                    "in the air fixes how far the body went up: it rises for half of that time and falls for the other "
+                    "half, and a falling body covers ½ × 9.81 m/s² × time². Jump mats work the same way.",
+            "how": f"In the air for {1000 * T:.0f} ms, so falling for {500 * T:.0f} ms: ½ × 9.81 × {T / 2:.3f}² = "
+                   f"{v['jump_height_cm']:.1f} cm. Takeoff and landing are the moments the feet leave and touch the floor "
+                   f"line, timed with {camera_text}.",
+            "caveat": "This is the rise after the feet leave the ground, so it leaves out the stretch onto the toes and is "
+                      "smaller than the height at the hand or hips. It is only right if you land as stretched as you took "
+                      "off: pulled-up legs or bent knees keep you in the air longer and make it too large.",
+            "span": [0.0, round(T, 3)], "pictures": ["takeoff", "peak", "landing"],
+        }})
+    if not reach:
+        heights.append({"key": "reach", "label": "At the hand", "value": None, "unit": "cm",
+                        "text": "hand above your standing reach",
+                        "reason": no_reach[:1].upper() + no_reach[1:] + "."})
     if "hip_rise_flight_cm" in v:
         heights.append({"key": "hips_flight", "label": "Hips after takeoff", "value": _num(v["hip_rise_flight_cm"], 1),
                         "unit": "cm", "text": "hip height at the top minus hip height at takeoff",
-                        "explain": {"what": "The same rise the flight time gives, but measured as a distance in the picture. "
-                                            "The two should agree within a few centimetres; that is the cross-check.",
+                        "explain": {"what": "The rise the flight time stands for, but measured as a distance in the picture. "
+                                            "It checks the flight-time estimate: the two should agree within a few "
+                                            "centimetres. If the estimate is clearly larger, the legs were pulled up.",
                                     "how": f"Measured in the picture and converted with {scale_text}.",
                                     "pictures": ["takeoff", "peak"]}})
     if "foot_clearance_cm" in v and ev.fit_used:
@@ -639,16 +684,36 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
                                     "pictures": ["peak"]}})
     if cross:
         heights.append({"key": "cross", "label": f"Flight time, {cross['label']}", "value": cross["jump_height_cm"],
-                        "unit": "cm", "text": "second camera, same method"})
+                        "unit": "cm", "text": "second camera, same estimate"})
     main = heights[0]
+    if main["key"] == "reach":
+        note = (f"Hand {reach['jump_reach_cm']:.0f} cm at the top, {reach['standing_reach_cm']:.0f} cm standing reach "
+                f"(from {'this clip' if reach['source'] == 'this clip' else 'the calibration in the profile'})")
+    elif main["key"] == "hips":
+        note = f"Measured at the hips, because {no_reach}."
+    else:
+        note = f"In the air for {1000 * T:.0f} ms. Only an estimate, because {no_reach}."
     result["headline"] = {
-        "key": main["key"], "label": "Jump height", "sub": main["text"], "value": main["value"], "unit": "cm",
-        "note": (f"Hand {reach['jump_reach_cm']:.0f} cm at the top, {reach['standing_reach_cm']:.0f} cm standing "
-                 f"(standing reach from {'this clip' if reach['source'] == 'this clip' else 'the profile'})") if reach else
-                f"Flight time {1000 * T:.0f} ms, measured with {camera_text}",
-        "explain": main["explain"],
+        "key": main["key"], "label": "Jump height" if main["key"] != "flight" else "Jump height (estimate)",
+        "sub": main["text"], "value": main["value"], "unit": "cm", "note": note, "explain": main["explain"],
+        "measured": main["key"] != "flight",
     }
     result["heights"] = heights
+
+    # ---- how far to trust the jump height ----
+    # Only warnings about the number that is shown as the jump height count. A warning about
+    # another number (approach speed, joint angles, ...) is shown with that number instead.
+    counted = [f for f in flags if f["level"] != "info" and (main["key"] in f["about"] or "all" in f["about"])]
+    confidence = "low" if len(counted) >= 2 else "medium" if counted else "high"
+    reasons = [f["text"] for f in counted]
+    if main["key"] == "flight" and confidence == "high":
+        confidence = "medium"
+        reasons.append("The height is estimated from the flight time; no distance was measured.")
+    for f in flags:
+        f["topic"] = ABOUT_LABEL.get(f["about"][0], "") if f.get("about") else ""
+        f["counts"] = f in counted
+    v["quality_low"] = 1.0 if confidence == "low" else 0.0
+    v["height_measured"] = 0.0 if main["key"] == "flight" else 1.0    # a distance in the picture, not an estimate
     if va.reach:
         result["reach"] = {"source": va.reach["source"], "standing_reach_cm": _num(va.reach["standing_reach_cm"], 1),
                            "usable": bool(va.reach.get("usable"))}
@@ -656,7 +721,7 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
             result["reach"]["calibration"] = _calibration_of(va.stance, va.reach["standing_reach_cm"])
     result["streams"]["flight"] = measured_with
     result["cross_check"] = cross
-    result["quality"] = {"confidence": confidence, "flags": flags}
+    result["quality"] = {"confidence": confidence, "of": HEIGHT_NAME[main["key"]], "reasons": reasons, "flags": flags}
     result["events"] = {k: (getattr(ev, f"t_{k}") - t_ref if math.isfinite(getattr(ev, f"t_{k}")) else None)
                         for k in ("start", "lowest", "takeoff", "peak", "landing")}
     result["events"]["plant"] = rel(ph.t_plant)
@@ -724,16 +789,22 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
     no_standing = "Approach jump: there is no moment of standing still to start the clock from. Ground contact time is the matching number."
     need_side = "" if v.get("side_view", 1.0) > 0.5 else " Filmed from the front: this angle is not reliable here."
 
-    def tile(key, label, value, unit, note, reason=None, **explain):
+    def tile(key, label, value, unit, note, reason=None, about=(), **explain):
         entry = {"key": key, "label": label, "value": value, "unit": unit, "note": note}
         if value is None:
             entry["reason"] = reason or "Not measured in this jump."
+        else:
+            # Warnings that concern this number are shown with it.
+            careful = [f["text"] for f in flags if f["level"] != "info" and ("all" in f["about"] or set(f["about"]) & set(about))]
+            if careful:
+                entry["careful"] = careful
         entry["explain"] = {k: x for k, x in explain.items() if x}
         return entry
 
     tiles = [
         tile("ground_contact", "Ground contact time", _num(1000 * v["ground_contact_s"]) if "ground_contact_s" in v else None,
              "ms", "plant to takeoff", no_contact,
+             about=('contact',),
              what="How long you were on the ground for the jump: from planting the first foot until both feet left the floor. "
                   "Short contact with the same height means a more elastic, reactive jump.",
              how=(f"Plant {rel(ph.t_plant):+.2f} s, takeoff 0.00 s → {1000 * v['ground_contact_s']:.0f} ms. {feet_times}."
@@ -741,51 +812,62 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
              caveat=f"A foot counts as down while it is low and not moving. Measured at {pose.fps:.0f} pictures per second, "
                     f"so ±{frame_ms:.0f} ms.",
              span=[rel(ph.t_plant), 0.0] if "ground_contact_s" in v else None, pictures=["plant", "takeoff"]),
-        tile("rsi", "RSI", _num(v.get("rsi"), 2), "m/s", "jump height ÷ ground contact time", no_contact,
+        tile("rsi", "RSI", _num(v.get("rsi"), 2), "m/s", "flight-time height ÷ ground contact time", no_contact,
+             about=('contact', 'flight'),
              what="Reactive strength index: how much height you get per second on the ground. Higher is better; it rises "
                   "when you jump higher or leave the ground faster.",
              how=(f"{v['jump_height_cm']:.1f} cm ÷ {1000 * v['ground_contact_s']:.0f} ms = {v['rsi']:.2f} m/s "
-                  "(height from flight time)." if "rsi" in v else ""),
+                  "The index is defined with the height estimated from the flight time, so it can be compared "
+                  "with other systems." if "rsi" in v else ""),
              caveat="Only comparable between jumps of the same type.", pictures=["plant", "takeoff"]),
         tile("approach_speed", "Approach speed", _num(v.get("approach_speed_ms"), 1), "m/s", "before the plant",
              "Jump from standing: there is no approach." if not approach else "The plant could not be found.",
+             about=('distances',),
              what="How fast your hips travelled across the picture in the 0.4 s before you planted for the jump.",
              how=f"Hip travel in the picture, converted with {scale_text}.",
              caveat="Only movement across the picture is seen. Running towards the camera is not measured.",
              span=[rel(ph.t_plant - 0.45), rel(ph.t_plant - 0.05)] if math.isfinite(ph.t_plant) else None,
              pictures=["approach", "plant"]),
         tile("flight_time", "Flight time", _num(1000 * T), "ms", "both feet off the ground",
+             about=('flight',),
              what="Time between leaving the ground and touching it again.",
              how="A parabola is fitted to the lowest point of the feet during the flight; where it meets the floor line "
                  f"is takeoff and landing. Timed with {camera_text}.",
              span=[0.0, round(T, 3)], pictures=["takeoff", "landing"]),
         tile("distance", "Horizontal distance", _num(v.get("flight_distance_cm")), "cm", "takeoff to landing",
+             about=('distances',),
              what="How far you travelled across the picture while in the air.",
              how=f"Hip position at landing minus hip position at takeoff, converted with {scale_text}.",
              caveat="Only movement across the picture is seen.", span=[0.0, round(T, 3)], pictures=["landing"]),
         tile("feet_contact", "Foot contact left / right",
              " / ".join(f"{1000 * v[f'contact_{f}_s']:.0f}" if f"contact_{f}_s" in v else "–" for f in ("left", "right"))
              if feet_times else None, "ms", FEET_TEXT[ph.takeoff_feet], no_contact,
+             about=('contact',),
              what="Ground contact of each foot before takeoff. A foot with “–” was lifted before takeoff (free leg) "
                   "or was already standing when the clip started.",
              caveat="Left and right are the model's guess and can be swapped in a side view. Push force per foot needs "
                     "the pressure insoles.", pictures=["plant", "takeoff"]),
         tile("arm_swing", "Arm swing", _num(v.get("arm_range_deg")), "°", "from backswing to takeoff",
+             about=('angles',),
              what="How far the upper arm (camera side) swings from its rearmost point until takeoff.",
              how=(f"From {v['arm_min_deg']:.0f}° to {v['arm_max_deg']:.0f}° relative to the trunk "
                   "(0° hanging down, 90° horizontal in front, 180° overhead)." if "arm_min_deg" in v else "") + need_side,
              pictures=["lowest", "takeoff"]),
         tile("arm_takeoff", "Arms at takeoff", _num(v.get("arm_takeoff_deg")), "°", "90° horizontal, 180° overhead",
+             about=('angles',),
              what="Where the upper arm is the moment you leave the ground. High arms at takeoff pull the body up.",
              how=need_side.strip(), pictures=["takeoff"]),
         tile("knee_min", "Deepest knee angle", _num(v.get("knee_min_deg")), "°", "180° is a straight leg",
+             about=('angles',),
              what="The smallest knee angle (camera side) during the dip before the jump.",
              how=need_side.strip(), pictures=["lowest"]),
         tile("cm_depth", "Dip depth", _num(v.get("cm_depth_cm")), "cm", "how far the hips dropped",
+             about=('distances',),
              what="How far the hips went down before the push, relative to their height just before the dip.",
              how=f"Measured in the picture and converted with {scale_text}.", pictures=["lowest"]),
         tile("hip_share", "Hip share of the push", _num(100 * v["hip_share"]) if "hip_share" in v else None, "%",
              "hip part of hip + knee extension",
+             about=('angles',),
              what="How much of the leg extension from the lowest point to takeoff comes from the hip joint rather than the knee.",
              how=(f"Hip opened {v['hip_rom_deg']:.0f}°, knee opened {v['knee_rom_deg']:.0f}°." if "hip_rom_deg" in v
                   and math.isfinite(v["hip_rom_deg"]) and math.isfinite(v.get("knee_rom_deg", float("nan"))) else "") + need_side,
@@ -794,9 +876,10 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
              no_standing if approach else None,
              what="From the first downward movement of the hips until the feet leave the ground (standing jumps).",
              span=[rel(ev.t_start), 0.0] if not approach else None, pictures=["start", "takeoff"]),
-        tile("rsi_mod", "RSImod", _num(v.get("rsi_mod"), 2), "m/s", "jump height ÷ time to takeoff",
+        tile("rsi_mod", "RSImod", _num(v.get("rsi_mod"), 2), "m/s", "flight-time height ÷ time to takeoff",
              no_standing if approach else None,
-             what="Jump height divided by time to takeoff, for jumps from standing.",
+             about=('flight',),
+             what="Height estimated from the flight time, divided by time to takeoff, for jumps from standing.",
              how=(f"{v['jump_height_cm']:.1f} cm ÷ {v['time_to_takeoff_s']:.2f} s = {v['rsi_mod']:.2f} m/s."
                   if "rsi_mod" in v else "")),
     ]
@@ -923,7 +1006,7 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
             {"knee": _deg(v.get("knee_takeoff_deg")), "hip": _deg(v.get("hip_takeoff_deg")),
              "shoulder": _deg(v.get("arm_takeoff_deg"))})
         add("peak", "Peak", reach["t"] if reach else ev.t_peak,
-            [f"{main['value']} cm ({main['label'].lower()})"],
+            [f"{main['value']} cm ({main['text']})"],
             draw=(lambda image, b: draw_levels(image, level_lines, b)) if same_picture else None)
         hip_x = (shown.point("left_hip")[:, 0] + shown.point("right_hip")[:, 0]) / 2
         from app.analysis.angles import interp_at

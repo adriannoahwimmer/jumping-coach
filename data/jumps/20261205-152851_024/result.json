@@ -22,15 +22,15 @@
   },
   "headline": {
     "key": "flight",
-    "label": "Jump height",
-    "sub": "rise of the body after takeoff",
+    "label": "Jump height (estimate)",
+    "sub": "calculated from the time in the air, not measured as a distance",
     "value": 35.4,
     "unit": "cm",
-    "note": "Flight time 537 ms, measured with the high-speed camera at 99 pictures per second",
+    "note": "In the air for 537 ms. Only an estimate, because this athlete has no standing reach yet: do the calibration first.",
     "explain": {
-      "what": "How far your body rises after your feet leave the ground. No distance is measured for this, only time: whatever goes up for half the flight comes down for the other half.",
-      "how": "Flight time 537 ms \u2192 9.81 \u00d7 0.537\u00b2 \u00f7 8 = 35.4 cm. Takeoff and landing are the moments both feet leave and touch the floor line, timed with the high-speed camera at 99 pictures per second.",
-      "caveat": "Landing with bent knees makes the flight longer and this number too large.",
+      "what": "No distance is measured here. Once the feet have left the ground only gravity acts, so the time in the air fixes how far the body went up: it rises for half of that time and falls for the other half, and a falling body covers \u00bd \u00d7 9.81 m/s\u00b2 \u00d7 time\u00b2. Jump mats work the same way.",
+      "how": "In the air for 537 ms, so falling for 269 ms: \u00bd \u00d7 9.81 \u00d7 0.269\u00b2 = 35.4 cm. Takeoff and landing are the moments the feet leave and touch the floor line, timed with the high-speed camera at 99 pictures per second.",
+      "caveat": "This is the rise after the feet leave the ground, so it leaves out the stretch onto the toes and is smaller than the height at the hand or hips. It is only right if you land as stretched as you took off: pulled-up legs or bent knees keep you in the air longer and make it too large.",
       "span": [
         0.0,
         0.537
@@ -40,19 +40,20 @@
         "peak",
         "landing"
       ]
-    }
+    },
+    "measured": false
   },
   "heights": [
     {
       "key": "flight",
-      "label": "From flight time",
+      "label": "Estimated from flight time",
       "value": 35.4,
       "unit": "cm",
-      "text": "rise of the body after takeoff",
+      "text": "calculated from the time in the air, not measured as a distance",
       "explain": {
-        "what": "How far your body rises after your feet leave the ground. No distance is measured for this, only time: whatever goes up for half the flight comes down for the other half.",
-        "how": "Flight time 537 ms \u2192 9.81 \u00d7 0.537\u00b2 \u00f7 8 = 35.4 cm. Takeoff and landing are the moments both feet leave and touch the floor line, timed with the high-speed camera at 99 pictures per second.",
-        "caveat": "Landing with bent knees makes the flight longer and this number too large.",
+        "what": "No distance is measured here. Once the feet have left the ground only gravity acts, so the time in the air fixes how far the body went up: it rises for half of that time and falls for the other half, and a falling body covers \u00bd \u00d7 9.81 m/s\u00b2 \u00d7 time\u00b2. Jump mats work the same way.",
+        "how": "In the air for 537 ms, so falling for 269 ms: \u00bd \u00d7 9.81 \u00d7 0.269\u00b2 = 35.4 cm. Takeoff and landing are the moments the feet leave and touch the floor line, timed with the high-speed camera at 99 pictures per second.",
+        "caveat": "This is the rise after the feet leave the ground, so it leaves out the stretch onto the toes and is smaller than the height at the hand or hips. It is only right if you land as stretched as you took off: pulled-up legs or bent knees keep you in the air longer and make it too large.",
         "span": [
           0.0,
           0.537
@@ -66,11 +67,11 @@
     },
     {
       "key": "reach",
-      "label": "Reach height (hand)",
+      "label": "At the hand",
       "value": null,
       "unit": "cm",
-      "text": "jump reach minus standing reach",
-      "reason": "No standing reach yet: stand still and stretch one hand up before the jump, or measure it once for the profile."
+      "text": "hand above your standing reach",
+      "reason": "This athlete has no standing reach yet: do the calibration first."
     },
     {
       "key": "hips_flight",
@@ -79,7 +80,7 @@
       "unit": "cm",
       "text": "hip height at the top minus hip height at takeoff",
       "explain": {
-        "what": "The same rise the flight time gives, but measured as a distance in the picture. The two should agree within a few centimetres; that is the cross-check.",
+        "what": "The rise the flight time stands for, but measured as a distance in the picture. It checks the flight-time estimate: the two should agree within a few centimetres. If the estimate is clearly larger, the legs were pulled up.",
         "how": "Measured in the picture and converted with the entered body height and average body proportions.",
         "pictures": [
           "takeoff",
@@ -92,7 +93,7 @@
       "label": "Flight time, colour camera",
       "value": 35.0,
       "unit": "cm",
-      "text": "second camera, same method"
+      "text": "second camera, same estimate"
     }
   ],
   "cross_check": {
@@ -102,22 +103,41 @@
     "flight_time_ms": 534
   },
   "quality": {
-    "confidence": "low",
+    "confidence": "medium",
+    "of": "the jump height estimated from the flight time",
+    "reasons": [
+      "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time, and the height estimated from it, is rougher."
+    ],
     "flags": [
       {
         "key": "fit",
         "level": "warning",
-        "text": "The flight could not be fitted cleanly (legs tucked or feet hidden), so the jump height from flight time is a rougher estimate."
+        "text": "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time, and the height estimated from it, is rougher.",
+        "about": [
+          "flight"
+        ],
+        "topic": "Flight time",
+        "counts": true
       },
       {
         "key": "not_side_on",
         "level": "info",
-        "text": "Filmed from the front or at an angle: heights and timing are measured as usual, but joint angles are not reliable. Film from the side for technique tips."
+        "text": "Filmed from the front or at an angle: heights and timing are measured as usual, but joint angles are not reliable. Film from the side for technique tips.",
+        "about": [
+          "angles"
+        ],
+        "topic": "Joint angles",
+        "counts": false
       },
       {
         "key": "toward_camera",
         "level": "warning",
-        "text": "The athlete moved towards or away from the camera before the jump, so distances in centimetres are less exact. Run in across the picture instead."
+        "text": "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected.",
+        "about": [
+          "distances"
+        ],
+        "topic": "Distances",
+        "counts": false
       }
     ]
   },
@@ -203,7 +223,8 @@
     "side_on_ratio": 0.6023403409159933,
     "side_view": 0.0,
     "profile_index": -1.0,
-    "quality_low": 1.0
+    "quality_low": 0.0,
+    "height_measured": 0.0
   },
   "analysis": {
     "t_takeoff_abs": 224.5603834001423,
@@ -312,10 +333,13 @@
       "label": "RSI",
       "value": 0.39,
       "unit": "m/s",
-      "note": "jump height \u00f7 ground contact time",
+      "note": "flight-time height \u00f7 ground contact time",
+      "careful": [
+        "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time, and the height estimated from it, is rougher."
+      ],
       "explain": {
         "what": "Reactive strength index: how much height you get per second on the ground. Higher is better; it rises when you jump higher or leave the ground faster.",
-        "how": "35.4 cm \u00f7 918 ms = 0.39 m/s (height from flight time).",
+        "how": "35.4 cm \u00f7 918 ms = 0.39 m/s The index is defined with the height estimated from the flight time, so it can be compared with other systems.",
         "caveat": "Only comparable between jumps of the same type.",
         "pictures": [
           "plant",
@@ -329,6 +353,9 @@
       "value": 0.1,
       "unit": "m/s",
       "note": "before the plant",
+      "careful": [
+        "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected."
+      ],
       "explain": {
         "what": "How fast your hips travelled across the picture in the 0.4 s before you planted for the jump.",
         "how": "Hip travel in the picture, converted with the entered body height and average body proportions.",
@@ -349,6 +376,9 @@
       "value": 537,
       "unit": "ms",
       "note": "both feet off the ground",
+      "careful": [
+        "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time, and the height estimated from it, is rougher."
+      ],
       "explain": {
         "what": "Time between leaving the ground and touching it again.",
         "how": "A parabola is fitted to the lowest point of the feet during the flight; where it meets the floor line is takeoff and landing. Timed with the high-speed camera at 99 pictures per second.",
@@ -368,6 +398,9 @@
       "value": 6,
       "unit": "cm",
       "note": "takeoff to landing",
+      "careful": [
+        "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected."
+      ],
       "explain": {
         "what": "How far you travelled across the picture while in the air.",
         "how": "Hip position at landing minus hip position at takeoff, converted with the entered body height and average body proportions.",
@@ -445,6 +478,9 @@
       "value": 22,
       "unit": "cm",
       "note": "how far the hips dropped",
+      "careful": [
+        "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected."
+      ],
       "explain": {
         "what": "How far the hips went down before the push, relative to their height just before the dip.",
         "how": "Measured in the picture and converted with the entered body height and average body proportions.",
@@ -488,10 +524,10 @@
       "label": "RSImod",
       "value": null,
       "unit": "m/s",
-      "note": "jump height \u00f7 time to takeoff",
+      "note": "flight-time height \u00f7 time to takeoff",
       "reason": "Approach jump: there is no moment of standing still to start the clock from. Ground contact time is the matching number.",
       "explain": {
-        "what": "Jump height divided by time to takeoff, for jumps from standing."
+        "what": "Height estimated from the flight time, divided by time to takeoff, for jumps from standing."
       }
     }
   ],
@@ -660,7 +696,7 @@
       "file": "key_peak.jpg",
       "t": 0.267,
       "lines": [
-        "35.4 cm (from flight time)"
+        "35.4 cm (calculated from the time in the air, not measured as a distance)"
       ]
     },
     {
@@ -675,12 +711,12 @@
     }
   ],
   "tip": {
-    "id": "retry_view",
-    "category": "retry",
-    "category_label": "Repeat the jump",
-    "title": "Let's do that one again",
-    "text": "I could not see that jump clearly. Keep your whole body in the picture, jump across the picture and not towards the camera, and go again.",
-    "why": "The measurement of this jump is not trustworthy.",
+    "id": "quick_plant",
+    "category": "technique",
+    "category_label": "Technique cue",
+    "title": "Get off the ground faster",
+    "text": "You sit on the ground too long. Make the last two steps quick, plant, and bounce straight up.",
+    "why": "Your feet were on the ground for 918 ms before takeoff. Quick approach jumps are under 400 ms.",
     "source": "template"
   }
 }

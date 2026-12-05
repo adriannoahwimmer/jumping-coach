@@ -8,11 +8,18 @@ RESULT = {"status": "ok", "headline": {"key": "flight", "value": 31.4, "unit": "
 
 
 def test_spoken_sentences_follow_the_result():
-    assert voice.spoken_parts(RESULT) == ["31 centimetres.", RESULT["tip"]["text"]]
+    # A height that is only estimated from the flight time is announced as an estimate.
+    assert voice.spoken_parts(RESULT) == ["About 31 centimetres, estimated from your time in the air.", RESULT["tip"]["text"]]
     reach = {**RESULT, "headline": {"key": "reach", "value": 58.6}}
     assert voice.spoken_parts(reach)[0] == "59 centimetres above your standing reach."
-    assert "Standing reach, 258 centimetres" in voice.spoken_parts({"status": "reach", "headline": {"value": 258.2}})[0]
+    hips = {**RESULT, "headline": {"key": "hips", "value": 44.2}}
+    assert voice.spoken_parts(hips)[0] == "Your hips rose 44 centimetres above standing."
+    calibration = voice.spoken_parts({"status": "reach", "headline": {"value": 258.2}, "calibration": {"headroom_cm": 140}})
+    assert "Standing reach, 258 centimetres" in calibration[0] and "jump" in calibration[1]
+    tight = voice.spoken_parts({"status": "reach", "headline": {"value": 258.2}, "calibration": {"headroom_cm": 40}})
+    assert "Move the camera back" in tight[1]
     assert "could not find a jump" in voice.spoken_parts({"status": "no_jump"})[0]
+    assert "standing reach" in voice.spoken_parts({"status": "no_jump", "message": "No standing reach was found in this clip."})[0]
     assert len(voice.spoken_parts(RESULT)) <= 2          # short enough to listen to between two jumps
 
 
