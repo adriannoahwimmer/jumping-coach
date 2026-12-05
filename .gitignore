@@ -39,6 +39,9 @@ data/insole_ratetest*.json
 data/voice_cache/
 # Quick-look skeletons of long clips are not needed for replay.
 data/jumps/**/coarse_*.csv
+# Depth pictures of a clip are large; the distance series taken from them (depth_*.csv) is kept.
+data/jumps/**/depth.npz
+*.npy
 *.mp4
 *.mov
 *.avi

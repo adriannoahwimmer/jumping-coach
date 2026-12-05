@@ -1,6 +1,7 @@
 """Command line tools.
 
-    python -m app.cli check                      camera check: model, USB speed, real frame rates
+    python -m app.cli check                      camera check: model, USB speed, real frame rates, depth pictures
+    python -m app.cli voice                      fetch the coach's fixed sentences, so they work without internet
     python -m app.cli record --seconds 6         record a clip into data/jumps/
     python -m app.cli pose <jump folder|video>   extract the skeleton, write preview + contact sheet
 """
@@ -31,12 +32,14 @@ def cmd_check(args) -> int:
     print(f"camera: {source.device_name}   USB: {source.usb_speed}")
     times: dict[str, list[float]] = {name: [] for name in source.streams}
     last = {}
+    depth = []
     t_end = time.monotonic() + args.seconds
     try:
         while time.monotonic() < t_end:
             for frame in source.read():
                 times[frame.stream].append(frame.t)
                 last[frame.stream] = frame
+            depth.extend(source.read_depth())
     finally:
         source.stop()
     ok = True
@@ -57,6 +60,28 @@ def cmd_check(args) -> int:
         cv2.imwrite(str(out), image)
         print(f"   test picture: {out}")
         ok = ok and dropped <= max(2, len(ts) // 100)
+    # Depth pictures: how many arrive, how much of the picture has a distance, and what
+    # distance the middle of the picture shows (stand there and compare with a tape measure).
+    if not settings.camera.use_depth:
+        print("depth: switched off (camera.use_depth in settings.yaml, or the switch in the dashboard)")
+    elif not source.depth_on:
+        print(f"depth: could NOT be started ({source.depth_error}); the camera runs without it")
+    elif len(depth) < 5:
+        print("depth: started, but no depth pictures arrived")
+        ok = False
+    else:
+        span = depth[-1].t - depth[0].t
+        mm = depth[-1].mm
+        h, w = mm.shape
+        centre = mm[h // 2 - h // 10:h // 2 + h // 10, w // 2 - w // 10:w // 2 + w // 10]
+        known = centre[centre > 0]
+        print(f"depth: {w}x{h}  {(len(depth) - 1) / span:.1f} per second  {100 * (mm > 0).mean():.0f} % of the picture has a distance")
+        print("   middle of the picture: " + (f"{np.median(known) / 1000:.2f} m" if len(known) else "no distance")
+              + f"   focal length {source.depth_info.get('focal_px', float('nan')):.0f} px")
+        np.save(VIDEOS_DIR / "_camera_check_depth.npy", mm)
+        cv2.imwrite(str(VIDEOS_DIR / "_camera_check_depth.jpg"),
+                    cv2.applyColorMap(np.clip(mm / 8000.0 * 255, 0, 255).astype(np.uint8), cv2.COLORMAP_TURBO))
+        print(f"   test picture (near = blue, far = red, up to 8 m): {VIDEOS_DIR / '_camera_check_depth.jpg'}")
     print("camera OK" if ok else "camera has problems (see above)")
     return 0 if ok else 1
 
@@ -152,6 +177,20 @@ def cmd_pose(args) -> int:
     return 0 if poses else 1
 
 
+def cmd_voice(args) -> int:
+    """Fetch every fixed sentence of the coach once, so it is played from disk afterwards."""
+    import yaml
+
+    from app.coaching import voice
+
+    rules = yaml.safe_load((Path(__file__).parent / "coaching" / "rules.yaml").read_text(encoding="utf-8"))
+    tips = [tip["text"] for tip in (rules.get("tips") or {}).values() if isinstance(tip, dict) and tip.get("text")]
+    for text in list(voice.GUIDE.values()) + tips:
+        path, source, problem = voice.synthesize(text)
+        print(f"  {source:32s} {text[:60]}" + (f"   ({problem})" if problem else ""))
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Jumping Coach tools")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -160,6 +199,9 @@ def main(argv=None) -> int:
     p.add_argument("--seconds", type=float, default=6.0)
     p.add_argument("--rotate", type=int, choices=[0, 90, 180, 270])
     p.set_defaults(func=cmd_check)
+
+    p = sub.add_parser("voice", help="fetch the coach's fixed sentences for offline use")
+    p.set_defaults(func=cmd_voice)
 
     p = sub.add_parser("record", help="record a clip")
     p.add_argument("--source", default="oak", help='"oak", "webcam", a video file or a jump folder')

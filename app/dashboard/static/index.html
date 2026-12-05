@@ -59,7 +59,7 @@
           </div>
           <div class="step-text" id="calibration-text"></div>
           <div class="controls">
-            <button id="btn-reach" title="Counts down 3 s, then records 3 s">Measure standing reach</button>
+            <button id="btn-reach" title="The voice leads through it: stand tall, then one hand up and hold (about 10 s)">Measure standing reach</button>
           </div>
         </div>
 
@@ -69,7 +69,7 @@
             <span class="step-state" id="jump-state"></span>
           </div>
           <div class="controls">
-            <button class="primary" id="btn-record" title="Counts down 3 s, then records 5 s">Record jump</button>
+            <button class="primary" id="btn-record" title="The voice counts three, two, one, jump; then 5 s are recorded">Record jump</button>
             <button id="btn-last" title="Save the last 8 seconds the camera has seen; the jump is found in the clip">Save last 8 s</button>
             <button id="btn-last-long" title="Save the last 15 seconds; the jump is found in the clip">Save last 15 s</button>
             <button id="btn-upload" title="Analyse a video file, for example from a phone">Upload video</button>
@@ -88,6 +88,12 @@
               <input type="checkbox" id="voice-on"> <span>Speak the result</span>
             </label>
             <span class="muted small" id="voice-state"></span>
+          </div>
+          <div class="controls minor">
+            <label class="switch" title="Depth pictures of the OAK camera: the distance to the athlete gives the picture scale, also while running towards the camera. The camera restarts when this is switched.">
+              <input type="checkbox" id="depth-on"> <span>Depth camera</span>
+            </label>
+            <span class="muted small" id="depth-state"></span>
           </div>
         </div>
       </section>

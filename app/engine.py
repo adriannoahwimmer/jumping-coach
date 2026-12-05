@@ -25,9 +25,10 @@ from typing import Callable, Iterator
 import cv2
 
 from app import athletes, pipeline
+from app.analysis.depth import save_depth
 from app.analysis.overlay import draw_skeleton, to_bgr
 from app.coaching import phrasing
-from app.coaching.voice import Speaker, spoken_parts
+from app.coaching.voice import GUIDE, Speaker, spoken_parts
 from app.config import JUMPS_DIR, Settings, save_settings
 from app.ingest.clip_recorder import ClipRecorder, clip_summary, new_jump_folder, save_clip
 from app.ingest.frame_source import EndOfStream, Frame, open_source
@@ -70,6 +71,9 @@ class Engine:
         # Live skeletons of the last seconds (time, landmarks in full-picture pixels). They are
         # saved with a "Save last N s" clip, so the jump is found in it without extra work.
         self._live_poses: deque = deque(maxlen=400)
+        # Depth pictures of the last seconds (OAK camera with depth switched on).
+        self._depth: deque = deque()
+        self.depth: dict = {"on": False, "error": None, "info": None}
         self._stop = threading.Event()
         self._restart = threading.Event()
         self._threads: list[threading.Thread] = []
@@ -128,6 +132,8 @@ class Engine:
             "processing": self.processing,
             "auto_trigger": self.auto_trigger and self.detector is not None,
             "rotate": self.settings.camera.rotate,
+            "depth": {"wanted": bool(self.settings.camera.use_depth), "on": self.depth["on"], "error": self.depth["error"],
+                      "fps": round(self._fps.get("depth", 0.0), 1)},
             "voice": {**self.speaker.describe(), **phrasing.describe()},
         }
 
@@ -161,6 +167,10 @@ class Engine:
             self.stream_info = {name: {"width": s.width, "height": s.height, "nominal_fps": round(s.fps, 1)}
                                 for name, s in source.streams.items()}
             self._fps_count = {name: 0 for name in source.streams}
+            read_depth = getattr(source, "read_depth", None) if getattr(source, "depth_on", False) else None
+            self.depth = {"on": read_depth is not None, "error": getattr(source, "depth_error", None),
+                          "info": getattr(source, "depth_info", None)}
+            self._depth.clear()
             if self.state in ("starting", "ended"):
                 self.state = "idle"
             raw_first = None
@@ -181,6 +191,13 @@ class Engine:
                         self.recorder.push(frame)
                         self.latest[frame.stream] = frame
                         self._fps_count[frame.stream] = self._fps_count.get(frame.stream, 0) + 1
+                    if read_depth is not None:
+                        for picture in read_depth():
+                            picture.t += offset
+                            self._depth.append(picture)
+                            self._fps_count["depth"] = self._fps_count.get("depth", 0) + 1
+                        while self._depth and self._depth[0].t < self._depth[-1].t - self.recorder.buffer_seconds:
+                            self._depth.popleft()
             except Exception as exc:
                 self.camera_error = f"{type(exc).__name__}: {exc}"
                 traceback.print_exc()
@@ -195,6 +212,12 @@ class Engine:
                     self._stop.wait(0.2)
             elif self.camera_error:
                 self._stop.wait(2.0)
+
+    def set_depth(self, on: bool) -> None:
+        """Switch the depth pictures of the camera on or off (the camera restarts)."""
+        self.settings.camera.use_depth = bool(on)
+        save_settings(self.settings)
+        self._restart.set()
 
     def set_rotation(self, degrees: int) -> None:
         self.settings.camera.rotate = int(degrees) % 360
@@ -290,12 +313,64 @@ class Engine:
 
     def record_countdown(self, delay: float = 3.0, seconds: float = 5.0, trigger: str = "button") -> bool:
         """Count down, then record `seconds` of video and analyse it. With trigger "reach"
-        the clip is meant to hold a standing reach (one hand stretched up) instead of a jump."""
+        the clip is meant to hold a standing reach (one hand stretched up) instead of a jump.
+        With the voice switched on, the coach leads through it by voice instead of the silent countdown."""
         if self.state != "idle":
             return False
         self.state = "countdown"
-        threading.Thread(target=self._countdown, args=(delay, seconds, trigger), daemon=True).start()
+        target = self._guided if (self.speaker.enabled and self.speaker.can_play) else self._countdown
+        threading.Thread(target=target, args=(delay, seconds, trigger), daemon=True).start()
         return True
+
+    def _guided(self, delay: float, seconds: float, trigger: str = "button") -> None:
+        """The coach's voice leads through the calibration or counts the jump in.
+
+        Calibration: "stand tall, arms down" (the body is measured), then "stretch one hand
+        up and hold" (the reach is measured). Jump: "three, two, one, jump", then recording.
+        The clip covers everything from the first instruction on.
+        """
+        def show(text: str | None, n=0) -> None:
+            self.emit({"type": "countdown", "n": None if text is None else n, "text": text, "trigger": trigger})
+
+        def now() -> float | None:
+            return self.recorder.latest_time()
+
+        try:
+            reach = trigger == "reach"
+            lines = [GUIDE["reach_tall"], GUIDE["reach_up"], GUIDE["reach_done"]] if reach else [GUIDE["jump_ready"], GUIDE["jump_go"]]
+            show("Getting the voice ready…", n=-1)
+            self.speaker.prepare(lines)
+            if reach:
+                show("Stand tall: feet flat, arms down, keep still", n=-1)
+                if not self.speaker.say_now(lines[0]):
+                    return self._countdown(delay, seconds, trigger)
+                t_start = now()
+                self.state = "recording"
+                if self._stop.wait(1.6) or t_start is None:
+                    return
+                show("Now one hand up, as high as you can — and hold")
+                self.speaker.say_now(lines[1])
+                if self._stop.wait(2.4):
+                    return
+                t_end = now()
+                show("Got it")
+                self.speaker.say_now(lines[2])
+                self._jobs.put({"kind": "save", "t_start": t_start - 0.2, "t_end": t_end, "trigger": trigger})
+            else:
+                show("Get ready", n=-1)
+                if not self.speaker.say_now(lines[0]):
+                    return self._countdown(delay, seconds, trigger)
+                show("3 · 2 · 1", n=-1)
+                self.speaker.say_now(lines[1])
+                t_start = now()
+                self.state = "recording"
+                show("Recording: jump now")
+                if self._stop.wait(seconds) or t_start is None:
+                    return
+                self._jobs.put({"kind": "save", "t_start": t_start - 0.8, "t_end": now(), "trigger": trigger})
+        finally:
+            self.state = "idle"
+            self.emit({"type": "countdown", "n": None})
 
     def _countdown(self, delay: float, seconds: float, trigger: str = "button") -> None:
         try:
@@ -402,7 +477,7 @@ class Engine:
                 except Exception:
                     traceback.print_exc()
             threading.Thread(target=write_later, name="save-extra-streams", daemon=True).start()
-        pipeline.write_meta(folder, {
+        meta = {
             "created": datetime.now().isoformat(timespec="seconds"),
             "source": self.source_spec,
             "device": self.device,
@@ -410,7 +485,23 @@ class Engine:
             "rotate": self.settings.camera.rotate,
             "athlete": athletes.snapshot(settings=self.settings),
             "streams": summary,
-        })
+        }
+        # Depth pictures of the same seconds, written in the background (the analysis waits for them).
+        depth = [d for d in list(self._depth) if job["t_start"] <= d.t <= job["t_end"]]
+        info = self.depth.get("info") or {}
+        if len(depth) >= 6 and info.get("focal_px") and main == "color":
+            span = depth[-1].t - depth[0].t
+            meta["camera"] = {"stream": "color", "focal_px": info["focal_px"], "depth_frames": len(depth),
+                              "depth_fps": round((len(depth) - 1) / span, 1) if span > 0 else None,
+                              "depth_size": [int(depth[0].mm.shape[1]), int(depth[0].mm.shape[0])]}
+
+            def write_depth():
+                try:
+                    save_depth(folder, [d.t for d in depth], [d.mm for d in depth])
+                except Exception:
+                    traceback.print_exc()
+            threading.Thread(target=write_depth, name="save-depth", daemon=True).start()
+        pipeline.write_meta(folder, meta)
         self._save_live_skeleton(folder, job)
         self.emit({"type": "jump_saved", "id": folder.name})
         return folder

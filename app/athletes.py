@@ -84,7 +84,10 @@ def save_athlete(name: str, body_height_m=None, body_mass_kg=None, athlete_id: s
         entry.update(name=name, body_height_m=height, body_mass_kg=_valid(body_mass_kg, 20, 250))
         if entry.get("reach") and height:
             # The stored proportions stay valid; only the centimetre value follows the body height.
-            entry["reach"]["standing_reach_cm"] = round(100 * entry["reach"]["reach_ratio"] * 0.936 * height, 1)
+            ref_m = float(entry["reach"].get("ref_frac") or 0.936) * height
+            entry["reach"]["standing_reach_cm"] = round(100 * entry["reach"]["reach_ratio"] * ref_m, 1)
+            if entry["reach"].get("tip_ratio"):
+                entry["reach"]["standing_touch_cm"] = round(100 * entry["reach"]["tip_ratio"] * ref_m, 1)
         data["current"] = entry["id"]
         _write(data, path)
         return entry
@@ -135,5 +138,6 @@ def snapshot(athlete_id: str | None = None, path: Path = ATHLETES_FILE, settings
     reach = entry.get("reach")
     return {"id": entry["id"], "label": entry["name"], "body_mass_kg": entry.get("body_mass_kg"),
             "body_height_m": entry.get("body_height_m"),
-            "reach": {k: reach[k] for k in ("reach_ratio", "seg_ratio", "hip_ratio", "standing_reach_cm", "jump_id") if k in reach}
+            "reach": {k: reach[k] for k in ("reach_ratio", "seg_ratio", "hip_ratio", "tip_ratio", "ref_frac", "ref_kind",
+                                             "depth_k", "standing_reach_cm", "standing_touch_cm", "jump_id") if k in reach}
             if reach else None}

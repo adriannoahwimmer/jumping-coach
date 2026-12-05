@@ -15,13 +15,17 @@ import numpy as np
 
 from app.analysis.angles import (AngleSeries, choose_side, compute_angles, fill_gaps, interp_at, side_visibility,
                                  smooth)
-from app.analysis.heights import calibrated_scale, find_reach_stance, jump_reach, reach_gain
+from app.analysis.heights import (SAME_DISTANCE, find_reach_stance, jump_reach, segments_px, standing_measures,
+                                  tip_peak)
 from app.analysis.jump_phases import DEPTH_CHANGE, JumpPhases, analyse_phases
+from app.analysis.perspective import Ruler, build_ruler
 from app.analysis.pose import IDX, PoseSeries
 from app.analysis.video_events import G, SHOULDER_TO_ANKLE, JumpEvents, detect_jump, hip_y, lowest_foot_y
 
 ASSUMED_BODY_HEIGHT_M = 1.75
 HEADROOM_WANTED_CM = 90.0  # picture wanted above the standing hand, so that a high jump stays visible
+REACH_MAX_EXTRA_CM = 40.0  # the hand may rise this much more than the body before it is called implausible
+HIPS_MAX_EXTRA_CM = 28.0   # the hips may be this much higher above standing than they rose after takeoff
 SIDE_SEEN = 0.6            # mean visibility above which a body side counts as "seen", not guessed
 OTHER = {"left": "right", "right": "left"}
 
@@ -48,6 +52,8 @@ class VideoAnalysis:
     reach: dict | None = None        # standing reach, jump reach and gain in cm
     levels: dict[str, float] = field(default_factory=dict)   # image y of the lines drawn into the pictures
     profile: dict | None = None      # hip-and-strength vs ankle-and-elastic
+    ruler: Ruler | None = None       # floor row and pixels per metre at the athlete, per sample
+    cross: dict | None = None        # the same heights measured with the other ruler (depth camera vs body)
 
     @property
     def confidence(self) -> str:
@@ -148,20 +154,74 @@ def jumper_profile(v: dict) -> dict | None:
     return {"index": index, "label": label, "parts": parts, "confidence": "low" if len(parts) < 2 else "medium"}
 
 
-def _reach_only(pose: PoseSeries, side: str, stance: dict, body_height_m: float | None) -> VideoAnalysis:
+def _distance_series(t: np.ndarray, depth: dict | None) -> np.ndarray | None:
+    """Distance of the athlete from the camera at every sample of the skeleton (metres), from
+    the depth camera's own, slower series. NaN where the depth camera saw nothing nearby in time."""
+    if not depth or not depth.get("focal_px"):
+        return None
+    td, z = np.asarray(depth["t"], float), np.asarray(depth["z"], float)
+    ok = np.isfinite(z) & (z > 0.3)
+    if ok.sum() < 3:
+        return None
+    td, z = td[ok], z[ok]
+    # Single wrong readings (a look past the athlete at the wall) are taken out first.
+    z = np.array([np.median(z[max(0, i - 2):i + 3]) for i in range(len(z))])
+    out = np.interp(t, td, z)
+    gap = np.abs(td[np.clip(np.searchsorted(td, t), 0, len(td) - 1)] - t)
+    gap = np.minimum(gap, np.abs(td[np.clip(np.searchsorted(td, t) - 1, 0, len(td) - 1)] - t))
+    out[gap > 0.25] = np.nan
+    return out
+
+
+def _depth_at_stance(stance: dict, depth: dict | None) -> float:
+    """Distance of the athlete from the camera while standing for the reach, in metres."""
+    if not depth:
+        return float("nan")
+    td, z = np.asarray(depth["t"], float), np.asarray(depth["z"], float)
+    sel = (td >= stance["t0"]) & (td <= stance["t1"]) & np.isfinite(z) & (z > 0.3)
+    return float(np.median(z[sel])) if sel.sum() >= 2 else float("nan")
+
+
+def _depth_check(stance: dict, standing: dict, depth: dict | None) -> dict | None:
+    """What the depth camera says about the standing athlete, next to the entered body height.
+
+    depth_k is the factor that turns a distance into pixels per metre (pixels per metre =
+    depth_k / distance) so that it agrees with the athlete's body height at this stance.
+    With a perfect camera it equals the focal length.
+    """
+    distance = _depth_at_stance(stance, depth)
+    if not np.isfinite(distance):
+        return None
+    scale = stance["ref_px"] / standing["ref_m"]
+    by_depth = stance["ref_px"] / (depth["focal_px"] / distance) / stance["ref_frac"]
+    return {"distance_m": distance, "depth_k": scale * distance, "focal_px": float(depth["focal_px"]),
+            "body_height_by_depth_m": float(by_depth)}
+
+
+def _reach_only(pose: PoseSeries, side: str, stance: dict, body_height_m: float | None,
+                depth: dict | None = None) -> VideoAnalysis:
     """Result for a clip that only holds a standing reach (the calibration of an athlete)."""
     va = VideoAnalysis("reach", stream=pose.stream, fps=pose.fps, side=side, stance=stance)
-    scale = calibrated_scale(stance, None, stance["segments_px"], body_height_m)
-    va.levels = {"ground_y": stance["ground_y"], "standing_hand_y": stance["hand_y"]}
-    if scale is None:
+    standing = standing_measures(stance, None, body_height_m)
+    va.levels = {"ground_y": stance["ground_y"], "standing_hand_y": stance["hand_y"],
+                 "head_y": stance.get("head_y"), "tip_y": stance.get("tip_y")}
+    if standing is None:
         va.message = "Standing reach found. Enter the athlete's body height to get it in centimetres."
         return va
-    va.px_per_m, va.scale_source = scale["px_per_m"], "standing reach"
-    va.values = {"standing_reach_cm": scale["standing_reach_cm"], "reach_ratio": stance["reach_ratio"],
+    scale = stance["ref_px"] / standing["ref_m"]
+    va.px_per_m, va.scale_source = scale, "standing reach"
+    top_row = stance["tip_y"] if stance.get("tip_y") is not None else stance["hand_y"]
+    va.values = {"standing_reach_cm": 100.0 * standing["reach_m"], "reach_ratio": stance["reach_ratio"],
                  "seg_ratio": stance["seg_ratio"],
-                 "hip_standing_cm": 100.0 * stance["hip_px"] / scale["px_per_m"],
+                 "hip_standing_cm": 100.0 * standing["hip_m"],
                  # How far the hand can rise before it leaves the picture, at this distance from the camera.
-                 "headroom_cm": 100.0 * stance["hand_y"] / scale["px_per_m"]}
+                 "headroom_cm": 100.0 * top_row / scale}
+    if standing["tip_m"]:
+        va.values["standing_touch_cm"] = 100.0 * standing["tip_m"]
+    va.notes["ref_kind"] = stance["ref_kind"]
+    check = _depth_check(stance, standing, depth)
+    if check:
+        va.values.update(check)
     va.message = "Standing reach measured."
     if stance["tiptoe"]:
         va.flags.append(flag("tiptoe", "warning", "The heels looked lifted. Stand flat on both feet for the standing "
@@ -175,20 +235,99 @@ def _reach_only(pose: PoseSeries, side: str, stance: dict, body_height_m: float 
     return va
 
 
+def _measure_heights(pose: PoseSeries, ev: JumpEvents, ruler: Ruler, standing: dict | None, hand: dict | None,
+                     detail, approach: bool, hip_s: np.ndarray, feet_s: np.ndarray) -> dict:
+    """Hips, feet and hand above the floor during the jump, in metres, with one ruler."""
+    t = pose.t
+    T = ev.flight_time
+    out: dict = {"v": {}, "m": {}, "notes": {}, "flags": [], "reach": None}
+    v, m = out["v"], out["m"]
+    flight = _window(t, ev.t_takeoff, ev.t_landing)
+    hip_h = ruler.heights_m(hip_s)
+    if len(flight) and np.isfinite(hip_h[flight]).any():
+        i_peak = int(flight[int(np.nanargmax(hip_h[flight]))])
+        hip_peak = float(hip_h[i_peak])
+        hip_takeoff = ruler.height_m(interp_at(t, hip_s, ev.t_takeoff), ev.t_takeoff)
+        m.update(hip_peak=hip_peak, hip_takeoff=hip_takeoff)
+        if np.isfinite(hip_takeoff):
+            v["hip_rise_flight_cm"] = 100.0 * (hip_peak - hip_takeoff)
+        # Hip level when standing upright: measured standing (best), or just before a standing jump.
+        if standing is not None and np.isfinite(standing["hip_m"]):
+            hip_standing = standing["hip_m"]
+            out["notes"]["hip_standing"] = ("the standing reach in this clip" if standing["source"] == "this clip"
+                                            else "the standing reach stored in the profile")
+        elif not approach and np.isfinite(ev.standing_hip_y):
+            when = ev.t_start if np.isfinite(ev.t_start) else ev.t_takeoff - 0.8
+            hip_standing = ruler.height_m(ev.standing_hip_y, when)
+            out["notes"]["hip_standing"] = "the moment of standing still just before the dip"
+        else:
+            hip_standing = float("nan")
+        if np.isfinite(hip_standing):
+            rise = 100.0 * (hip_peak - hip_standing)
+            # At takeoff the hips are already higher than when standing flat (stretched onto the
+            # toes), so the rise above standing cannot be smaller than the rise after takeoff.
+            # If it is, that "standing" level was not the athlete standing upright.
+            after_takeoff = v.get("hip_rise_flight_cm", float("nan"))
+            if np.isfinite(after_takeoff) and rise > after_takeoff + HIPS_MAX_EXTRA_CM:
+                # Stretching onto the toes lifts the hips by a hand's width or two before
+                # takeoff, not by more: the picture scale does not fit this jump.
+                out["flags"].append(flag("hips_implausible", "info", f"The height at the hips came out as {rise:.0f} cm, "
+                                         f"far more than the {after_takeoff:.0f} cm the hips rose after takeoff. The picture "
+                                         "scale does not fit this jump, so it is not shown.", "hips"))
+            elif rise >= max(3.0, v.get("hip_rise_flight_cm", 0.0) - 3.0):
+                m["hip_standing"] = hip_standing
+                v["hip_rise_cm"] = rise
+                v["hip_standing_cm"] = 100.0 * hip_standing
+                v["hip_peak_cm"] = 100.0 * hip_peak
+            else:
+                out["flags"].append(flag("hips_unclear", "info", "The height at the hips is not shown: the athlete was not "
+                                         "standing upright at the moment taken as standing.", "hips"))
+    middle = _window(t, ev.t_takeoff + T / 3, ev.t_landing - T / 3)
+    feet_h = ruler.heights_m(feet_s)
+    if len(middle) and np.isfinite(feet_h[middle]).any():
+        # Middle third of the flight (within 3 % of the top of a parabola): one stray
+        # foot marker cannot decide the value.
+        m["feet_peak"] = float(np.nanmedian(feet_h[middle]))
+        v["foot_clearance_cm"] = 100.0 * m["feet_peak"]
+
+    if standing is not None and hand is not None:
+        knuckles = ruler.height_m(hand["hand_y"], hand["t"])
+        gain = knuckles - standing["reach_m"]
+        reach = {"source": standing["source"], "hand": hand["hand"], "cut_off": hand["cut_off"],
+                 "above_head": hand["above_head"], "t": hand["t"], "point": "knuckles",
+                 "standing_reach_cm": 100.0 * standing["reach_m"], "jump_reach_cm": 100.0 * knuckles,
+                 "gain_cm": 100.0 * gain, "knuckle_gain_cm": 100.0 * gain, "touch_cm": None, "tip_y": None}
+        if standing.get("tip_m"):
+            # Fingertips: measured at the top of the jump too when the hand model found them
+            # there; otherwise the standing fingertip height plus the rise of the knuckles.
+            tip = tip_peak(detail, ruler, hand["t"], hand["hand"])
+            if tip is not None and abs((tip["height_m"] - standing["tip_m"]) - gain) <= 0.10:
+                reach.update(point="fingertips", standing_reach_cm=100.0 * standing["tip_m"],
+                             jump_reach_cm=100.0 * tip["height_m"], gain_cm=100.0 * (tip["height_m"] - standing["tip_m"]),
+                             touch_cm=100.0 * tip["height_m"], t=tip["t"], tip_y=tip["tip_y"])
+            else:
+                reach["touch_cm"] = 100.0 * (standing["tip_m"] + gain)
+        m.update(hand_peak=reach["jump_reach_cm"] / 100.0, hand_standing=reach["standing_reach_cm"] / 100.0)
+        out["reach"] = reach
+    return out
+
+
 def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
-                 calibration: dict | None = None) -> VideoAnalysis:
+                 calibration: dict | None = None, detail=None, depth: dict | None = None) -> VideoAnalysis:
     """All video metrics of one clip.
 
     `calibration` are the body proportions from the athlete's profile (standing reach
-    measured in an earlier clip); see heights.py.
+    measured in an earlier clip); see heights.py. `detail` are the close-up measurements of
+    this clip (top of the head, fingertips; detail.py). `depth` is the athlete's distance
+    from the camera over time, from the depth camera: {"t", "z" in metres, "focal_px"}.
     """
     if pose.valid.sum() < 10:
         return VideoAnalysis("no_person", "No person was found in this clip.", stream=pose.stream, fps=pose.fps)
     side, ev = _find_jump(pose)
     if not ev.found:
-        stance = find_reach_stance(pose, side)
+        stance = find_reach_stance(pose, side, detail=detail)
         if stance is not None:
-            return _reach_only(pose, side, stance, body_height_m)
+            return _reach_only(pose, side, stance, body_height_m, depth)
         va = VideoAnalysis("no_jump", stream=pose.stream, fps=pose.fps, side=side, events=ev)
         if "no person" in ev.reason:
             va.status = "no_person"
@@ -230,83 +369,113 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
         if approach and contact is not None and contact.pushed and np.isfinite(contact.duration):
             v[f"contact_{foot}_s"] = contact.duration
 
-    # ---- picture scale (pixels per metre) ----
-    # Best first: the athlete measured standing (in this clip or in the profile); then the
-    # entered body height with average body proportions; then gravity (the curvature of the
-    # flight parabola, noisy at 30 pictures per second); last an assumed height.
+    # ---- picture scale and floor: pixels to metres at the athlete, at every moment ----
+    # The metres come, best first, from: the athlete measured standing (in this clip or in
+    # the profile); the entered body height with average body proportions; gravity (the
+    # curvature of the flight parabola, noisy at 30 pictures per second); an assumed height.
+    # Movement towards the camera is handled by the ruler (perspective.py).
     start_of_jump = min(x for x in (ev.t_start, phases.t_plant, ev.t_takeoff - 1.0) if np.isfinite(x))
-    stance = find_reach_stance(pose, side, exclude=(start_of_jump - 0.2, ev.t_landing + 0.5))
-    standing = calibrated_scale(stance, calibration, ev.body_px * SHOULDER_TO_ANKLE, body_height_m)
+    stance = find_reach_stance(pose, side, exclude=(start_of_jump - 0.2, ev.t_landing + 0.5), detail=detail)
+    standing = standing_measures(stance, calibration, body_height_m)
+    jump_chain = ev.body_px * SHOULDER_TO_ANKLE
+    # Seen from the front or the back, bent legs look shorter in the picture, so the usual
+    # (middle) body length around the jump is too small and every height comes out too large.
+    # There the body length is taken from the moments in which the athlete is stretched.
+    shoulders = np.abs(pose.point("left_shoulder")[:, 0] - pose.point("right_shoulder")[:, 0])
+    torso = np.linalg.norm(pose.point(f"{side}_shoulder") - pose.point(f"{side}_hip"), axis=1)
+    around_jump = _window(t, ev.t_takeoff - 0.5, ev.t_landing)
+    front_ratio = np.nanmedian(shoulders[around_jump] / torso[around_jump]) if len(around_jump) else float("nan")
+    if np.isfinite(front_ratio) and front_ratio > 0.45:
+        both = np.fmax(segments_px(pose, "left"), segments_px(pose, "right"))[around_jump]
+        if np.isfinite(both).sum() >= 4:
+            jump_chain = max(jump_chain, float(np.nanpercentile(both, 85)))
+            va.notes["body_length"] = "stretched"
+    const_scale, same_spot = None, False
     if standing is not None:
-        scale, source = standing["px_per_m"], "standing reach" if standing["source"] == "this clip" else "profile"
+        chain_m = standing["chain_m"]
+        source = "standing reach" if standing["source"] == "this clip" else "profile"
+        if standing["source"] == "this clip" and abs(jump_chain / stance["segments_px"] - 1.0) <= SAME_DISTANCE:
+            jump_chain, same_spot = stance["segments_px"], True
     elif body_height_m:
-        scale, source = ev.body_px / body_height_m, "body height"
+        chain_m, source = SHOULDER_TO_ANKLE * body_height_m, "body height"
     elif np.isfinite(ev.px_per_m) and 1.35 <= ev.body_px / ev.px_per_m <= 2.25:
-        scale, source = ev.px_per_m, "gravity"
+        chain_m, source, const_scale = None, "gravity", ev.px_per_m
     else:
-        scale, source = ev.body_px / ASSUMED_BODY_HEIGHT_M, "assumed"
+        chain_m, source, const_scale = None, "assumed", ev.body_px / ASSUMED_BODY_HEIGHT_M
+    rulers = {"body": build_ruler(pose, ev, chain_m=chain_m, jump_chain_px=jump_chain, source=source,
+                                  const_scale=const_scale)}
+    # Depth camera: the distance to the athlete gives the picture scale directly. To agree
+    # with the standing reach (which is in "body height" metres), the factor between distance
+    # and scale is the one found while the athlete stood for the calibration (depth_k).
+    distance = _distance_series(t, depth)
+    depth_primary = False
+    if distance is not None:
+        check = _depth_check(stance, standing, depth) if (stance is not None and standing is not None
+                                                           and standing["source"] == "this clip") else None
+        depth_k = (check or {}).get("depth_k") or (calibration or {}).get("depth_k")
+        candidate = build_ruler(pose, ev, chain_m=None, jump_chain_px=jump_chain, source="depth",
+                                distance_m=distance, focal_px=float(depth_k or depth["focal_px"]))
+        ratio = candidate.scale(ev.t_takeoff) / rulers["body"].scale(ev.t_takeoff)
+        v["distance_takeoff_m"] = float(np.interp(ev.t_takeoff, t[np.isfinite(distance)], distance[np.isfinite(distance)]))
+        v["depth_scale_ratio"] = float(ratio)
+        va.notes["depth_factor"] = "calibration" if depth_k else "factory"
+        if not np.isfinite(ratio):
+            flags.append(flag("depth_missing", "info", "The depth camera did not see the athlete well enough at takeoff; "
+                              "the picture scale comes from the body instead.", "reach", "hips", "distances"))
+        elif source not in ("gravity", "assumed") and not 0.85 <= ratio <= 1.18:
+            flags.append(flag("depth_disagrees", "warning", f"The depth camera and the body size disagree on the picture "
+                              f"scale by {100 * abs(ratio - 1):.0f} %. The body size is used.", "reach", "hips", "distances"))
+        else:
+            rulers["depth"] = candidate
+            # Heights that are compared with the stored standing reach need the factor from
+            # the same calibration; differences inside one clip do not.
+            depth_primary = bool(depth_k) or standing is None or standing["source"] == "this clip"
+    ruler = rulers["depth"] if depth_primary else rulers["body"]
+    other = rulers.get("body" if depth_primary else "depth") if len(rulers) > 1 else None
+    scale, source = ruler.scale(ev.t_takeoff), ruler.source
+    va.ruler = ruler
     va.px_per_m, va.scale_source, va.stance = float(scale), source, stance
     v["body_height_est_m"] = ev.body_px / scale
+    if ruler.source == "depth":
+        v["size_change_flight"] = ruler.notes["size_change"]
 
     # ---- heights measured in the picture ----
     gap = max(1, int(0.08 * pose.fps))
     hip_s = smooth(fill_gaps(hip_y(pose), gap), pose.fps, window_s=0.07, poly=2)
     feet_s = smooth(fill_gaps(lowest_foot_y(pose), gap), pose.fps, window_s=0.05, poly=2)
     flight = _window(t, ev.t_takeoff, ev.t_landing)
-    levels = va.levels
-    levels["ground_y"] = ev.ground_y
-    if len(flight) and np.isfinite(hip_s[flight]).any():
-        hip_peak = float(np.nanmin(hip_s[flight]))
-        hip_takeoff = interp_at(t, hip_s, ev.t_takeoff)
-        levels.update(hip_peak_y=hip_peak, hip_takeoff_y=hip_takeoff)
-        if np.isfinite(hip_takeoff):
-            v["hip_rise_flight_cm"] = 100.0 * (hip_takeoff - hip_peak) / scale
-        # Hip level when standing upright: measured standing (best), or just before a standing jump.
-        if standing is not None and np.isfinite(standing["hip_px"]):
-            standing_hip = ev.ground_y - standing["hip_px"]
-            va.notes["hip_standing"] = ("the standing reach in this clip" if standing["source"] == "this clip"
-                                        else "the standing reach stored in the profile")
-        elif not approach and np.isfinite(ev.standing_hip_y):
-            standing_hip = ev.standing_hip_y
-            va.notes["hip_standing"] = "the moment of standing still just before the dip"
-        else:
-            standing_hip = float("nan")
-        if np.isfinite(standing_hip):
-            rise = 100.0 * (standing_hip - hip_peak) / scale
-            # At takeoff the hips are already higher than when standing flat (stretched onto the
-            # toes), so the rise above standing cannot be smaller than the rise after takeoff.
-            # If it is, that "standing" level was not the athlete standing upright.
-            if rise >= max(3.0, v.get("hip_rise_flight_cm", 0.0) - 3.0):
-                levels["standing_hip_y"] = standing_hip
-                v["hip_rise_cm"] = rise
-                v["hip_standing_cm"] = 100.0 * (ev.ground_y - standing_hip) / scale
-                v["hip_peak_cm"] = 100.0 * (ev.ground_y - hip_peak) / scale
-            else:
-                flags.append(flag("hips_unclear", "info", "The height at the hips is not shown: the athlete was not "
-                                  "standing upright at the moment taken as standing.", "hips"))
-    middle = _window(t, ev.t_takeoff + T / 3, ev.t_landing - T / 3)
-    if len(middle) and np.isfinite(feet_s[middle]).any():
-        # Middle third of the flight (within 3 % of the top of a parabola): one stray
-        # foot marker cannot decide the value.
-        feet_peak = float(np.nanmedian(feet_s[middle]))
-        levels["feet_peak_y"] = feet_peak
-        v["foot_clearance_cm"] = 100.0 * (ev.ground_y - feet_peak) / scale
-
-    hand = jump_reach(pose, ev.t_takeoff, ev.t_landing, ev.ground_y)
-    if hand is not None:
-        levels.update(hand_peak_y=hand["hand_y"], t_hand_peak=hand["t"])
-    reach = reach_gain(standing, hand)
+    hand = jump_reach(pose, ev.t_takeoff, ev.t_landing)
+    measured = _measure_heights(pose, ev, ruler, standing, hand, detail, approach, hip_s, feet_s)
+    v.update(measured["v"])
+    va.notes.update(measured["notes"])
+    flags.extend(measured["flags"])
+    heights_m = measured["m"]
+    reach = measured["reach"]
     if reach is not None:
-        levels["standing_hand_y"] = ev.ground_y - standing["standing_px"]
+        # About how exact: best when the athlete was measured standing on the same spot.
+        reach["accuracy_cm"] = 2.0 if (same_spot and not ruler.moving) else 4.0 if ruler.source == "depth" else 5.0
         v["standing_reach_cm"] = reach["standing_reach_cm"]
         usable = reach["above_head"] and not reach["cut_off"] and 3.0 <= reach["gain_cm"] <= 150.0
+        # The hand cannot rise much more than the body does: the body rises by about the
+        # flight-time height, and stretching (toes, shoulder, a straighter arm) adds a hand's
+        # length or two. More than that means the picture scale or the floor line is wrong.
+        rise = max(v["jump_height_cm"], v.get("hip_rise_flight_cm", 0.0))
+        reach["implausible"] = bool(usable and reach["gain_cm"] > rise + REACH_MAX_EXTRA_CM)
+        usable = usable and not reach["implausible"]
         reach["usable"] = bool(usable)
         if usable:
             v["jump_reach_cm"] = reach["jump_reach_cm"]
             v["reach_jump_cm"] = reach["gain_cm"]
+            if reach["touch_cm"] is not None:
+                v["touch_cm"] = reach["touch_cm"]
             if reach["gain_cm"] < v["jump_height_cm"] - 3.0:
                 flags.append(flag("reach_low", "warning", "The hand rose less than the body did: the arm was probably "
                                   "not fully stretched at the top, or the standing reach was taken on tiptoes.", "reach"))
+        elif reach["implausible"]:
+            flags.append(flag("reach_implausible", "info", f"The height at the hand came out as {reach['gain_cm']:.0f} cm, "
+                              "far more than the body rose. The picture scale does not fit this jump (jump at another "
+                              "distance from the camera than the calibration, seen from the front), so it is not shown.",
+                              "reach"))
         elif reach["cut_off"]:
             flags.append(flag("hand_cut_off", "info", "The hand left the picture at the top, so the height at the hand "
                               "could not be measured. Move the camera back or turn it upright (Rotate 90°).", "reach"))
@@ -314,6 +483,26 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
     if stance is not None and stance["tiptoe"]:
         flags.append(flag("tiptoe", "warning", "The heels looked lifted during the standing reach. Stand flat on both "
                           "feet for it, otherwise the jump height comes out too low.", "reach"))
+    if other is not None:
+        # The same heights with the other ruler, as a cross-check.
+        again = _measure_heights(pose, ev, other, standing, hand, detail, approach, hip_s, feet_s)
+        va.cross = {"source": other.source, "primary": ruler.source,
+                    "reach_cm": again["reach"]["gain_cm"] if again["reach"] else None,
+                    "hip_rise_cm": again["v"].get("hip_rise_cm"), "hip_rise_flight_cm": again["v"].get("hip_rise_flight_cm")}
+
+    # Image rows of the measured heights in the picture of the top of the jump, for drawing.
+    t_show = reach["t"] if (reach is not None and reach.get("usable")) else ev.t_peak
+    levels = va.levels
+    levels["t_show"] = float(t_show)
+    levels["ground_y"] = ruler.floor(t_show)
+    levels["ground_takeoff_y"] = ruler.floor(ev.t_takeoff)
+    levels["ground_landing_y"] = ruler.floor(ev.t_landing)
+    for key, name in (("hip_peak", "hip_peak_y"), ("hip_takeoff", "hip_takeoff_y"), ("hip_standing", "standing_hip_y"),
+                      ("feet_peak", "feet_peak_y"), ("hand_peak", "hand_peak_y"), ("hand_standing", "standing_hand_y")):
+        if key in heights_m and np.isfinite(heights_m[key]):
+            levels[name] = ruler.row_of(heights_m[key], t_show)
+    if hand is not None:
+        levels["t_hand_peak"] = hand["t"]
 
     # ---- countermovement ----
     if np.isfinite(ev.standing_hip_y):
@@ -409,10 +598,14 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
     if v["side_view"] < 0.5:
         flags.append(flag("not_side_on", "info", "Filmed from the front or at an angle: heights and timing are measured "
                           "as usual, but joint angles are not reliable. Film from the side for technique tips.", "angles"))
-    if abs(phases.depth_change) > DEPTH_CHANGE:
-        flags.append(flag("toward_camera", "warning", "The athlete came towards the camera (or moved away) during the "
-                          "approach. Approach speed and horizontal distance only see movement across the picture and "
-                          "are less exact here. The jump height is not affected.", "distances"))
+    if ruler.source == "depth" and (ruler.moving or abs(phases.depth_change) > DEPTH_CHANGE):
+        flags.append(flag("toward_camera", "info", "The athlete moved towards or away from the camera. The depth camera "
+                          "followed the distance, so heights are measured with the picture scale of each moment. "
+                          "Approach speed and horizontal distance only see movement across the picture.", "distances"))
+    elif abs(phases.depth_change) > DEPTH_CHANGE:
+        flags.append(flag("toward_camera", "warning", "The athlete came towards the camera (or moved away) and no depth "
+                          "camera followed the distance, so heights measured in the picture, approach speed and "
+                          "horizontal distance are less exact here.", "reach", "hips", "distances"))
     if len(flight):
         margin = 0.01
         pts = pose.xy[flight]

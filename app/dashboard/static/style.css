@@ -71,6 +71,10 @@ b { font-weight: 600; }
   font-size: 96px; font-weight: 700; color: #fff; background: rgba(0, 0, 0, 0.35);
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
 }
+.countdown.guide {
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0) 45%); align-items: flex-end;
+  font-size: 22px; line-height: 1.25; text-align: center; padding: 14px;
+}
 .countdown.rec { background: transparent; align-items: flex-start; justify-content: flex-start; font-size: 15px; padding: 10px; }
 .countdown.rec::before {
   content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--critical);

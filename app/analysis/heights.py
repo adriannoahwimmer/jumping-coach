@@ -5,16 +5,20 @@ the ground. Athletes usually mean something else: how much higher the hand gets 
 standing and reaching up ("standing reach" vs "jump reach", as on a Vertec). That is
 measured here, with the athlete's own body as the ruler:
 
-  1. Standing reach: the athlete stands still with one hand stretched up. Measured are the
-     hand above the floor and the eyes above the floor, both in pixels. Their ratio is a
-     body proportion and does not depend on the distance to the camera.
+  1. Standing reach (the calibration): the athlete stands still with one hand stretched up.
+     Measured in pixels above the floor: the hand, the hips, and a reference length that
+     is known in metres. The reference is the top of the head (= the entered body height)
+     when the head model found it, otherwise the eyes (93.6 % of the body height, a
+     standard body proportion). All other lengths are stored as ratios to that reference,
+     which do not depend on the distance to the camera.
   2. Jump reach: the highest point of the hand above the floor during the jump.
-  3. Pixels become centimetres through the athlete's body height: the eyes are at 93.6 %
-     of it (a standard body proportion).
+  3. Pixels become metres through a `Ruler` (perspective.py): the floor row and the
+     pixels per metre at the athlete at that moment.
 
-The hand is tracked at the knuckles (the skeleton model has no fingertips), so absolute
-reach heights are about 9 cm below a fingertip measurement. The difference between jump
-reach and standing reach is not affected.
+The skeleton model follows the hand at the knuckles; it has no fingertips. A second model
+(detail.py) finds the fingertips in the calibration picture and at the top of the jump.
+Where it found them in both, the heights are fingertip heights; otherwise knuckle heights,
+which are about 9 cm lower in absolute terms and give the same difference.
 """
 from __future__ import annotations
 
@@ -28,6 +32,8 @@ EYE_HEIGHT_FRACTION = 0.936    # eye height / body height
 HAND_POINTS = ("wrist", "index", "pinky", "thumb")
 SAME_DISTANCE = 0.04           # body size within 4 %: stance and jump are equally far from the camera
 MIN_STANCE_S = 0.35
+HEAD_ABOVE_EYES = (0.035, 0.115)   # top of the head above the eyes, as a share of the body height: accepted range
+TIP_ABOVE_KNUCKLES = (0.0, 0.11)   # fingertips above the skeleton's hand point, as a share of the body height
 
 
 def hand_top_y(pose: PoseSeries) -> tuple[np.ndarray, np.ndarray]:
@@ -62,11 +68,13 @@ def segments_px(pose: PoseSeries, side: str) -> np.ndarray:
             + np.linalg.norm(p["knee"] - p["ankle"], axis=1))
 
 
-def find_reach_stance(pose: PoseSeries, side: str, exclude: tuple[float, float] | None = None) -> dict | None:
+def find_reach_stance(pose: PoseSeries, side: str, exclude: tuple[float, float] | None = None,
+                      detail=None) -> dict | None:
     """The moment the athlete stands still with a hand stretched up, if the clip has one.
 
-    Returns the measurements of that stance in pixels, or None. `exclude` is the time span
-    of the jump itself, which must not be mistaken for a stance.
+    Returns the measurements of that stance in pixels and as body proportions, or None.
+    `exclude` is the time span of the jump itself, which must not be mistaken for a stance.
+    `detail` are the close-up measurements (top of the head, fingertips) when they exist.
     """
     if pose.valid.sum() < 10:
         return None
@@ -127,14 +135,60 @@ def find_reach_stance(pose: PoseSeries, side: str, exclude: tuple[float, float] 
             }
     if best is None or not np.isfinite(best["upright_px"]) or best["upright_px"] <= 0:
         return None
-    best["reach_ratio"] = best["reach_px"] / best["upright_px"]       # hand height / eye height
-    best["seg_ratio"] = best["segments_px"] / best["upright_px"]      # body proportion, for other clips
-    best["hip_ratio"] = best["hip_px"] / best["upright_px"]           # hip height / eye height
+
+    # Standing tall with the arms down, on the same spot (before or after the reach): there
+    # the head is upright, so eyes and top of the head are at their true height. While
+    # reaching, the head tilts and the body leans, which makes them a little lower.
+    with np.errstate(invalid="ignore"):
+        shoulders = np.fmin(pose.point("left_shoulder")[:, 1], pose.point("right_shoulder")[:, 1])
+        tall = (still & (top_s > shoulders) & (np.abs(ground - best["ground_y"]) < 0.02 * best["body_px"])
+                & (np.abs(seg / best["segments_px"] - 1.0) < 0.05) & (np.abs(t - best["t_best"]) < 8.0))
+    if exclude is not None:
+        tall &= ~((t >= exclude[0]) & (t <= exclude[1]))
+    best["upright"] = None
+    spans, start = [], None
+    for i, flag in enumerate(np.append(tall, False)):
+        if flag and start is None:
+            start = i
+        elif not flag and start is not None:
+            spans.append((start, i - 1))
+            start = None
+    spans = [(a, b) for a, b in spans if t[b] - t[a] >= MIN_STANCE_S]
+    if spans:
+        a, b = max(spans, key=lambda ab: t[ab[1]] - t[ab[0]])
+        sel = np.arange(a, b + 1)
+        eyes_tall = float(np.nanmedian(eye_y(pose)[sel]))
+        floor_tall = float(np.nanmedian(feet[sel]))
+        if np.isfinite(eyes_tall) and floor_tall - eyes_tall > 0:
+            best["upright"] = {"t0": float(t[a]), "t1": float(t[b]), "ground_y": floor_tall}
+            best["upright_px"] = floor_tall - eyes_tall
+    measured_at = best["upright"] or best
+
+    # The reference length that is known in metres: the top of the head (the body height)
+    # when the head model found it and it fits the eyes; otherwise the eyes.
+    best.update(ref_px=best["upright_px"], ref_frac=EYE_HEIGHT_FRACTION, ref_kind="eyes", head_y=None, tip_y=None)
+    if detail is not None:
+        head = detail.head_between(measured_at["t0"], measured_at["t1"])
+        above_eyes = (measured_at["ground_y"] - head) - best["upright_px"] if np.isfinite(head) else float("nan")
+        # In shares of the body height, which the eyes give well enough for this check.
+        share = above_eyes / (best["upright_px"] / EYE_HEIGHT_FRACTION) if np.isfinite(above_eyes) else float("nan")
+        if np.isfinite(share) and HEAD_ABOVE_EYES[0] <= share <= HEAD_ABOVE_EYES[1]:
+            best.update(ref_px=measured_at["ground_y"] - head, ref_frac=1.0, ref_kind="head", head_y=float(head))
+        tip = detail.tip_between(best["t0"], best["t1"], best["hand"])
+        if np.isfinite(tip):
+            extra = (best["hand_y"] - tip) / (best["ref_px"] / best["ref_frac"])
+            if TIP_ABOVE_KNUCKLES[0] <= extra <= TIP_ABOVE_KNUCKLES[1]:
+                best["tip_y"] = float(tip)
+    ref = best["ref_px"]
+    best["reach_ratio"] = best["reach_px"] / ref           # hand height / reference
+    best["seg_ratio"] = best["segments_px"] / ref           # body proportion, for other clips
+    best["hip_ratio"] = best["hip_px"] / ref                # hip height / reference
+    best["tip_ratio"] = (best["ground_y"] - best["tip_y"]) / ref if best["tip_y"] is not None else None
     return best
 
 
-def jump_reach(pose: PoseSeries, t_takeoff: float, t_landing: float, ground_y: float) -> dict | None:
-    """Highest point of the hand during the jump, in pixels above the floor at the takeoff spot."""
+def jump_reach(pose: PoseSeries, t_takeoff: float, t_landing: float) -> dict | None:
+    """Highest point of the hand during the jump: its image row and when it was reached."""
     t = pose.t
     fps = pose.fps or 30.0
     gap = max(1, int(round(0.08 * fps)))
@@ -146,7 +200,7 @@ def jump_reach(pose: PoseSeries, t_takeoff: float, t_landing: float, ground_y: f
     i = int(sel[np.argmin(top_s[sel])])
     nose = pose.point("nose")[i, 1]
     return {
-        "t": float(t[i]), "hand_y": float(top_s[i]), "reach_px": float(ground_y - top_s[i]),
+        "t": float(t[i]), "hand_y": float(top_s[i]),
         "hand": "left" if which[i] == 0 else "right",
         "above_head": bool(np.isfinite(nose) and top_s[i] < nose),
         # The hand may have left the picture at the top: then the true peak was not seen.
@@ -154,47 +208,43 @@ def jump_reach(pose: PoseSeries, t_takeoff: float, t_landing: float, ground_y: f
     }
 
 
-def calibrated_scale(stance: dict | None, calibration: dict | None, jump_segments_px: float,
-                     body_height_m: float | None) -> dict | None:
-    """Picture scale at the jump and the athlete's standing levels there, in pixels.
+def standing_measures(stance: dict | None, calibration: dict | None, body_height_m: float | None) -> dict | None:
+    """The athlete's standing lengths in metres: hand, hips, fingertips, and the body length
+    (shoulder-hip-knee-ankle) that tells the picture scale in other clips.
 
     `stance` is a standing reach found in this clip; `calibration` are the body proportions
     stored in the athlete's profile from an earlier clip. One of them is needed, plus the
     body height. Returns None when the athlete has not been measured standing.
     """
-    if not body_height_m or not np.isfinite(jump_segments_px) or jump_segments_px <= 0:
+    if not body_height_m:
         return None
-    eye_height_m = EYE_HEIGHT_FRACTION * body_height_m
-    if stance is not None and stance["segments_px"] > 0:
-        ratio = jump_segments_px / stance["segments_px"]     # how much larger the athlete is at the jump
-        same_spot = abs(ratio - 1.0) <= SAME_DISTANCE
-        factor = 1.0 if same_spot else ratio
-        out = {"source": "this clip", "accuracy_cm": 2.0 if same_spot else 5.0,
-               "upright_px": stance["upright_px"] * factor, "standing_px": stance["reach_px"] * factor,
-               "hip_px": stance["hip_px"] * factor, "reach_ratio": stance["reach_ratio"]}
+    if stance is not None and stance.get("segments_px", 0) > 0:
+        src, source = stance, "this clip"
     elif calibration and calibration.get("reach_ratio") and calibration.get("seg_ratio"):
-        upright = jump_segments_px / calibration["seg_ratio"]
-        out = {"source": "profile", "accuracy_cm": 5.0, "upright_px": upright,
-               "standing_px": calibration["reach_ratio"] * upright,
-               "hip_px": calibration.get("hip_ratio", float("nan")) * upright,
-               "reach_ratio": calibration["reach_ratio"]}
+        src, source = calibration, "profile"
     else:
         return None
-    if not np.isfinite(out["upright_px"]) or out["upright_px"] <= 0:
-        return None
-    out["px_per_m"] = float(out["upright_px"] / eye_height_m)
-    out["standing_reach_cm"] = float(100.0 * out["reach_ratio"] * eye_height_m)
-    return out
-
-
-def reach_gain(scale: dict | None, jump: dict | None) -> dict | None:
-    """Jump reach minus standing reach in centimetres, when both were measured."""
-    if scale is None or jump is None:
-        return None
+    frac = float(src.get("ref_frac") or EYE_HEIGHT_FRACTION)
+    ref_m = frac * body_height_m
+    tip, hip = src.get("tip_ratio"), src.get("hip_ratio")
     return {
-        "source": scale["source"], "accuracy_cm": scale["accuracy_cm"],
-        "standing_reach_cm": scale["standing_reach_cm"],
-        "jump_reach_cm": float(100.0 * jump["reach_px"] / scale["px_per_m"]),
-        "gain_cm": float(100.0 * (jump["reach_px"] - scale["standing_px"]) / scale["px_per_m"]),
-        "hand": jump["hand"], "cut_off": jump["cut_off"], "above_head": jump["above_head"], "t": jump["t"],
+        "source": source, "ref_m": ref_m, "ref_kind": src.get("ref_kind") or "eyes",
+        "chain_m": float(src["seg_ratio"]) * ref_m,
+        "reach_m": float(src["reach_ratio"]) * ref_m,
+        "hip_m": float(hip) * ref_m if hip else float("nan"),
+        "tip_m": float(tip) * ref_m if tip else None,
+        "stance": stance if source == "this clip" else None,
     }
+
+
+def tip_peak(detail, ruler, t_peak: float, hand: str, window_s: float = 0.12) -> dict | None:
+    """Highest fingertip height above the floor found around the top of the jump, in metres."""
+    if detail is None:
+        return None
+    times, rows = detail.tips_near(t_peak, window_s, hand)
+    best = None
+    for time, row in zip(times, rows):
+        height = ruler.height_m(row, time)
+        if np.isfinite(height) and (best is None or height > best["height_m"]):
+            best = {"t": float(time), "tip_y": float(row), "height_m": float(height)}
+    return best

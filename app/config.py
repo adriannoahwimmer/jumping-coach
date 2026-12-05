@@ -30,6 +30,10 @@ class CameraSettings:
     # Upper limit for auto exposure in microseconds. Shorter = less motion blur, darker image.
     color_max_exposure_us: int = 8000
     mono_max_exposure_us: int = 4000
+    # Depth pictures from the two global-shutter cameras (needs use_mono). The camera computes
+    # the distance for every n-th picture pair: 99 fps / 6 = about 16 depth pictures per second.
+    use_depth: bool = True
+    depth_every: int = 6
 
 
 @dataclass

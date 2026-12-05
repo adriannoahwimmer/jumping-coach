@@ -81,6 +81,10 @@ function renderStatus(s) {
   for (const [name, st] of Object.entries(s.streams || {})) {
     chips.push(chip(null, STREAM_NAMES[name] || name, `${st.width}×${st.height} · ${Math.round(st.fps)} fps`));
   }
+  if (s.depth && s.depth.wanted && !s.camera_error && /oak/i.test(s.source || "")) {
+    chips.push(s.depth.on ? chip(s.depth.fps >= 5 ? "good" : "warning", "Depth", `${s.depth.fps} per second`)
+      : chip("warning", "Depth", "not available"));
+  }
   chips.push(chip(s.person ? "good" : "warning", "Athlete", s.person ? "in picture" : "not in picture"));
   if (s.processing) chips.push(chip("warning", "Analysing", "jump " + s.processing.slice(-3)));
   $("#chips").innerHTML = chips.join("");
@@ -93,6 +97,11 @@ function renderStatus(s) {
   updateButtons();
   const auto = $("#auto-trigger");
   if (document.activeElement !== auto) auto.checked = !!s.auto_trigger;
+  const depthBox = $("#depth-on");
+  if (s.depth && document.activeElement !== depthBox) depthBox.checked = !!s.depth.wanted;
+  $("#depth-state").textContent = !s.depth || !s.depth.wanted ? "" : s.depth.on ? "follows the distance to the athlete"
+    : s.depth.error ? "could not be started: scale from the body instead" : "only with the OAK camera";
+  $("#depth-state").title = (s.depth && s.depth.error) || "";
   renderVoice(s.voice);
 }
 
@@ -133,10 +142,11 @@ function showCountdown(msg) {
   const el = $("#countdown");
   if (msg.n === null || msg.n === undefined) { el.hidden = true; return; }
   el.hidden = false;
+  if (msg.text) { el.className = "countdown guide"; el.textContent = msg.text; return; }
   if (msg.n > 0) { el.className = "countdown"; el.textContent = msg.n; }
   else {
     el.className = "countdown rec";
-    el.textContent = msg.trigger === "reach" ? "Hold still: feet flat, one hand as high as you can" : "Recording: jump now";
+    el.textContent = msg.trigger === "reach" ? "Stand tall for a moment, then one hand as high as you can — and hold" : "Recording: jump now";
   }
 }
 
@@ -197,16 +207,20 @@ function renderAthletes() {
   const reach = a && a.reach && a.reach.standing_reach_cm ? a.reach : null;
   const button = $("#btn-reach");
   if (reach) {
-    const hips = reach.hip_ratio && a.body_height_m ? Math.round(100 * reach.hip_ratio * EYE_HEIGHT * a.body_height_m) : null;
+    const hips = reach.hip_ratio && a.body_height_m ? Math.round(100 * reach.hip_ratio * (reach.ref_frac || EYE_HEIGHT) * a.body_height_m) : null;
     stepState($("#calibration-state"), "good", "done");
-    $("#calibration-text").innerHTML = `Standing reach <b>${Math.round(reach.standing_reach_cm)} cm</b>${hips ? ` · hips <b>${hips} cm</b>` : ""}
+    const touch = reach.standing_touch_cm;
+    $("#calibration-text").innerHTML = `Standing reach <b>${Math.round(touch || reach.standing_reach_cm)} cm</b>
+      <span class="muted small">${touch ? "fingertips" : "knuckles"}</span>${hips ? ` · hips <b>${hips} cm</b>` : ""}
+      <span class="muted small">ruler: ${reach.ref_kind === "head" ? "top of the head" : "eye height"}${reach.depth_k ? " · depth camera" : ""}</span>
       <span class="muted small">measured ${esc((reach.measured || "").replace("T", " ").slice(5, 16))}</span>`;
     button.textContent = "Measure again";
     button.classList.remove("primary");
   } else {
     stepState($("#calibration-state"), a ? "warning" : "", a ? "not done yet" : "");
-    $("#calibration-text").innerHTML = `Stand side-on to the camera, <b>flat on both feet</b> (not on your toes), and stretch
-      <b>one hand up as high as you can</b>. After the countdown hold still for 3 seconds. Whole body and hand must be in the picture.`;
+    $("#calibration-text").innerHTML = `Stand where you will jump, <b>flat on both feet</b> (not on your toes). The voice leads you:
+      first <b>stand tall with your arms down</b>, then stretch <b>one hand up as high as you can</b> and hold.
+      Whole body and hand must be in the picture.`;
     button.textContent = "Measure standing reach";
     button.classList.toggle("primary", !!a);
   }
@@ -614,7 +628,10 @@ function renderJump() {
       </div>
       ${r.status === "reach" ? `<div class="card tip"><div class="category">Step 1 · Calibration</div>
         <div class="title">${h.value ? `Stored for ${esc((d.athlete && d.athlete.label) || "this athlete")}` : "Body height missing"}</div>
-        <div class="text">${h.value ? `Standing reach ${esc(h.value)} cm${r.calibration && r.calibration.hip_standing_cm ? `, hips ${esc(r.calibration.hip_standing_cm)} cm above the floor` : ""}.
+        <div class="text">${h.value ? `Standing reach ${esc(h.value)} cm${r.calibration && r.calibration.touch_cm ? " at the fingertips" : " at the knuckles"}${r.calibration && r.calibration.hip_standing_cm ? `, hips ${esc(r.calibration.hip_standing_cm)} cm above the floor` : ""}.
+          ${r.calibration ? `Ruler: floor to ${r.calibration.ruler === "head" ? "the top of your head (your body height)" : "your eyes (93.6 % of your body height)"}.` : ""}
+          ${r.calibration && r.calibration.depth ? `Depth camera: you stood ${esc(r.calibration.depth.distance_m)} m away; by the depth camera alone you would be
+            ${esc(r.calibration.depth.body_height_by_depth_cm)} cm tall (${r.calibration.depth.difference_percent >= 0 ? "+" : ""}${esc(r.calibration.depth.difference_percent)} % against the entered height).` : ""}
           ${r.calibration && r.calibration.headroom_cm !== null && r.calibration.headroom_cm !== undefined
             ? `The picture has room for a jump of up to about ${esc(r.calibration.headroom_cm)} cm at this distance from the camera.` : ""}
           Next: step 2, jump and reach up with one hand.` : esc(r.message || "")}</div></div>`
@@ -1078,6 +1095,7 @@ $("#btn-reach").onclick = () => {
 $("#btn-rotate").onclick = () => post("/api/settings", { rotate: (((state.status && state.status.rotate) || 0) + 90) % 360 });
 $("#auto-trigger").onchange = (event) => post("/api/settings", { auto_trigger: event.target.checked });
 $("#voice-on").onchange = (event) => post("/api/settings", { voice: event.target.checked });
+$("#depth-on").onchange = (event) => post("/api/settings", { depth: event.target.checked });
 
 $("#btn-upload").onclick = () => $("#upload-file").click();
 $("#upload-file").onchange = async (event) => {

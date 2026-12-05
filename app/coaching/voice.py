@@ -59,7 +59,9 @@ def spoken_parts(result: dict) -> list[str]:
     value = headline.get("value")
     if status == "ok" and value is not None:
         kind = headline.get("key")
-        first = (f"{_cm(value)} above your standing reach." if kind == "reach" else
+        touch = (result.get("reach") or {}).get("touch_cm")
+        first = (f"{_cm(value)} above your standing reach." + (f" You touched {_cm(touch)}." if touch else "")
+                 if kind == "reach" else
                  f"Your hips rose {_cm(value)} above standing." if kind == "hips" else
                  f"About {_cm(value)}, estimated from your time in the air.")
         tip = (result.get("tip") or {}).get("text")
@@ -76,6 +78,17 @@ def spoken_parts(result: dict) -> list[str]:
     if "standing reach" in (result.get("message") or ""):
         return ["I could not see a standing reach. Stand still with one hand stretched up."]
     return ["I could not find a jump in that clip. Try again."]
+
+
+# What the coach says to lead through the two steps. Fixed sentences: after they were spoken
+# once they are played from the stored recordings, also without internet.
+GUIDE = {
+    "reach_tall": "Calibration. Stand where you will jump, feet flat on the floor, arms down. Stand tall and keep still.",
+    "reach_up": "Now stretch one hand up as high as you can, and hold it there.",
+    "reach_done": "Got it.",
+    "jump_ready": "Get ready for your jump. Reach up with one hand at the top.",
+    "jump_go": "Three. Two. One. Jump!",
+}
 
 
 def _key(*parts: str) -> str:
@@ -161,6 +174,10 @@ class Speaker:
         self._player = shutil.which("ffplay")
         self._current: subprocess.Popen | None = None
 
+    @property
+    def can_play(self) -> bool:
+        return bool(self._player)
+
     def describe(self) -> dict:
         return {"enabled": self.enabled, "has_key": bool(os.environ.get("ELEVENLABS_API_KEY", "").strip()),
                 "player": bool(self._player), **self.last}
@@ -211,6 +228,20 @@ class Speaker:
                     self._on_done(dict(self.last))
                 except Exception:
                     pass
+
+    def prepare(self, texts: list[str]) -> None:
+        """Make sure the audio of these sentences exists, so that saying them starts at once."""
+        for text in texts:
+            synthesize(text)
+
+    def say_now(self, text: str) -> bool:
+        """Say one sentence and return when it has been spoken. False when there is no sound."""
+        path, source, problem = synthesize(text)
+        self.last = {**self.last, "source": source, "problem": problem}
+        if path is None or not self._player:
+            return False
+        self._play(path)
+        return True
 
     def _play(self, path: Path) -> None:
         if not self._player:

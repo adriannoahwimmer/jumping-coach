@@ -51,6 +51,7 @@ class SettingsRequest(BaseModel):
     rotate: int | None = None
     auto_trigger: bool | None = None
     voice: bool | None = None
+    depth: bool | None = None
     athlete_label: str | None = None
     body_mass_kg: float | None = None
     body_height_m: float | None = None
@@ -229,7 +230,7 @@ def create_app(engine: Engine) -> FastAPI:
         if request.mode == "last":
             ok = engine.save_last(min(max(request.seconds, 1.0), engine.settings.recording.buffer_seconds - 0.5))
         elif request.mode == "reach":
-            ok = engine.record_countdown(3.0, 3.0, trigger="reach")
+            ok = engine.record_countdown(3.0, 4.0, trigger="reach")
         else:
             ok = engine.record_countdown(min(max(request.delay, 0.0), 10.0), min(max(request.seconds, 1.0), 8.0))
         if not ok:
@@ -255,6 +256,8 @@ def create_app(engine: Engine) -> FastAPI:
             engine.auto_trigger = request.auto_trigger
         if request.voice is not None:
             engine.speaker.enabled = request.voice
+        if request.depth is not None and request.depth != engine.settings.camera.use_depth:
+            engine.set_depth(request.depth)
         if request.rotate is not None and request.rotate % 90 == 0:
             engine.set_rotation(request.rotate)   # also saves
         else:

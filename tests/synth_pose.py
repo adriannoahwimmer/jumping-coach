@@ -34,6 +34,13 @@ class JumpSpec:
     noise_px: float = 0.0
     seed: int = 1
     reach_before: float = 0.0        # seconds of standing reach (one arm straight up) before everything else
+    # Movement towards the camera (metres per second), seen with a real camera's perspective:
+    # the figure grows and the floor under it moves down in the picture. It comes closer after
+    # the standing reach until the dip starts, stays on its spot while the feet are planted
+    # (dip and push), and travels on during the flight. 0 = the figure stays at one distance.
+    approach_speed: float = 0.0
+    focal_px: float = 900.0
+    camera_height: float = 1.2
 
     @property
     def jump_height_m(self) -> float:
@@ -126,9 +133,17 @@ def make_jump(spec: JumpSpec = JumpSpec()) -> tuple[PoseSeries, dict]:
     ground_px = spec.height * 0.88
     x0 = spec.width * 0.5
 
+    # Distance to the camera: px_per_m is the scale at the start, then the figure comes closer.
+    z0 = spec.focal_px / spec.px_per_m
+    t_move = lead + 0.3
+    moved = np.clip(t - t_move, 0.0, max(t_start - t_move, 0.0)) + np.clip(t - t_takeoff, 0.0, spec.flight_time)
+    distance = z0 - spec.approach_speed * moved
+    scale = spec.focal_px / distance
+    horizon = ground_px - spec.camera_height * spec.px_per_m      # row of everything at the camera's height
+
     def to_px(point: np.ndarray, dx: float = 0.0) -> np.ndarray:
-        x = x0 + spec.facing * (point[:, 0] - 0.1) * spec.px_per_m + dx
-        y = ground_px - point[:, 1] * spec.px_per_m
+        x = x0 + spec.facing * (point[:, 0] - 0.1) * scale + dx
+        y = horizon + (spec.camera_height - point[:, 1]) * scale
         return np.stack([x, y], axis=1)
 
     xy = np.zeros((n, N_LANDMARKS, 2))
@@ -171,6 +186,8 @@ def make_jump(spec: JumpSpec = JumpSpec()) -> tuple[PoseSeries, dict]:
         "arm_takeoff_deg": spec.arm_takeoff,
         "arm_range_deg": spec.arm_takeoff - spec.arm_back,
         "px_per_m": spec.px_per_m,
+        "distance_m": distance, "focal_px": spec.focal_px, "t": t + 100.0,
+        "wrist_m": wrist[:, 1], "scale": scale, "horizon_y": horizon,
         # Body height that puts the eyes (drawn at the nose) at the standard 93.6 % of it.
         "body_height_m": float(nose[0, 1] / 0.936),
         "jump_reach_cm": 100.0 * float(wrist[air, 1].max()),
