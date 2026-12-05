@@ -2,9 +2,9 @@
 
 Streams from one device, on one clock:
   "color"  the 13 MP colour camera, scaled to 720p, 30 fps, rolling shutter
-  "mono"   one of the two global-shutter cameras, 640x480, 99 fps
+  "mono"   one of the two global-shutter cameras, 640x480, 99 fps (30 fps with depth on)
   depth    distance per pixel in millimetres, computed by the camera from its two
-           global-shutter cameras and laid over the colour picture, about 16 per second
+           global-shutter cameras and laid over the colour picture; 10 per second are kept
 
 The camera compresses every picture to JPEG itself, so receiving and buffering costs the
 laptop almost nothing and its CPU stays free for the skeleton model. Depth pictures cannot
@@ -25,24 +25,6 @@ from app.config import CameraSettings
 from app.ingest.frame_source import Frame, StreamInfo, rotate_image, rotated_size
 
 JPEG_QUALITY = 92
-
-# Runs on the camera: passes every n-th pair of left/right pictures on to the depth
-# computation, so the high-speed stream keeps its full rate and the depth costs little.
-_PAIR_SCRIPT = """
-n = 0
-while True:
-    left = node.inputs["left"].get()
-    right = node.inputs["right"].get()
-    while left.getSequenceNum() < right.getSequenceNum():
-        left = node.inputs["left"].get()
-    while right.getSequenceNum() < left.getSequenceNum():
-        right = node.inputs["right"].get()
-    n += 1
-    if n % EVERY == 0:
-        node.outputs["left_out"].send(left)
-        node.outputs["right_out"].send(right)
-"""
-
 
 @dataclass(slots=True)
 class DepthFrame:
@@ -65,6 +47,7 @@ class OakCamera:
         self._pipeline: dai.Pipeline | None = None
         self._queues: dict[str, dai.MessageQueue] = {}
         self._depth_queue = None
+        self._depth_seen = 0
 
     def start(self) -> None:
         want_depth = bool(getattr(self.settings, "use_depth", False)) and self.settings.use_mono
@@ -99,39 +82,36 @@ class OakCamera:
         self.streams["color"] = StreamInfo("color", s.color_fps, w, h, True)
 
         if s.use_mono:
+            # With depth both global-shutter cameras run at a lower rate: measured on the
+            # OAK-D Lite, depth next to the two video streams is stable up to about 38
+            # pictures per second and breaks down above (at 99 the high-speed stream fell
+            # to 35 with gaps). So: depth on = 30 per second, depth off = the full 99.
+            mono_fps = float(s.depth_mono_fps) if depth else float(s.mono_fps)
             mono = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
             mono.initialControl.setAutoExposureLimit(int(s.mono_max_exposure_us))
-            out = mono.requestOutput(tuple(s.mono_size), type=dai.ImgFrame.Type.NV12, fps=s.mono_fps)
-            self._queues["mono"] = self._encode(pipeline, out, s.mono_fps).createOutputQueue(maxSize=300, blocking=False)
+            out = mono.requestOutput(tuple(s.mono_size), type=dai.ImgFrame.Type.NV12, fps=mono_fps)
+            self._queues["mono"] = self._encode(pipeline, out, mono_fps).createOutputQueue(maxSize=300, blocking=False)
             w, h = rotated_size(*s.mono_size, s.rotate)
-            self.streams["mono"] = StreamInfo("mono", s.mono_fps, w, h, False)
+            self.streams["mono"] = StreamInfo("mono", mono_fps, w, h, False)
 
             if depth:
                 right = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
                 right.initialControl.setAutoExposureLimit(int(s.mono_max_exposure_us))
-                left_out = mono.requestOutput(tuple(s.mono_size), fps=s.mono_fps)
-                right_out = right.requestOutput(tuple(s.mono_size), fps=s.mono_fps)
-                every = max(1, int(s.depth_every))
-                pairs = pipeline.create(dai.node.Script)
-                pairs.setScript(_PAIR_SCRIPT.replace("EVERY", str(every)))
-                left_out.link(pairs.inputs["left"])
-                right_out.link(pairs.inputs["right"])
                 stereo = pipeline.create(dai.node.StereoDepth)
-                # (Inputs and outputs of a script share one list of names, so they differ.)
-                pairs.outputs["left_out"].link(stereo.left)
-                pairs.outputs["right_out"].link(stereo.right)
+                mono.requestOutput(tuple(s.mono_size), fps=mono_fps).link(stereo.left)
+                right.requestOutput(tuple(s.mono_size), fps=mono_fps).link(stereo.right)
+                for side in (stereo.left, stereo.right):      # never hold the cameras up
+                    side.setBlocking(False)
+                    side.setMaxSize(1)
                 stereo.setLeftRightCheck(True)       # drops pixels the two cameras disagree on
                 stereo.setSubpixel(True)             # finer distance steps, needed beyond 2 m
-                try:
-                    stereo.setSubpixelFractionalBits(5)
-                except Exception:
-                    pass
                 # Depth laid over the colour picture, at half its size: a full-size depth picture
                 # is 1.8 MB, too much for a USB 2 connection next to the two video streams.
                 small = color.requestOutput((int(s.color_size[0]) // 2, int(s.color_size[1]) // 2), fps=s.color_fps)
                 small.link(stereo.inputAlignTo)
                 self._depth_queue = stereo.depth.createOutputQueue(maxSize=6, blocking=False)
-                self.depth_info = {"fps": round(s.mono_fps / every, 1), **self._focal(device, s)}
+                self._depth_seen = 0
+                self.depth_info = {"fps": round(mono_fps / max(1, int(s.depth_keep_every)), 1), **self._focal(device, s)}
 
         pipeline.start()
 
@@ -173,7 +153,11 @@ class OakCamera:
         if self._depth_queue is None:
             return []
         out = []
+        keep = max(1, int(self.settings.depth_keep_every))
         for msg in self._depth_queue.tryGetAll():
+            self._depth_seen += 1
+            if self._depth_seen % keep:
+                continue                               # the distance changes slowly: every n-th picture is enough
             mm = msg.getFrame()
             if mm.shape[1] > 800:                      # the camera sent it full size after all
                 mm = mm[::2, ::2]
