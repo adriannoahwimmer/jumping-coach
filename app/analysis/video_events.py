@@ -37,7 +37,8 @@ class JumpEvents:
     fit_used: bool = False
     px_per_m: float = float("nan")             # picture scale from gravity
     body_px: float = float("nan")              # estimated body height in pixels
-    ground_y: float = float("nan")
+    ground_y: float = float("nan")              # ground level at the takeoff spot
+    ground_y_landing: float = float("nan")      # ground level at the landing spot
     standing_hip_y: float = float("nan")
     lowest_hip_y: float = float("nan")
     airborne_samples: int = 0
@@ -198,25 +199,49 @@ def _level(t: np.ndarray, x: np.ndarray, t0: float, t1: float) -> float:
     return float(np.median(x[sel])) if sel.sum() >= 2 else float("nan")
 
 
+def body_size_series(pose: PoseSeries, side: str) -> np.ndarray:
+    """Body height in pixels around every sample (median over about a second), from the
+    segment lengths of one body side. It changes when the athlete moves towards the camera."""
+    p = {n: pose.point(f"{side}_{n}") for n in ("shoulder", "hip", "knee", "ankle")}
+    segments = (np.linalg.norm(p["shoulder"] - p["hip"], axis=1) + np.linalg.norm(p["hip"] - p["knee"], axis=1)
+                + np.linalg.norm(p["knee"] - p["ankle"], axis=1)) / SHOULDER_TO_ANKLE
+    return rolling_median(pose.t, segments, 0.5)
+
+
 def detect_jump(pose: PoseSeries, side: str) -> JumpEvents:
-    """Locate one jump in the series.
+    """Locate the jump in the series.
+
+    A long clip can hold several moments where both feet are off the ground (a hop while
+    walking in, the jump itself). The candidates are tried from the highest down, and the
+    first one that really looks like a jump is returned.
+    """
+    first_failure = None
+    for rank in range(4):
+        ev = _detect_jump_ranked(pose, side, rank)
+        if ev is None:
+            break
+        if ev.found:
+            return ev
+        first_failure = first_failure or ev
+    return first_failure or JumpEvents(False, "no jump found: the feet never left the ground clearly")
+
+
+def _detect_jump_ranked(pose: PoseSeries, side: str, rank: int) -> JumpEvents | None:
+    """The rank-th highest candidate of the clip (0 = highest), or None when there is none.
 
     People walk into position before a jump and walk off afterwards, which moves the
     ground line in the picture. So everything is measured against a local baseline (the
     median over about 1.4 s), not against one level for the whole clip.
     """
     if pose.valid.sum() < 10:
-        return JumpEvents(False, "no person found in the clip")
+        return JumpEvents(False, "no person found in the clip") if rank == 0 else None
     t = pose.t
     fps = pose.fps or 30.0
     gap = max(1, int(round(0.08 * fps)))
 
-    p = {n: pose.point(f"{side}_{n}") for n in ("shoulder", "hip", "knee", "ankle")}
-    segments = (np.linalg.norm(p["shoulder"] - p["hip"], axis=1) + np.linalg.norm(p["hip"] - p["knee"], axis=1)
-                + np.linalg.norm(p["knee"] - p["ankle"], axis=1)) / SHOULDER_TO_ANKLE
-    body_local = rolling_median(t, segments, 0.5)
+    body_local = body_size_series(pose, side)
     if not np.isfinite(body_local).any() or np.nanmedian(body_local) < 20:
-        return JumpEvents(False, "the person is too small in the picture")
+        return JumpEvents(False, "the person is too small in the picture") if rank == 0 else None
     body_local = np.where(np.isfinite(body_local), body_local, np.nanmedian(body_local))
 
     foot_raw = lowest_foot_y(pose)
@@ -224,23 +249,27 @@ def detect_jump(pose: PoseSeries, side: str) -> JumpEvents:
     hip_raw = hip_y(pose)
     hip = smooth(fill_gaps(hip_raw, gap), fps, window_s=0.07, poly=2)
     if np.isfinite(foot).sum() < 10:
-        return JumpEvents(False, "the feet are not visible")
+        return JumpEvents(False, "the feet are not visible") if rank == 0 else None
 
     rise = rolling_median(t, foot, 0.7) - foot             # pixels above the local ground line
     hip_rise = rolling_median(t, hip, 0.7) - hip
     airborne = np.nan_to_num(rise, nan=0.0) > 0.035 * body_local
-    best = None
+    candidates = []
     for i0, i1 in _runs(airborne, max_gap=gap):
         duration = t[i1] - t[i0]
         size = body_local[(i0 + i1) // 2]
         peak = float(np.nanmax(rise[i0:i1 + 1])) / size
         hip_peak = float(np.nanmax(np.nan_to_num(hip_rise[i0:i1 + 1], nan=0.0))) / size
-        if 0.10 <= duration <= 1.0 and peak >= 0.06 and hip_peak >= 0.05 and (best is None or peak > best[2]):
-            best = (i0, i1, peak)
-    if best is None:
+        if 0.10 <= duration <= 1.0 and peak >= 0.06 and hip_peak >= 0.05:
+            candidates.append((peak, i0, i1))
+    if not candidates:
+        if rank > 0:
+            return None
         return JumpEvents(False, "no jump found: the feet never left the ground clearly",
                           body_px=float(np.nanmedian(body_local)))
-    i0, i1, _ = best
+    if rank >= len(candidates):
+        return None
+    _, i0, i1 = sorted(candidates, reverse=True)[rank]
     body = float(np.median(body_local[max(0, i0 - int(0.5 * fps)):i1 + 1]))
 
     # Ground level right before takeoff and right after landing. They may differ when the
@@ -261,7 +290,8 @@ def detect_jump(pose: PoseSeries, side: str) -> JumpEvents:
     # Fine times: parabola through the airborne samples of the unsmoothed foot marker.
     sel = np.arange(i0, i1 + 1)
     sel = sel[np.isfinite(foot_raw[sel])]
-    ev = JumpEvents(True, body_px=body, ground_y=g_pre, flight_time_cross=t_cross, airborne_samples=len(sel))
+    ev = JumpEvents(True, body_px=body, ground_y=g_pre, ground_y_landing=g_post, flight_time_cross=t_cross,
+                    airborne_samples=len(sel))
     t_takeoff, t_landing, t_peak = t_to_cross, t_land_cross, (t_to_cross + t_land_cross) / 2
     fit = _fit_flight(t[sel] - t[i0], foot_raw[sel], g_pre, g_post)
     if fit is None or fit["r2"] < 0.8:

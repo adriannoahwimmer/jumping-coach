@@ -32,3 +32,5 @@ def test_replay_gives_the_stored_result(folder, tmp_path):
     assert result["headline"]["value"] == pytest.approx(stored["headline"]["value"], abs=0.05)
     assert result["tip"]["id"] == stored["tip"]["id"]
     assert result["quality"]["confidence"] == stored["quality"]["confidence"]
+    assert result["jump"]["type"] == stored["jump"]["type"]
+    assert result["jump"]["takeoff_feet"] == stored["jump"]["takeoff_feet"]

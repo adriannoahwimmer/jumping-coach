@@ -13,7 +13,10 @@ GOOD = {
     "knee_min_deg": 95.0, "knee_takeoff_deg": 174.0, "hip_takeoff_deg": 176.0, "hip_share": 0.52,
     "hip_rom_deg": 95.0, "arm_range_deg": 180.0, "arm_takeoff_deg": 150.0,
     "arm_peak_velocity_time_s": -0.15, "landing_knee_bend_deg": 5.0, "quality_low": 0.0,
+    "side_view": 1.0, "is_standing": 1.0, "is_approach": 0.0, "is_one_foot": 0.0,
 }
+APPROACH = {**GOOD, "is_standing": 0.0, "is_approach": 1.0, "ground_contact_s": 0.32, "rsi": 1.0,
+            "time_to_takeoff_s": None, "rsi_mod": None}
 
 
 @pytest.mark.parametrize("change,expected", [
@@ -32,6 +35,16 @@ GOOD = {
     # Priority: a bad measurement beats every coaching tip; arms beat depth.
     ({"landing_knee_bend_deg": 40.0, "arm_range_deg": 50.0}, "retry_landing"),
     ({"arm_range_deg": 50.0, "knee_min_deg": 130.0}, "arm_swing"),
+    # Filmed from the front: joint angles are not trusted, so no angle-based tip.
+    ({"side_view": 0.0, "arm_range_deg": 50.0, "knee_min_deg": 130.0, "landing_knee_bend_deg": 40.0}, "solid"),
+    # Approach jumps have their own rules; the standing-jump rules do not apply to them.
+    ({**APPROACH}, "solid"),
+    ({**APPROACH, "knee_min_deg": 130.0, "hip_share": 0.30}, "solid"),
+    ({**APPROACH, "ground_contact_s": 0.70, "rsi": 0.45}, "quick_plant"),
+    ({**APPROACH, "ground_contact_s": 0.45, "rsi": 0.50}, "elastic"),
+    ({**APPROACH, "arm_range_deg": 50.0}, "arm_swing"),
+    ({**APPROACH, "is_one_foot": 1.0, "free_leg_hip_takeoff_deg": 160.0}, "knee_drive"),
+    ({**APPROACH, "is_one_foot": 1.0, "free_leg_hip_takeoff_deg": 100.0}, "solid"),
 ])
 def test_rules_table(change, expected):
     tip = choose_tip({**GOOD, **change})
@@ -67,7 +80,8 @@ def test_result_from_stored_skeleton(tmp_path):
     stored = json.loads((tmp_path / "result.json").read_text(encoding="utf-8"))
     assert stored["quality"]["confidence"] == "high"
     series = json.loads((tmp_path / "series.json").read_text(encoding="utf-8"))
-    assert {c["key"] for c in series["curves"]} == {"hip", "knee", "ankle", "arm", "hip_height"}
+    assert {c["key"] for c in series["curves"] if not c.get("far")} == {"hip", "knee", "ankle", "arm", "hip_height"}
+    assert {c["key"] for c in series["curves"] if c.get("far")} == {"hip_far", "knee_far", "ankle_far", "arm_far"}
     assert len(series["t"]) == len(series["curves"][0]["values"])
     # The same stored skeleton always gives the same tip.
     again = build_result(tmp_path, load_folder_pose(tmp_path), Settings())

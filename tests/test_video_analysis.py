@@ -127,3 +127,65 @@ def test_high_speed_window_measures_the_flight():
     flight = measure_flight(window, "right")
     assert flight.found and flight.fit_used
     assert flight.flight_time == pytest.approx(0.47, abs=0.006)
+
+
+# ---- jump type and the heights measured in the picture ----
+
+def test_standing_jump_is_recognised_as_standing():
+    pose, _ = make_jump(JumpSpec(fps=30.0))
+    va = analyse_pose(pose)
+    assert va.phases.jump_type == "standing"
+    assert va.phases.takeoff_feet == "both"
+    assert "ground_contact_s" not in va.values           # no plant: the feet never left the floor
+    assert va.values["is_standing"] == 1.0 and va.values["side_view"] == 1.0
+    assert va.values["time_to_takeoff_s"] == pytest.approx(0.75, abs=0.08)
+
+
+def test_both_body_sides_are_reported():
+    pose, truth = make_jump(JumpSpec())
+    v = analyse_pose(pose).values
+    for side in ("left", "right"):
+        assert v[f"{side}_knee_min_deg"] == pytest.approx(truth["knee_min_deg"], abs=3)
+        assert v[f"{side}_knee_takeoff_deg"] > 170
+        assert v[f"{side}_arm_range_deg"] == pytest.approx(truth["arm_range_deg"], abs=8)
+    assert v["right_visibility"] > v["left_visibility"]   # the right side faces the camera
+
+
+@pytest.mark.parametrize("fps", [99.0, 30.0])
+def test_reach_height_from_a_standing_reach_in_the_clip(fps):
+    pose, truth = make_jump(JumpSpec(fps=fps, reach_before=1.2))
+    va = analyse_pose(pose, body_height_m=truth["body_height_m"])
+    assert va.status == "ok" and va.scale_source == "standing reach"
+    assert va.reach["usable"] and va.reach["source"] == "this clip"
+    assert va.values["standing_reach_cm"] == pytest.approx(truth["standing_reach_cm"], abs=1.0)
+    assert va.values["reach_jump_cm"] == pytest.approx(truth["reach_gain_cm"], abs=1.5)
+    # The hand rises more than the flight-time height: the body stretches before takeoff.
+    assert va.values["reach_jump_cm"] > va.values["jump_height_cm"]
+    # (The simulated figure gains its takeoff speed in an instant, which costs accuracy between two pictures.)
+    assert va.values["hip_rise_flight_cm"] == pytest.approx(truth["jump_height_cm"], abs=1.5 if fps > 50 else 2.5)
+    assert va.values["hip_rise_cm"] > va.values["hip_rise_flight_cm"]
+
+
+def test_reach_height_from_the_profile_at_another_distance():
+    """Standing reach measured once; a later jump, further from the camera, uses the stored proportions."""
+    from app.pipeline import _calibration_of
+
+    first, truth = make_jump(JumpSpec(reach_before=1.2))
+    stance = analyse_pose(first, body_height_m=truth["body_height_m"]).stance
+    calibration = _calibration_of(stance, None)
+    later, truth2 = make_jump(JumpSpec(px_per_m=230.0, flight_time=0.56))
+    va = analyse_pose(later, body_height_m=truth["body_height_m"], calibration=calibration)
+    assert va.scale_source == "profile" and va.reach["usable"]
+    assert va.values["reach_jump_cm"] == pytest.approx(truth2["jump_reach_cm"] - truth["standing_reach_cm"], abs=2.5)
+    # Without a standing reach there is no reach height, only the flight-time height.
+    assert "reach_jump_cm" not in analyse_pose(later, body_height_m=truth["body_height_m"]).values
+
+
+def test_clip_with_only_a_standing_reach():
+    pose, truth = make_jump(JumpSpec(fps=30.0, reach_before=1.5))
+    keep = pose.t < truth["t_reach_end"] + 1.2
+    clip = PoseSeries(pose.stream, pose.width, pose.height, pose.t[keep], pose.xy[keep], pose.z[keep],
+                      pose.vis[keep], pose.valid[keep])
+    va = analyse_pose(clip, body_height_m=truth["body_height_m"])
+    assert va.status == "reach"
+    assert va.values["standing_reach_cm"] == pytest.approx(truth["standing_reach_cm"], abs=1.0)

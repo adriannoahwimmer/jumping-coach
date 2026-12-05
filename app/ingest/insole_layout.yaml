@@ -1,0 +1,43 @@
+# Pressure insoles (SMOLEs, by Alex — brought hardware, firmware: github.com/AlexYcode/smoles_firmware).
+#
+# Each insole has 16 pressure sensors S1..S16 behind a 16-channel multiplexer. The values
+# are raw ADC counts without a unit: they can be compared with each other and over time,
+# but they are not Newton.
+#
+# Sensor positions come from two annotated pictures of the insoles (received 05.12.2026).
+# In both pictures S1 is at the left edge of the picture and S2 at the right; the second
+# picture shows the mirrored insole. So "left/right column" below is picture left/right.
+# OPEN: which picture is the left foot seen from above. Until that is known, do not label
+# anything "inside" or "outside" of the foot. Toes / forefoot / midfoot / heel are certain.
+
+regions:            # from toes to heel
+  toes: [S1, S2]
+  forefoot: [S3, S4, S5, S6, S7, S8]
+  midfoot: [S9, S10, S11, S12, S13, S14]
+  heel: [S15, S16]
+
+# Centre of each sensor in the first picture (cable leaving to the right), as fractions of
+# the insole outline: x 0 = left edge, 1 = right edge; y 0 = toe tip, 1 = heel end.
+positions:
+  S1: [0.26, 0.09]
+  S2: [0.57, 0.08]
+  S3: [0.19, 0.20]
+  S4: [0.46, 0.19]
+  S5: [0.76, 0.20]
+  S6: [0.19, 0.32]
+  S7: [0.50, 0.33]
+  S8: [0.81, 0.33]
+  S9: [0.22, 0.47]
+  S10: [0.49, 0.47]
+  S11: [0.76, 0.47]
+  S12: [0.27, 0.62]
+  S13: [0.50, 0.62]
+  S14: [0.70, 0.62]
+  S15: [0.31, 0.81]
+  S16: [0.64, 0.81]
+
+# Multiplexer channel of every sensor (from the firmware README). The data frame carries
+# the 16 values in channel order 0..15, the same for both feet.
+channels:
+  left:  {S1: 6, S2: 7, S3: 5, S4: 8, S5: 15, S6: 4, S7: 11, S8: 14, S9: 0, S10: 10, S11: 13, S12: 1, S13: 9, S14: 12, S15: 3, S16: 2}
+  right: {S1: 7, S2: 6, S3: 15, S4: 8, S5: 5, S6: 14, S7: 11, S8: 4, S9: 13, S10: 10, S11: 0, S12: 12, S13: 9, S14: 1, S15: 2, S16: 3}

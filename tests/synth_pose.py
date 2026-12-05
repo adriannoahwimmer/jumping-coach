@@ -33,6 +33,7 @@ class JumpSpec:
     near: str = "right"              # body side facing the camera
     noise_px: float = 0.0
     seed: int = 1
+    reach_before: float = 0.0        # seconds of standing reach (one arm straight up) before everything else
 
     @property
     def jump_height_m(self) -> float:
@@ -46,7 +47,8 @@ def _smoothstep(x: np.ndarray) -> np.ndarray:
 
 def make_jump(spec: JumpSpec = JumpSpec()) -> tuple[PoseSeries, dict]:
     """Returns the skeleton series and a dict of true values."""
-    t_start = spec.stand_before
+    lead = spec.reach_before + 0.8 if spec.reach_before > 0 else 0.0   # reach, then lower the arm
+    t_start = lead + spec.stand_before
     t_low = t_start + spec.down_time
     t_takeoff = t_low + spec.up_time
     t_land = t_takeoff + spec.flight_time
@@ -96,6 +98,9 @@ def make_jump(spec: JumpSpec = JumpSpec()) -> tuple[PoseSeries, dict]:
     arm[hold] = spec.arm_takeoff + (170.0 - spec.arm_takeoff) * _smoothstep((ta[hold] - t_takeoff) / 0.15)
     down_again = ta >= t_land
     arm[down_again] = 170.0 * (1 - _smoothstep((ta[down_again] - t_land) / 0.6))
+    if spec.reach_before > 0:
+        reaching = t < lead
+        arm[reaching] = 180.0 * (1 - _smoothstep((t[reaching] - spec.reach_before) / 0.6))
     arm_rad = np.radians(arm)
 
     # Segment lengths in metres.
@@ -166,5 +171,12 @@ def make_jump(spec: JumpSpec = JumpSpec()) -> tuple[PoseSeries, dict]:
         "arm_takeoff_deg": spec.arm_takeoff,
         "arm_range_deg": spec.arm_takeoff - spec.arm_back,
         "px_per_m": spec.px_per_m,
+        # Body height that puts the eyes (drawn at the nose) at the standard 93.6 % of it.
+        "body_height_m": float(nose[0, 1] / 0.936),
+        "jump_reach_cm": 100.0 * float(wrist[air, 1].max()),
     }
+    if spec.reach_before > 0:
+        truth["standing_reach_cm"] = 100.0 * float(wrist[0, 1])
+        truth["reach_gain_cm"] = truth["jump_reach_cm"] - truth["standing_reach_cm"]
+        truth["t_reach_end"] = spec.reach_before + 100.0
     return pose, truth

@@ -73,19 +73,35 @@ def joint_angle(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> np.ndarray:
     return np.degrees(np.arctan2(np.abs(cross), dot))
 
 
-def choose_side(pose: PoseSeries) -> str:
-    """The side of the body that faces the camera ("left" or "right")."""
+def choose_side(pose: PoseSeries, sel: np.ndarray | None = None) -> str:
+    """The side of the body that faces the camera ("left" or "right").
+
+    `sel` (a mask over the samples) restricts the decision to a part of the clip, for
+    example the jump itself: before and after it the athlete may walk the other way.
+    """
+    use = pose.valid if sel is None else (pose.valid & sel)
+    if not use.any():
+        use = pose.valid
     scores = {}
     for side in ("left", "right"):
         cols = [IDX[f"{side}_{name}"] for name in SIDE_LANDMARKS]
-        vis = pose.vis[pose.valid][:, cols]
+        vis = pose.vis[use][:, cols]
         scores[side] = float(vis.mean()) if vis.size else 0.0
-    if abs(scores["left"] - scores["right"]) < 0.03 and pose.valid.any():
+    if abs(scores["left"] - scores["right"]) < 0.03 and use.any():
         # Visibility cannot decide: the side closer to the camera has the smaller z.
-        z = {side: float(np.nanmean(pose.z[pose.valid][:, [IDX[f"{side}_hip"], IDX[f"{side}_shoulder"]]]))
+        z = {side: float(np.nanmean(pose.z[use][:, [IDX[f"{side}_hip"], IDX[f"{side}_shoulder"]]]))
              for side in ("left", "right")}
         return "left" if z["left"] <= z["right"] else "right"
     return "left" if scores["left"] >= scores["right"] else "right"
+
+
+def side_visibility(pose: PoseSeries, side: str, sel: np.ndarray | None = None) -> float:
+    """How well the model saw one body side (0..1). The side away from the camera is
+    partly hidden and partly guessed by the model."""
+    use = pose.valid if sel is None else (pose.valid & sel)
+    cols = [IDX[f"{side}_{name}"] for name in SIDE_LANDMARKS]
+    vis = pose.vis[use][:, cols]
+    return float(vis.mean()) if vis.size else 0.0
 
 
 def facing_direction(pose: PoseSeries, side: str) -> int:

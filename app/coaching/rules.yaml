@@ -16,13 +16,18 @@
 #   {metric: name, below: x}   {metric: name, above: x}
 #
 # Numbers that can be used (from the video unless noted)
-#   jump_height_cm, flight_time_s, time_to_takeoff_s, rsi_mod
+#   is_standing, is_approach, is_one_foot    1 when the jump is of that type, else 0
+#   side_view                                1 when filmed from the side (joint angles are reliable), else 0
+#   jump_height_cm, flight_time_s            height from flight time
+#   reach_jump_cm                            jump reach minus standing reach (hand)
+#   ground_contact_s, rsi, approach_speed_ms approach jumps: plant to takeoff, height / contact, speed before the plant
+#   time_to_takeoff_s, rsi_mod               standing jumps
 #   cm_depth_cm, knee_min_deg, trunk_lowest_deg
 #   hip_takeoff_deg, knee_takeoff_deg, ankle_takeoff_deg
-#   hip_rom_deg, knee_rom_deg, hip_share            (hip_share = hip part of hip+knee extension)
+#   hip_rom_deg, knee_rom_deg, hip_share     (hip_share = hip part of hip+knee extension)
 #   arm_range_deg, arm_takeoff_deg, arm_peak_velocity_time_s   (negative = before takeoff)
+#   free_leg_hip_takeoff_deg                 one-foot takeoff: hip angle of the free leg (small = knee driven up)
 #   landing_knee_bend_deg, quality_low (1 when the measurement is not trustworthy)
-#   approach_travel_body (sideways travel in the second before takeoff, in body heights)
 #   rel_peak_force_bw, peak_force_n, rfd_n_per_s    (belt sensor, not available yet)
 
 categories:
@@ -37,16 +42,10 @@ tips:
     say: "Land on the balls of your feet with your legs almost straight, then bend. That way I can measure your height properly."
     why: "Your knees were bent {landing_knee_bend_deg:.0f}° more at landing than at takeoff, which makes the flight look longer than it was."
 
-  retry_stand_still:
-    category: retry
-    title: Start from standing still
-    say: "No step and no run-up. Stand still for a moment, then jump straight up and land on the same spot."
-    why: "You moved {approach_travel_pct:.0f} % of your body height sideways in the second before takeoff, so this jump is not comparable."
-
   retry_view:
     category: retry
     title: Let's do that one again
-    say: "I could not see that jump clearly. Stand side-on to the camera with your whole body in the picture and jump again."
+    say: "I could not see that jump clearly. Keep your whole body in the picture, jump across the picture and not towards the camera, and go again."
     why: "The measurement of this jump is not trustworthy."
 
   arm_swing:
@@ -79,6 +78,24 @@ tips:
     say: "Push your hips back and lean your chest forward as you dip, then snap the hips through. In the gym, add hip thrusts and Romanian deadlifts."
     why: "Your hips contributed {hip_share_pct:.0f} % of the leg extension and opened by only {hip_rom_deg:.0f}°."
 
+  knee_drive:
+    category: technique
+    title: Drive the free knee up
+    say: "On your last step, punch the free knee up hard as you leave the ground. It lifts you like the arm swing does."
+    why: "At takeoff the hip of your free leg was at {free_leg_hip_takeoff_deg:.0f}°; a strong knee drive brings it towards 100°."
+
+  quick_plant:
+    category: technique
+    title: Get off the ground faster
+    say: "You sit on the ground too long. Make the last two steps quick, plant, and bounce straight up."
+    why: "Your feet were on the ground for {ground_contact_ms:.0f} ms before takeoff. Quick approach jumps are under 400 ms."
+
+  elastic:
+    category: training
+    title: Train your bounce
+    say: "Your takeoff is slow for the height you get. Next session: pogo jumps, drop jumps and bounding, short ground contacts."
+    why: "Reactive strength index {rsi:.2f}: {jump_height_cm:.0f} cm from {ground_contact_ms:.0f} ms on the ground."
+
   max_strength:
     category: training
     title: Build maximum strength
@@ -101,37 +118,56 @@ rules:
   # --- First make sure the measurement is worth coaching on ---
   - tip: retry_landing
     all:
+      - {metric: side_view, above: 0.5}
       - {metric: landing_knee_bend_deg, above: 25}
-
-  - tip: retry_stand_still
-    all:
-      - {metric: approach_travel_body, above: 0.30}
 
   - tip: retry_view
     all:
       - {metric: quality_low, above: 0.5}
 
-  # --- Technique, largest effect first ---
+  # --- Technique, largest effect first. Joint angles need a view from the side. ---
   - tip: arm_swing
+    all:
+      - {metric: side_view, above: 0.5}
     any:
       - {metric: arm_range_deg, below: 90}
       - {metric: arm_takeoff_deg, below: 80}
 
   - tip: arm_timing
     all:
+      - {metric: side_view, above: 0.5}
       - {metric: arm_peak_velocity_time_s, above: -0.03}
 
+  - tip: knee_drive
+    all:
+      - {metric: side_view, above: 0.5}
+      - {metric: is_one_foot, above: 0.5}
+      - {metric: free_leg_hip_takeoff_deg, above: 130}
+
+  - tip: quick_plant
+    all:
+      - {metric: is_approach, above: 0.5}
+      - {metric: ground_contact_s, above: 0.50}
+
   - tip: deeper_dip
+    all:
+      - {metric: side_view, above: 0.5}
+      - {metric: is_standing, above: 0.5}
     any:
       - {metric: knee_min_deg, above: 115}
       - {metric: cm_depth_cm, below: 15}
 
   - tip: full_extension
+    all:
+      - {metric: side_view, above: 0.5}
     any:
       - {metric: knee_takeoff_deg, below: 160}
       - {metric: hip_takeoff_deg, below: 160}
 
   - tip: hip_drive
+    all:
+      - {metric: side_view, above: 0.5}
+      - {metric: is_standing, above: 0.5}
     any:
       - {metric: hip_share, below: 0.40}
       - {metric: hip_rom_deg, below: 55}
@@ -142,9 +178,16 @@ rules:
       - {metric: rel_peak_force_bw, below: 2.0}
 
   - tip: plyometrics
+    all:
+      - {metric: is_standing, above: 0.5}
     any:
       - {metric: time_to_takeoff_s, above: 1.0}
       - {metric: rsi_mod, below: 0.30}
+
+  - tip: elastic
+    all:
+      - {metric: is_approach, above: 0.5}
+      - {metric: rsi, below: 0.60}
 
   # --- Nothing stands out ---
   - tip: solid
