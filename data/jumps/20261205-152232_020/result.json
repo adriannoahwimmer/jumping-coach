@@ -5,7 +5,8 @@
   "athlete": {
     "id": null,
     "label": "athlete",
-    "body_height_m": 1.98
+    "body_height_m": 1.98,
+    "reach_tape_cm": null
   },
   "streams": {
     "analysis": "color",

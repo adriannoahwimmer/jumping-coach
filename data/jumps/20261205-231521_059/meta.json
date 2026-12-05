@@ -1,0 +1,80 @@
+{
+  "created": "2026-12-05T23:15:24",
+  "source": "oak",
+  "device": "OAK-D-LITE",
+  "trigger": "button",
+  "rotate": 0,
+  "athlete": {
+    "id": "simon",
+    "label": "Simon",
+    "body_mass_kg": 87.0,
+    "body_height_m": 1.82,
+    "reach_tape_cm": 244.0,
+    "reach": {
+      "reach_ratio": 1.3175,
+      "seg_ratio": 0.756,
+      "hip_ratio": 0.529,
+      "tip_ratio": 1.3928,
+      "ref_frac": 0.936,
+      "ref_kind": "eyes",
+      "depth_k": null,
+      "standing_reach_cm": 230.8,
+      "standing_touch_cm": 244.0,
+      "jump_id": "20261205-231027_056"
+    }
+  },
+  "streams": {
+    "color": {
+      "frames": 159,
+      "fps": 29.95,
+      "duration_s": 5.275,
+      "t_start": 5247.842257,
+      "t_end": 5253.11735,
+      "dropped": 0
+    },
+    "mono": {
+      "frames": 525,
+      "fps": 99.12,
+      "duration_s": 5.287,
+      "t_start": 5247.833989,
+      "t_end": 5253.120622,
+      "dropped": 0
+    }
+  },
+  "coarse": {
+    "color": {
+      "role": "full",
+      "model": "live skeleton",
+      "frames": 40,
+      "found": 39
+    }
+  },
+  "pose": {
+    "color": {
+      "role": "full",
+      "model": "full",
+      "frames": 60,
+      "found": 60,
+      "ms_per_frame": 125.1,
+      "windows": [
+        [
+          5246.477,
+          5249.844
+        ]
+      ]
+    },
+    "mono": {
+      "role": "flight",
+      "model": "full",
+      "frames": 82,
+      "found": 82,
+      "ms_per_frame": 52.3,
+      "windows": [
+        [
+          5248.412,
+          5249.244
+        ]
+      ]
+    }
+  }
+}

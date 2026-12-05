@@ -1,0 +1,123 @@
+{
+  "status": "reach",
+  "message": "Standing reach measured.",
+  "refining": false,
+  "athlete": {
+    "id": "ayan",
+    "label": "Ayan",
+    "body_height_m": 1.9,
+    "reach_tape_cm": 247.0
+  },
+  "streams": {
+    "analysis": "color",
+    "display": "color",
+    "offsets": {
+      "color": -2.203520000000026,
+      "mono": -2.206401000000369
+    },
+    "fps": {
+      "color": 30.0
+    }
+  },
+  "headline": {
+    "key": "standing_reach",
+    "label": "Standing reach",
+    "sub": "fingertips above the floor, standing flat",
+    "value": 247.0,
+    "unit": "cm",
+    "measured": true,
+    "note": "Your tape measurement is the ruler. The camera alone would have said 257 cm (+10 cm).",
+    "explain": {
+      "what": "How high your hand is when you stand flat on both feet and stretch one arm up. Every jump is compared with this: jump height = hand at the top of the jump minus this standing reach.",
+      "how": "The ruler is the standing reach you measured with a tape: the fingertips found in the picture are set to that height, and hips and knuckles are scaled with it.",
+      "caveat": "Stand still, heels on the floor, arm fully stretched, as at the wall when you measured.",
+      "pictures": [
+        "reach"
+      ]
+    }
+  },
+  "calibration": {
+    "standing_reach_cm": 247.0,
+    "knuckles_cm": 234.3,
+    "touch_cm": 247.0,
+    "hip_standing_cm": 90.7,
+    "ruler": "tape",
+    "camera_touch_cm": 257.0,
+    "tape_cm": 247.0,
+    "headroom_cm": 48,
+    "hand": "right",
+    "held_s": 3.17,
+    "depth": null
+  },
+  "quality": {
+    "confidence": "low",
+    "of": "the standing reach",
+    "reasons": [
+      "The heels looked lifted. Stand flat on both feet for the standing reach, otherwise every jump height comes out too low. Measure again if you were on your toes.",
+      "Only 48 cm of picture are left above the hand. A higher jump takes the hand out of the picture and cannot be measured. Move the camera back or turn it upright (Rotate 90\u00b0)."
+    ],
+    "flags": [
+      {
+        "key": "tiptoe",
+        "level": "warning",
+        "text": "The heels looked lifted. Stand flat on both feet for the standing reach, otherwise every jump height comes out too low. Measure again if you were on your toes.",
+        "about": [
+          "reach"
+        ],
+        "topic": "Height at the hand",
+        "counts": true
+      },
+      {
+        "key": "headroom",
+        "level": "warning",
+        "text": "Only 48 cm of picture are left above the hand. A higher jump takes the hand out of the picture and cannot be measured. Move the camera back or turn it upright (Rotate 90\u00b0).",
+        "about": [
+          "reach"
+        ],
+        "topic": "Height at the hand",
+        "counts": true
+      }
+    ]
+  },
+  "reach": {
+    "source": "this clip",
+    "standing_reach_cm": 247.0,
+    "calibration": {
+      "reach_ratio": 1.3708,
+      "seg_ratio": 0.8689,
+      "hip_ratio": 0.5307,
+      "tip_ratio": 1.4449,
+      "ref_frac": 0.936,
+      "ref_kind": "eyes",
+      "depth_k": null,
+      "standing_reach_cm": 234.3,
+      "standing_touch_cm": 247.0
+    }
+  },
+  "analysis": {
+    "stance_abs": [
+      5555.066367,
+      5558.2381
+    ],
+    "hand": "right",
+    "upright_abs": null,
+    "px_per_m": 210.21457489878546,
+    "scale_source": "standing reach"
+  },
+  "events": {
+    "reach": 0.0
+  },
+  "keyframes": [
+    {
+      "key": "reach",
+      "name": "Standing reach",
+      "file": "key_reach.jpg",
+      "t": 0.0,
+      "lines": [
+        "Fingertips 247 cm above the floor",
+        "Hips 91 cm above the floor",
+        "Ruler: your tape measurement"
+      ]
+    }
+  ]
+}

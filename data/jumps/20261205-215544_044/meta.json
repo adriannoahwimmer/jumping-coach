@@ -1,0 +1,80 @@
+{
+  "created": "2026-12-05T21:55:47",
+  "source": "oak",
+  "device": "OAK-D-LITE",
+  "trigger": "button",
+  "rotate": 0,
+  "athlete": {
+    "id": "miras",
+    "label": "Miras",
+    "body_mass_kg": 85.0,
+    "body_height_m": 1.81,
+    "reach_tape_cm": null,
+    "reach": {
+      "reach_ratio": 1.3694,
+      "seg_ratio": 0.8914,
+      "hip_ratio": 0.5617,
+      "tip_ratio": 1.4299,
+      "ref_frac": 0.936,
+      "ref_kind": "eyes",
+      "depth_k": null,
+      "standing_reach_cm": 232.0,
+      "standing_touch_cm": 242.2,
+      "jump_id": "20261205-214935_039"
+    }
+  },
+  "streams": {
+    "color": {
+      "frames": 160,
+      "fps": 29.95,
+      "duration_s": 5.308,
+      "t_start": 470.277031,
+      "t_end": 475.58551,
+      "dropped": 0
+    },
+    "mono": {
+      "frames": 528,
+      "fps": 99.12,
+      "duration_s": 5.317,
+      "t_start": 470.278839,
+      "t_end": 475.595741,
+      "dropped": 0
+    }
+  },
+  "coarse": {
+    "color": {
+      "role": "full",
+      "model": "live skeleton",
+      "frames": 40,
+      "found": 39
+    }
+  },
+  "pose": {
+    "color": {
+      "role": "full",
+      "model": "full",
+      "frames": 104,
+      "found": 104,
+      "ms_per_frame": 95.0,
+      "windows": [
+        [
+          471.115,
+          474.616
+        ]
+      ]
+    },
+    "mono": {
+      "role": "flight",
+      "model": "full",
+      "frames": 100,
+      "found": 100,
+      "ms_per_frame": 46.7,
+      "windows": [
+        [
+          473.031,
+          474.038
+        ]
+      ]
+    }
+  }
+}

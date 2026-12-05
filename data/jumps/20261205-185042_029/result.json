@@ -5,7 +5,8 @@
   "athlete": {
     "id": "miras",
     "label": "Miras",
-    "body_height_m": 1.81
+    "body_height_m": 1.81,
+    "reach_tape_cm": null
   },
   "streams": {
     "analysis": "color",
@@ -21,29 +22,61 @@
     "flight": "mono"
   },
   "headline": {
-    "key": "flight",
-    "label": "Jump height (estimate)",
-    "sub": "calculated from the time in the air, not measured as a distance",
-    "value": 52.3,
+    "key": "reach",
+    "label": "Jump height",
+    "sub": "hand above your standing reach",
+    "value": 5.4,
     "unit": "cm",
-    "note": "In the air for 653 ms. Only an estimate, because this athlete has no standing reach yet: do the calibration first.",
+    "note": "Hand 237 cm at the top, 232 cm standing reach (from the calibration in the profile)",
     "explain": {
-      "what": "No distance is measured here. Once the feet have left the ground only gravity acts, so the time in the air fixes how far the body went up: it rises for half of that time and falls for the other half, and a falling body covers \u00bd \u00d7 9.81 m/s\u00b2 \u00d7 time\u00b2. Jump mats work the same way.",
-      "how": "In the air for 653 ms, so falling for 327 ms: \u00bd \u00d7 9.81 \u00d7 0.327\u00b2 = 52.3 cm. Takeoff and landing are the moments the feet leave and touch the floor line, timed with the high-speed camera at 99 pictures per second.",
-      "caveat": "This is the rise after the feet leave the ground, so it leaves out the stretch onto the toes and is smaller than the height at the hand or hips. It is only right if you land as stretched as you took off: pulled-up legs or bent knees keep you in the air longer and make it too large.",
+      "what": "How much higher your hand gets in the jump than when you stand flat and reach up. It is measured as a distance in the picture, like a mark on the wall or a Vertec.",
+      "how": "Hand at the top 237 cm above the floor, standing reach 232 cm \u2192 5.4 cm. Pixels become centimetres through the standing measurement stored in the athlete's profile.",
+      "caveat": "About \u00b15 cm. The hand is followed at the knuckles (the fingertips were not found in both pictures), so both heights are about 9 cm below a fingertip measurement; their difference is not affected. Stretch the arm fully at the top, as in the standing reach.",
       "span": [
-        0.0,
-        0.653
+        0.133,
+        0.133
       ],
       "pictures": [
-        "takeoff",
-        "peak",
-        "landing"
+        "peak"
       ]
     },
-    "measured": false
+    "measured": true
   },
   "heights": [
+    {
+      "key": "reach",
+      "label": "At the hand",
+      "value": 5.4,
+      "unit": "cm",
+      "text": "hand above your standing reach",
+      "explain": {
+        "what": "How much higher your hand gets in the jump than when you stand flat and reach up. It is measured as a distance in the picture, like a mark on the wall or a Vertec.",
+        "how": "Hand at the top 237 cm above the floor, standing reach 232 cm \u2192 5.4 cm. Pixels become centimetres through the standing measurement stored in the athlete's profile.",
+        "caveat": "About \u00b15 cm. The hand is followed at the knuckles (the fingertips were not found in both pictures), so both heights are about 9 cm below a fingertip measurement; their difference is not affected. Stretch the arm fully at the top, as in the standing reach.",
+        "span": [
+          0.133,
+          0.133
+        ],
+        "pictures": [
+          "peak"
+        ]
+      }
+    },
+    {
+      "key": "hips",
+      "label": "At the hips",
+      "value": 82.1,
+      "unit": "cm",
+      "text": "hips above standing upright",
+      "explain": {
+        "what": "How much higher your hips are at the top of the jump than when you stand upright. It is measured as a distance in the picture. The dip before the jump does not count.",
+        "how": "Hips 95 cm above the floor when standing (from the standing reach stored in the profile), 177 cm at the top \u2192 82.1 cm. Pixels become centimetres through the standing measurement stored in the athlete's profile.",
+        "caveat": "The hip point is the model's estimate of the hip joints under the clothes; pulling the knees up tilts the pelvis and can shift it by a few centimetres.",
+        "pictures": [
+          "peak"
+        ]
+      }
+    },
     {
       "key": "flight",
       "label": "Estimated from flight time",
@@ -66,22 +99,28 @@
       }
     },
     {
-      "key": "reach",
-      "label": "At the hand",
-      "value": null,
+      "key": "touch",
+      "label": "Highest point touched",
+      "value": 248,
       "unit": "cm",
-      "text": "hand above your standing reach",
-      "reason": "This athlete has no standing reach yet: do the calibration first."
+      "text": "fingertips above the floor at the top of the jump",
+      "explain": {
+        "what": "The highest point your fingertips reached: what you could touch on a wall, a rim or a Vertec.",
+        "how": "Your standing fingertip reach from the calibration plus the rise of the hand in this jump (the fingertips were not found at the top of this jump).",
+        "pictures": [
+          "peak"
+        ]
+      }
     },
     {
       "key": "hips_flight",
       "label": "Hips after takeoff",
-      "value": 63.5,
+      "value": 79.3,
       "unit": "cm",
       "text": "hip height at the top minus hip height at takeoff",
       "explain": {
         "what": "The rise the flight time stands for, but measured as a distance in the picture. It checks the flight-time estimate: the two should agree within a few centimetres. If the estimate is clearly larger, the legs were pulled up.",
-        "how": "Measured in the picture and converted with the entered body height and average body proportions.",
+        "how": "Measured in the picture and converted with the standing measurement stored in the athlete's profile.",
         "pictures": [
           "takeoff",
           "peak"
@@ -91,12 +130,12 @@
     {
       "key": "feet",
       "label": "Feet above the floor",
-      "value": 54.2,
+      "value": 70.7,
       "unit": "cm",
       "text": "lowest point of the feet at the top",
       "explain": {
         "what": "How far your feet are off the floor at the top. Pulling the legs up makes this larger without jumping higher.",
-        "how": "Measured in the picture and converted with the entered body height and average body proportions.",
+        "how": "Measured in the picture and converted with the standing measurement stored in the athlete's profile.",
         "pictures": [
           "peak"
         ]
@@ -110,6 +149,13 @@
       "text": "second camera, same estimate"
     }
   ],
+  "reach": {
+    "source": "profile",
+    "standing_reach_cm": 232.0,
+    "usable": true,
+    "point": "knuckles",
+    "touch_cm": 247.6
+  },
   "cross_check": {
     "stream": "color",
     "label": "colour camera",
@@ -117,21 +163,34 @@
     "flight_time_ms": 741
   },
   "quality": {
-    "confidence": "medium",
-    "of": "the jump height estimated from the flight time",
+    "confidence": "low",
+    "of": "the jump height at the hand",
     "reasons": [
-      "The two cameras disagree on the flight time (as height: 67.3 cm vs 52.3 cm)."
+      "The hand rose less than the body did: the arm was probably not fully stretched at the top, or the standing reach was taken on tiptoes.",
+      "The athlete came towards the camera (or moved away) and no depth camera followed the distance, so heights measured in the picture, approach speed and horizontal distance are less exact here."
     ],
     "flags": [
       {
+        "key": "reach_low",
+        "level": "warning",
+        "text": "The hand rose less than the body did: the arm was probably not fully stretched at the top, or the standing reach was taken on tiptoes.",
+        "about": [
+          "reach"
+        ],
+        "topic": "Height at the hand",
+        "counts": true
+      },
+      {
         "key": "toward_camera",
         "level": "warning",
-        "text": "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected.",
+        "text": "The athlete came towards the camera (or moved away) and no depth camera followed the distance, so heights measured in the picture, approach speed and horizontal distance are less exact here.",
         "about": [
+          "reach",
+          "hips",
           "distances"
         ],
-        "topic": "Distances",
-        "counts": false
+        "topic": "Height at the hand",
+        "counts": true
       },
       {
         "key": "cameras_disagree",
@@ -141,7 +200,7 @@
           "flight"
         ],
         "topic": "Flight time",
-        "counts": true
+        "counts": false
       }
     ]
   },
@@ -164,10 +223,17 @@
     "rsi": 1.1593263150046589,
     "contact_left_s": 0.15079168220000838,
     "contact_right_s": 0.45127368219999653,
-    "body_height_est_m": 1.81,
-    "hip_rise_flight_cm": 63.49760026768994,
-    "foot_clearance_cm": 54.17614396412394,
-    "cm_depth_cm": 21.634763058885515,
+    "body_height_est_m": 1.9361208,
+    "hip_rise_flight_cm": 79.32150969322855,
+    "hip_rise_cm": 82.13616552955985,
+    "hip_standing_cm": 95.1609672,
+    "hip_peak_cm": 177.29713272955985,
+    "foot_clearance_cm": 70.71856994073867,
+    "standing_reach_cm": 231.9982704,
+    "jump_reach_cm": 237.35012892862238,
+    "reach_jump_cm": 5.3518585286223885,
+    "touch_cm": 247.59979692862242,
+    "cm_depth_cm": 23.142273348828656,
     "hip_lowest_deg": 126.47056953073592,
     "knee_lowest_deg": 125.39769306224761,
     "ankle_lowest_deg": 93.74389105992977,
@@ -222,13 +288,13 @@
     "landing_knee_bend_deg": 10.247705684237616,
     "approach_travel_body": 0.4246535604771005,
     "flight_travel_body": 0.30058478480580086,
-    "flight_distance_cm": 54.405846049849956,
-    "approach_speed_ms": 0.6190599216564993,
+    "flight_distance_cm": 58.1968454026035,
+    "approach_speed_ms": 0.6621960169975241,
     "side_on_ratio": 0.3095042025047204,
     "side_view": 1.0,
     "profile_index": -0.5297623222822806,
-    "quality_low": 0.0,
-    "height_measured": 0.0
+    "quality_low": 1.0,
+    "height_measured": 1.0
   },
   "analysis": {
     "t_takeoff_abs": 94.9594661822,
@@ -239,8 +305,13 @@
     ],
     "side": "left",
     "facing": "left",
-    "px_per_m": 257.7425962476545,
-    "scale_source": "body height",
+    "px_per_m": 240.95299178039647,
+    "scale_source": "profile",
+    "t_hand_peak_abs": 95.09246,
+    "stance_abs": null,
+    "upright_abs": null,
+    "distance_takeoff_m": null,
+    "depth_scale_ratio": null,
     "fit_r2": 0.9553280828114685,
     "fit_used": true,
     "flight_time_cross_s": 0.7134383627303862
@@ -366,15 +437,15 @@
     {
       "key": "approach_speed",
       "label": "Approach speed",
-      "value": 0.6,
+      "value": 0.7,
       "unit": "m/s",
       "note": "before the plant",
       "careful": [
-        "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected."
+        "The athlete came towards the camera (or moved away) and no depth camera followed the distance, so heights measured in the picture, approach speed and horizontal distance are less exact here."
       ],
       "explain": {
         "what": "How fast your hips travelled across the picture in the 0.4 s before you planted for the jump.",
-        "how": "Hip travel in the picture, converted with the entered body height and average body proportions.",
+        "how": "Hip travel in the picture, converted with the standing measurement stored in the athlete's profile.",
         "caveat": "Only movement across the picture is seen. Running towards the camera is not measured.",
         "span": [
           -0.901,
@@ -383,6 +454,21 @@
         "pictures": [
           "approach",
           "plant"
+        ]
+      }
+    },
+    {
+      "key": "camera_distance",
+      "label": "Distance to the camera",
+      "value": null,
+      "unit": "m",
+      "note": "depth camera, at takeoff",
+      "reason": "No depth camera data for this jump (uploaded video, another camera, or the depth camera is switched off). The picture scale comes from the athlete's body instead.",
+      "explain": {
+        "what": "How far the athlete's trunk was from the camera at takeoff, measured by the depth camera. From it comes the picture scale: pixels per metre = focal length / distance.",
+        "caveat": "Stereo depth without its own light: good to a few percent at 4 m, less on plain dark clothes.",
+        "pictures": [
+          "takeoff"
         ]
       }
     },
@@ -411,15 +497,15 @@
     {
       "key": "distance",
       "label": "Horizontal distance",
-      "value": 54,
+      "value": 58,
       "unit": "cm",
       "note": "takeoff to landing",
       "careful": [
-        "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected."
+        "The athlete came towards the camera (or moved away) and no depth camera followed the distance, so heights measured in the picture, approach speed and horizontal distance are less exact here."
       ],
       "explain": {
         "what": "How far you travelled across the picture while in the air.",
-        "how": "Hip position at landing minus hip position at takeoff, converted with the entered body height and average body proportions.",
+        "how": "Hip position at landing minus hip position at takeoff, converted with the standing measurement stored in the athlete's profile.",
         "caveat": "Only movement across the picture is seen.",
         "span": [
           0.0,
@@ -489,15 +575,15 @@
     {
       "key": "cm_depth",
       "label": "Dip depth",
-      "value": 22,
+      "value": 23,
       "unit": "cm",
       "note": "how far the hips dropped",
       "careful": [
-        "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected."
+        "The athlete came towards the camera (or moved away) and no depth camera followed the distance, so heights measured in the picture, approach speed and horizontal distance are less exact here."
       ],
       "explain": {
         "what": "How far the hips went down before the push, relative to their height just before the dip.",
-        "how": "Measured in the picture and converted with the entered body height and average body proportions.",
+        "how": "Measured in the picture and converted with the standing measurement stored in the athlete's profile.",
         "pictures": [
           "lowest"
         ]
@@ -684,7 +770,7 @@
       "file": "key_approach.jpg",
       "t": -0.851,
       "lines": [
-        "0.6 m/s"
+        "0.7 m/s"
       ]
     },
     {
@@ -703,7 +789,7 @@
       "t": -0.134,
       "lines": [
         "Knee 125\u00b0, hip 126\u00b0",
-        "Hips 22 cm down"
+        "Hips 23 cm down"
       ]
     },
     {
@@ -720,9 +806,9 @@
       "key": "peak",
       "name": "Peak",
       "file": "key_peak.jpg",
-      "t": 0.338,
+      "t": 0.133,
       "lines": [
-        "52.3 cm (calculated from the time in the air, not measured as a distance)"
+        "5.4 cm (hand above your standing reach)"
       ]
     },
     {
@@ -731,18 +817,18 @@
       "file": "key_landing.jpg",
       "t": 0.741,
       "lines": [
-        "54 cm from the takeoff spot",
+        "58 cm from the takeoff spot",
         "Knee 150\u00b0"
       ]
     }
   ],
   "tip": {
-    "id": "solid",
-    "category": "training",
-    "category_label": "Next gym session",
-    "title": "Clean jump, now add power",
-    "text": "That was a clean jump. To go higher, build power: heavy squats on one day, loaded jumps on another.",
-    "why": "Arm swing, depth and extension all look good.",
+    "id": "retry_view",
+    "category": "retry",
+    "category_label": "Repeat the jump",
+    "title": "Let's do that one again",
+    "text": "I could not see that jump clearly. Keep your whole body in the picture, jump across the picture and not towards the camera, and go again.",
+    "why": "The measurement of this jump is not trustworthy.",
     "source": "template"
   }
 }

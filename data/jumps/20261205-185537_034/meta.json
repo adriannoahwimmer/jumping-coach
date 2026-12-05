@@ -9,6 +9,7 @@
     "label": "Wendelin",
     "body_mass_kg": 75.0,
     "body_height_m": 1.8,
+    "reach_tape_cm": null,
     "reach": null
   },
   "streams": {

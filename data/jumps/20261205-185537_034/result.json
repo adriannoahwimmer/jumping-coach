@@ -5,7 +5,8 @@
   "athlete": {
     "id": "wendelin",
     "label": "Wendelin",
-    "body_height_m": 1.8
+    "body_height_m": 1.8,
+    "reach_tape_cm": null
   },
   "streams": {
     "analysis": "color",
@@ -76,7 +77,7 @@
     {
       "key": "hips_flight",
       "label": "Hips after takeoff",
-      "value": 51.6,
+      "value": 57.5,
       "unit": "cm",
       "text": "hip height at the top minus hip height at takeoff",
       "explain": {
@@ -122,11 +123,13 @@
       {
         "key": "toward_camera",
         "level": "warning",
-        "text": "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected.",
+        "text": "The athlete came towards the camera (or moved away) and no depth camera followed the distance, so heights measured in the picture, approach speed and horizontal distance are less exact here.",
         "about": [
+          "reach",
+          "hips",
           "distances"
         ],
-        "topic": "Distances",
+        "topic": "Height at the hand",
         "counts": false
       }
     ]
@@ -150,10 +153,10 @@
     "rsi": 1.2698501793871708,
     "contact_left_s": 0.26818130910328364,
     "contact_right_s": 0.4017293091033025,
-    "body_height_est_m": 1.8,
-    "hip_rise_flight_cm": 51.58633416605812,
-    "foot_clearance_cm": 53.22102877399372,
-    "cm_depth_cm": 26.763167187039958,
+    "body_height_est_m": 1.7062667811808023,
+    "hip_rise_flight_cm": 57.46635996493151,
+    "foot_clearance_cm": 60.062977705262085,
+    "cm_depth_cm": 25.369501739130186,
     "hip_lowest_deg": 178.24064128540104,
     "knee_lowest_deg": 154.5677246931051,
     "ankle_lowest_deg": 161.6622440765814,
@@ -208,8 +211,8 @@
     "landing_knee_bend_deg": -2.584390282535935,
     "approach_travel_body": 0.13852779397000645,
     "flight_travel_body": 0.10649364146518629,
-    "flight_distance_cm": 19.168855463733536,
-    "approach_speed_ms": 0.2860863204899059,
+    "flight_distance_cm": 18.170656283902584,
+    "approach_speed_ms": 0.2711886584456506,
     "side_on_ratio": 0.5940856195632862,
     "side_view": 0.0,
     "profile_index": -0.25864654551651256,
@@ -225,8 +228,13 @@
     ],
     "side": "left",
     "facing": "left",
-    "px_per_m": 255.481720538332,
+    "px_per_m": 269.51652698222955,
     "scale_source": "body height",
+    "t_hand_peak_abs": 389.930113,
+    "stance_abs": null,
+    "upright_abs": null,
+    "distance_takeoff_m": null,
+    "depth_scale_ratio": null,
     "fit_r2": 0.9945326019158581,
     "fit_used": false,
     "flight_time_cross_s": 0.6946545600889635
@@ -349,7 +357,7 @@
       "unit": "m/s",
       "note": "before the plant",
       "careful": [
-        "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected."
+        "The athlete came towards the camera (or moved away) and no depth camera followed the distance, so heights measured in the picture, approach speed and horizontal distance are less exact here."
       ],
       "explain": {
         "what": "How fast your hips travelled across the picture in the 0.4 s before you planted for the jump.",
@@ -362,6 +370,21 @@
         "pictures": [
           "approach",
           "plant"
+        ]
+      }
+    },
+    {
+      "key": "camera_distance",
+      "label": "Distance to the camera",
+      "value": null,
+      "unit": "m",
+      "note": "depth camera, at takeoff",
+      "reason": "No depth camera data for this jump (uploaded video, another camera, or the depth camera is switched off). The picture scale comes from the athlete's body instead.",
+      "explain": {
+        "what": "How far the athlete's trunk was from the camera at takeoff, measured by the depth camera. From it comes the picture scale: pixels per metre = focal length / distance.",
+        "caveat": "Stereo depth without its own light: good to a few percent at 4 m, less on plain dark clothes.",
+        "pictures": [
+          "takeoff"
         ]
       }
     },
@@ -387,11 +410,11 @@
     {
       "key": "distance",
       "label": "Horizontal distance",
-      "value": 19,
+      "value": 18,
       "unit": "cm",
       "note": "takeoff to landing",
       "careful": [
-        "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected."
+        "The athlete came towards the camera (or moved away) and no depth camera followed the distance, so heights measured in the picture, approach speed and horizontal distance are less exact here."
       ],
       "explain": {
         "what": "How far you travelled across the picture while in the air.",
@@ -467,11 +490,11 @@
     {
       "key": "cm_depth",
       "label": "Dip depth",
-      "value": 27,
+      "value": 25,
       "unit": "cm",
       "note": "how far the hips dropped",
       "careful": [
-        "The athlete came towards the camera (or moved away) during the approach. Approach speed and horizontal distance only see movement across the picture and are less exact here. The jump height is not affected."
+        "The athlete came towards the camera (or moved away) and no depth camera followed the distance, so heights measured in the picture, approach speed and horizontal distance are less exact here."
       ],
       "explain": {
         "what": "How far the hips went down before the push, relative to their height just before the dip.",
@@ -669,7 +692,7 @@
       "t": -0.185,
       "lines": [
         "Knee 155\u00b0, hip 178\u00b0",
-        "Hips 27 cm down"
+        "Hips 25 cm down"
       ]
     },
     {
@@ -697,7 +720,7 @@
       "file": "key_landing.jpg",
       "t": 0.695,
       "lines": [
-        "19 cm from the takeoff spot",
+        "18 cm from the takeoff spot",
         "Knee 176\u00b0"
       ]
     }

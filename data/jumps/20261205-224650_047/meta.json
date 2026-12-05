@@ -1,0 +1,61 @@
+{
+  "created": "2026-12-05T22:46:51",
+  "source": "oak",
+  "device": "OAK-D-LITE",
+  "trigger": "reach",
+  "rotate": 0,
+  "athlete": {
+    "id": "aidu",
+    "label": "Aidu",
+    "body_mass_kg": 79.0,
+    "body_height_m": 1.83,
+    "reach_tape_cm": 240.0,
+    "reach": {
+      "reach_ratio": 1.3189,
+      "seg_ratio": 0.7907,
+      "hip_ratio": 0.5386,
+      "tip_ratio": 1.3796,
+      "ref_frac": 0.936,
+      "ref_kind": "eyes",
+      "depth_k": null,
+      "standing_reach_cm": 229.4,
+      "standing_touch_cm": 240.0,
+      "jump_id": "20261205-224630_046"
+    }
+  },
+  "streams": {
+    "color": {
+      "frames": 99,
+      "fps": 29.95,
+      "duration_s": 3.272,
+      "t_start": 3537.843964,
+      "t_end": 3541.115857,
+      "dropped": 0
+    },
+    "mono": {
+      "frames": 329,
+      "fps": 99.12,
+      "duration_s": 3.309,
+      "t_start": 3537.839287,
+      "t_end": 3541.148479,
+      "dropped": 0
+    }
+  },
+  "coarse": {
+    "color": {
+      "role": "full",
+      "model": "live skeleton",
+      "frames": 24,
+      "found": 24
+    }
+  },
+  "pose": {
+    "color": {
+      "role": "full",
+      "model": "full",
+      "frames": 99,
+      "found": 99,
+      "ms_per_frame": 87.0
+    }
+  }
+}

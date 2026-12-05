@@ -1,0 +1,61 @@
+{
+  "created": "2026-12-05T22:50:01",
+  "source": "oak",
+  "device": "OAK-D-LITE",
+  "trigger": "reach",
+  "rotate": 0,
+  "athlete": {
+    "id": "adrian",
+    "label": "Adrian",
+    "body_mass_kg": 110.0,
+    "body_height_m": 1.98,
+    "reach_tape_cm": 257.0,
+    "reach": {
+      "reach_ratio": 1.2931,
+      "seg_ratio": 0.8343,
+      "hip_ratio": 0.528,
+      "tip_ratio": 1.359,
+      "ref_frac": 0.936,
+      "ref_kind": "eyes",
+      "depth_k": null,
+      "standing_reach_cm": 244.5,
+      "standing_touch_cm": 257.0,
+      "jump_id": "20261205-233857_073"
+    }
+  },
+  "streams": {
+    "color": {
+      "frames": 99,
+      "fps": 29.95,
+      "duration_s": 3.272,
+      "t_start": 3727.346685,
+      "t_end": 3730.618578,
+      "dropped": 0
+    },
+    "mono": {
+      "frames": 330,
+      "fps": 99.12,
+      "duration_s": 3.319,
+      "t_start": 3727.330885,
+      "t_end": 3730.650167,
+      "dropped": 0
+    }
+  },
+  "coarse": {
+    "color": {
+      "role": "full",
+      "model": "live skeleton",
+      "frames": 24,
+      "found": 24
+    }
+  },
+  "pose": {
+    "color": {
+      "role": "full",
+      "model": "full",
+      "frames": 99,
+      "found": 99,
+      "ms_per_frame": 85.6
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "status": "no_jump",
+  "message": "No jump found: the feet never left the ground clearly.",
+  "refining": false,
+  "athlete": {
+    "id": "ayan",
+    "label": "Ayan",
+    "body_height_m": 1.9,
+    "reach_tape_cm": 247.0
+  },
+  "streams": {
+    "analysis": "color",
+    "display": "color",
+    "offsets": {
+      "color": 0.0,
+      "mono": -0.0015140000004976173
+    },
+    "fps": {
+      "color": 30.0
+    }
+  }
+}

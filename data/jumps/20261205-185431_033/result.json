@@ -5,13 +5,15 @@
   "athlete": {
     "id": "wendelin",
     "label": "Wendelin",
-    "body_height_m": 1.8
+    "body_height_m": 1.8,
+    "reach_tape_cm": null
   },
   "streams": {
     "analysis": "color",
     "display": "color",
     "offsets": {
-      "color": -0.7011190000000056
+      "color": -0.7011190000000056,
+      "mono": -0.6960329999999999
     },
     "fps": {
       "color": 30.0

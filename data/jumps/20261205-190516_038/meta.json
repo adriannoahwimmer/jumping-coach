@@ -9,6 +9,7 @@
     "label": "Aza",
     "body_mass_kg": 62.0,
     "body_height_m": 1.72,
+    "reach_tape_cm": null,
     "reach": null
   },
   "streams": {

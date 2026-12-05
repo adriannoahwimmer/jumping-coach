@@ -1,0 +1,112 @@
+{
+  "status": "reach",
+  "message": "Standing reach measured.",
+  "refining": false,
+  "athlete": {
+    "id": "aidu",
+    "label": "Aidu",
+    "body_height_m": 1.83,
+    "reach_tape_cm": 240.0
+  },
+  "streams": {
+    "analysis": "color",
+    "display": "color",
+    "offsets": {
+      "color": -0.7011200000001736,
+      "mono": -0.69925400000011
+    },
+    "fps": {
+      "color": 30.0
+    }
+  },
+  "headline": {
+    "key": "standing_reach",
+    "label": "Standing reach",
+    "sub": "fingertips above the floor, standing flat",
+    "value": 240.0,
+    "unit": "cm",
+    "measured": true,
+    "note": "Your tape measurement is the ruler. The camera alone would have said 242 cm (+2 cm).",
+    "explain": {
+      "what": "How high your hand is when you stand flat on both feet and stretch one arm up. Every jump is compared with this: jump height = hand at the top of the jump minus this standing reach.",
+      "how": "The ruler is the standing reach you measured with a tape: the fingertips found in the picture are set to that height, and hips and knuckles are scaled with it.",
+      "caveat": "Stand still, heels on the floor, arm fully stretched, as at the wall when you measured.",
+      "pictures": [
+        "reach"
+      ]
+    }
+  },
+  "calibration": {
+    "standing_reach_cm": 240.0,
+    "knuckles_cm": 229.0,
+    "touch_cm": 240.0,
+    "hip_standing_cm": 92.5,
+    "ruler": "tape",
+    "camera_touch_cm": 241.9,
+    "tape_cm": 240.0,
+    "headroom_cm": 34,
+    "hand": "right",
+    "held_s": 3.1,
+    "depth": null
+  },
+  "quality": {
+    "confidence": "medium",
+    "of": "the standing reach",
+    "reasons": [
+      "Only 34 cm of picture are left above the hand. A higher jump takes the hand out of the picture and cannot be measured. Move the camera back or turn it upright (Rotate 90\u00b0)."
+    ],
+    "flags": [
+      {
+        "key": "headroom",
+        "level": "warning",
+        "text": "Only 34 cm of picture are left above the hand. A higher jump takes the hand out of the picture and cannot be measured. Move the camera back or turn it upright (Rotate 90\u00b0).",
+        "about": [
+          "reach"
+        ],
+        "topic": "Height at the hand",
+        "counts": true
+      }
+    ]
+  },
+  "reach": {
+    "source": "this clip",
+    "standing_reach_cm": 240.0,
+    "calibration": {
+      "reach_ratio": 1.347,
+      "seg_ratio": 0.8846,
+      "hip_ratio": 0.5442,
+      "tip_ratio": 1.412,
+      "ref_frac": 0.936,
+      "ref_kind": "eyes",
+      "depth_k": null,
+      "standing_reach_cm": 229.0,
+      "standing_touch_cm": 240.0
+    }
+  },
+  "analysis": {
+    "stance_abs": [
+      3348.17431,
+      3351.279274
+    ],
+    "hand": "right",
+    "upright_abs": null,
+    "px_per_m": 249.11041666666682,
+    "scale_source": "standing reach"
+  },
+  "events": {
+    "reach": 0.0
+  },
+  "keyframes": [
+    {
+      "key": "reach",
+      "name": "Standing reach",
+      "file": "key_reach.jpg",
+      "t": 0.0,
+      "lines": [
+        "Fingertips 240 cm above the floor",
+        "Hips 93 cm above the floor",
+        "Ruler: your tape measurement"
+      ]
+    }
+  ]
+}

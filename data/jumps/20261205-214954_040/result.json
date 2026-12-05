@@ -1,0 +1,22 @@
+{
+  "status": "no_jump",
+  "message": "No jump found: the feet never left the ground clearly.",
+  "refining": false,
+  "athlete": {
+    "id": "miras",
+    "label": "Miras",
+    "body_height_m": 1.81,
+    "reach_tape_cm": null
+  },
+  "streams": {
+    "analysis": "color",
+    "display": "color",
+    "offsets": {
+      "color": 0.0,
+      "mono": -0.02510100000000648
+    },
+    "fps": {
+      "color": 30.0
+    }
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "created": "2026-12-05T23:29:26",
+  "source": "oak",
+  "device": "OAK-D-LITE",
+  "trigger": "button",
+  "rotate": 0,
+  "athlete": {
+    "id": "schaq",
+    "label": "Schaq",
+    "body_mass_kg": 85.0,
+    "body_height_m": 1.85,
+    "reach_tape_cm": 243.0,
+    "reach": {
+      "reach_ratio": 1.3605,
+      "seg_ratio": 0.8642,
+      "hip_ratio": 0.5421,
+      "tip_ratio": 1.4193,
+      "ref_frac": 0.936,
+      "ref_kind": "eyes",
+      "depth_k": null,
+      "standing_reach_cm": 232.9,
+      "standing_touch_cm": 243.0,
+      "jump_id": "20261205-232746_069"
+    }
+  },
+  "streams": {
+    "color": {
+      "frames": 159,
+      "fps": 29.95,
+      "duration_s": 5.275,
+      "t_start": 6089.45335,
+      "t_end": 6094.728443,
+      "dropped": 0
+    },
+    "mono": {
+      "frames": 525,
+      "fps": 99.12,
+      "duration_s": 5.287,
+      "t_start": 6089.458365,
+      "t_end": 6094.745001,
+      "dropped": 0
+    }
+  },
+  "coarse": {
+    "color": {
+      "role": "full",
+      "model": "live skeleton",
+      "frames": 40,
+      "found": 40
+    }
+  },
+  "pose": {
+    "color": {
+      "role": "full",
+      "model": "full",
+      "frames": 100,
+      "found": 100,
+      "ms_per_frame": 81.6,
+      "windows": [
+        [
+          6089.824,
+          6093.191
+        ]
+      ]
+    },
+    "mono": {
+      "role": "flight",
+      "model": "full",
+      "frames": 103,
+      "found": 103,
+      "ms_per_frame": 55.2,
+      "windows": [
+        [
+          6091.6,
+          6092.644
+        ]
+      ]
+    }
+  }
+}

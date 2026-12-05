@@ -1,0 +1,61 @@
+{
+  "created": "2026-12-05T23:21:01",
+  "source": "oak",
+  "device": "OAK-D-LITE",
+  "trigger": "reach",
+  "rotate": 0,
+  "athlete": {
+    "id": "ayan",
+    "label": "Ayan",
+    "body_mass_kg": 80.0,
+    "body_height_m": 1.9,
+    "reach_tape_cm": 247.0,
+    "reach": {
+      "reach_ratio": 1.3708,
+      "seg_ratio": 0.8689,
+      "hip_ratio": 0.5307,
+      "tip_ratio": 1.4449,
+      "ref_frac": 0.936,
+      "ref_kind": "eyes",
+      "depth_k": null,
+      "standing_reach_cm": 234.3,
+      "standing_touch_cm": 247.0,
+      "jump_id": "20261205-232027_062"
+    }
+  },
+  "streams": {
+    "color": {
+      "frames": 99,
+      "fps": 29.95,
+      "duration_s": 3.272,
+      "t_start": 5588.019007,
+      "t_end": 5591.290897,
+      "dropped": 0
+    },
+    "mono": {
+      "frames": 328,
+      "fps": 99.12,
+      "duration_s": 3.299,
+      "t_start": 5588.014887,
+      "t_end": 5591.313993,
+      "dropped": 0
+    }
+  },
+  "coarse": {
+    "color": {
+      "role": "full",
+      "model": "live skeleton",
+      "frames": 25,
+      "found": 25
+    }
+  },
+  "pose": {
+    "color": {
+      "role": "full",
+      "model": "full",
+      "frames": 99,
+      "found": 99,
+      "ms_per_frame": 70.9
+    }
+  }
+}

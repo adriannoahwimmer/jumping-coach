@@ -5,7 +5,8 @@
   "athlete": {
     "id": "aza",
     "label": "Aza",
-    "body_height_m": 1.72
+    "body_height_m": 1.72,
+    "reach_tape_cm": null
   },
   "streams": {
     "analysis": "color",
@@ -76,7 +77,7 @@
     {
       "key": "hips_flight",
       "label": "Hips after takeoff",
-      "value": 61.9,
+      "value": 59.7,
       "unit": "cm",
       "text": "hip height at the top minus hip height at takeoff",
       "explain": {
@@ -91,7 +92,7 @@
     {
       "key": "feet",
       "label": "Feet above the floor",
-      "value": 53.5,
+      "value": 51.2,
       "unit": "cm",
       "text": "lowest point of the feet at the top",
       "explain": {
@@ -154,10 +155,10 @@
     "rsi": 0.9133059609148954,
     "contact_left_s": 0.35293569763177857,
     "contact_right_s": 0.5532546976318145,
-    "body_height_est_m": 1.72,
-    "hip_rise_flight_cm": 61.934104572525285,
-    "foot_clearance_cm": 53.4656632753496,
-    "cm_depth_cm": 25.199165017292607,
+    "body_height_est_m": 1.6861082322569312,
+    "hip_rise_flight_cm": 59.69127291640161,
+    "foot_clearance_cm": 51.21430957532511,
+    "cm_depth_cm": 24.702627663754615,
     "hip_lowest_deg": 113.85960776589621,
     "knee_lowest_deg": 98.7634803959598,
     "ankle_lowest_deg": 116.97492113882882,
@@ -212,8 +213,8 @@
     "landing_knee_bend_deg": -0.5568481335137108,
     "approach_travel_body": 0.5377501619432258,
     "flight_travel_body": 0.11165947664368277,
-    "flight_distance_cm": 19.205429982713436,
-    "approach_speed_ms": 0.8719222133262261,
+    "flight_distance_cm": 18.826996277841403,
+    "approach_speed_ms": 0.8547414080099034,
     "side_on_ratio": 0.5029800289254197,
     "side_view": 0.0,
     "profile_index": -1.0,
@@ -229,8 +230,13 @@
     ],
     "side": "left",
     "facing": "left",
-    "px_per_m": 244.5120699742132,
+    "px_per_m": 249.4269064760495,
     "scale_source": "body height",
+    "t_hand_peak_abs": 828.263662,
+    "stance_abs": null,
+    "upright_abs": null,
+    "distance_takeoff_m": null,
+    "depth_scale_ratio": null,
     "fit_r2": 0.9832183045045406,
     "fit_used": true,
     "flight_time_cross_s": 0.6126994442773821
@@ -367,6 +373,21 @@
         "pictures": [
           "approach",
           "plant"
+        ]
+      }
+    },
+    {
+      "key": "camera_distance",
+      "label": "Distance to the camera",
+      "value": null,
+      "unit": "m",
+      "note": "depth camera, at takeoff",
+      "reason": "No depth camera data for this jump (uploaded video, another camera, or the depth camera is switched off). The picture scale comes from the athlete's body instead.",
+      "explain": {
+        "what": "How far the athlete's trunk was from the camera at takeoff, measured by the depth camera. From it comes the picture scale: pixels per metre = focal length / distance.",
+        "caveat": "Stereo depth without its own light: good to a few percent at 4 m, less on plain dark clothes.",
+        "pictures": [
+          "takeoff"
         ]
       }
     },

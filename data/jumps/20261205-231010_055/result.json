@@ -1,0 +1,22 @@
+{
+  "status": "no_jump",
+  "message": "No standing reach was found in this clip. Stand still for two seconds, flat on both feet, with one hand stretched up, and keep the whole body and the hand in the picture.",
+  "refining": false,
+  "athlete": {
+    "id": "simon",
+    "label": "Simon",
+    "body_height_m": 1.82,
+    "reach_tape_cm": 244.0
+  },
+  "streams": {
+    "analysis": "color",
+    "display": "color",
+    "offsets": {
+      "color": 0.0,
+      "mono": -0.031915000000481086
+    },
+    "fps": {
+      "color": 30.0
+    }
+  }
+}

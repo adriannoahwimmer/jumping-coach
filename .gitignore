@@ -32,7 +32,7 @@ data/videos/*
 # Continuous full-session stream logs get large; per-jump windows are kept instead.
 data/sessions/
 # Athlete profiles hold names of real people: local only.
-data/athletes.json
+# (decided 06.12: profiles are committed, so a fresh clone has the athletes)
 # Bluetooth rate tests of the insoles hold device addresses.
 data/insole_ratetest*.json
 # Spoken sentences kept for offline use.

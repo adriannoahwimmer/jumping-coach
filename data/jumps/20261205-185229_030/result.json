@@ -5,7 +5,8 @@
   "athlete": {
     "id": "miras",
     "label": "Miras",
-    "body_height_m": 1.81
+    "body_height_m": 1.81,
+    "reach_tape_cm": null
   },
   "streams": {
     "analysis": "color",
@@ -26,7 +27,7 @@
     "sub": "calculated from the time in the air, not measured as a distance",
     "value": 7.4,
     "unit": "cm",
-    "note": "In the air for 246 ms. Only an estimate, because this athlete has no standing reach yet: do the calibration first.",
+    "note": "In the air for 246 ms. Only an estimate, because no hand was raised above the head in this jump.",
     "explain": {
       "what": "No distance is measured here. Once the feet have left the ground only gravity acts, so the time in the air fixes how far the body went up: it rises for half of that time and falls for the other half, and a falling body covers \u00bd \u00d7 9.81 m/s\u00b2 \u00d7 time\u00b2. Jump mats work the same way.",
       "how": "In the air for 246 ms, so falling for 123 ms: \u00bd \u00d7 9.81 \u00d7 0.123\u00b2 = 7.4 cm. Takeoff and landing are the moments the feet leave and touch the floor line, timed with the colour camera at 30 pictures per second.",
@@ -71,17 +72,17 @@
       "value": null,
       "unit": "cm",
       "text": "hand above your standing reach",
-      "reason": "This athlete has no standing reach yet: do the calibration first."
+      "reason": "No hand was raised above the head in this jump."
     },
     {
       "key": "hips_flight",
       "label": "Hips after takeoff",
-      "value": 11.7,
+      "value": 10.8,
       "unit": "cm",
       "text": "hip height at the top minus hip height at takeoff",
       "explain": {
         "what": "The rise the flight time stands for, but measured as a distance in the picture. It checks the flight-time estimate: the two should agree within a few centimetres. If the estimate is clearly larger, the legs were pulled up.",
-        "how": "Measured in the picture and converted with the entered body height and average body proportions.",
+        "how": "Measured in the picture and converted with the standing measurement stored in the athlete's profile.",
         "pictures": [
           "takeoff",
           "peak"
@@ -89,6 +90,13 @@
       }
     }
   ],
+  "reach": {
+    "source": "profile",
+    "standing_reach_cm": 242.2,
+    "usable": false,
+    "point": "fingertips",
+    "touch_cm": 117.7
+  },
   "cross_check": null,
   "quality": {
     "confidence": "medium",
@@ -166,10 +174,11 @@
     "fps": 29.95222619921964,
     "time_to_takeoff_s": 0.6592683536390496,
     "rsi_mod": 0.11244513358148968,
-    "body_height_est_m": 1.8099999999999998,
-    "hip_rise_flight_cm": 11.652121186831845,
-    "foot_clearance_cm": 11.70684288706186,
-    "cm_depth_cm": 24.764835909137133,
+    "body_height_est_m": 1.6759752654800777,
+    "hip_rise_flight_cm": 10.789318729009146,
+    "foot_clearance_cm": 10.839988461644827,
+    "standing_reach_cm": 242.24793840000004,
+    "cm_depth_cm": 22.931078694688765,
     "hip_lowest_deg": 177.02343543188388,
     "knee_lowest_deg": 169.97652528167458,
     "ankle_lowest_deg": 143.78676124107767,
@@ -224,7 +233,7 @@
     "landing_knee_bend_deg": -1.4433485110956212,
     "approach_travel_body": 0.03457058436406391,
     "flight_travel_body": 0.05993018447996866,
-    "flight_distance_cm": 10.847363390874326,
+    "flight_distance_cm": 10.04415068440855,
     "side_on_ratio": 0.6410796077696104,
     "side_view": 0.0,
     "profile_index": 0.46910548786983486,
@@ -240,8 +249,13 @@
     ],
     "side": "right",
     "facing": "right",
-    "px_per_m": 128.00205951820695,
-    "scale_source": "body height",
+    "px_per_m": 138.2381545240702,
+    "scale_source": "profile",
+    "t_hand_peak_abs": 205.001367,
+    "stance_abs": null,
+    "upright_abs": null,
+    "distance_takeoff_m": null,
+    "depth_scale_ratio": null,
     "fit_r2": 0.9796214856968565,
     "fit_used": false,
     "flight_time_cross_s": 0.2458736207547929
@@ -348,11 +362,26 @@
       "reason": "Jump from standing: there is no approach.",
       "explain": {
         "what": "How fast your hips travelled across the picture in the 0.4 s before you planted for the jump.",
-        "how": "Hip travel in the picture, converted with the entered body height and average body proportions.",
+        "how": "Hip travel in the picture, converted with the standing measurement stored in the athlete's profile.",
         "caveat": "Only movement across the picture is seen. Running towards the camera is not measured.",
         "pictures": [
           "approach",
           "plant"
+        ]
+      }
+    },
+    {
+      "key": "camera_distance",
+      "label": "Distance to the camera",
+      "value": null,
+      "unit": "m",
+      "note": "depth camera, at takeoff",
+      "reason": "No depth camera data for this jump (uploaded video, another camera, or the depth camera is switched off). The picture scale comes from the athlete's body instead.",
+      "explain": {
+        "what": "How far the athlete's trunk was from the camera at takeoff, measured by the depth camera. From it comes the picture scale: pixels per metre = focal length / distance.",
+        "caveat": "Stereo depth without its own light: good to a few percent at 4 m, less on plain dark clothes.",
+        "pictures": [
+          "takeoff"
         ]
       }
     },
@@ -381,12 +410,12 @@
     {
       "key": "distance",
       "label": "Horizontal distance",
-      "value": 11,
+      "value": 10,
       "unit": "cm",
       "note": "takeoff to landing",
       "explain": {
         "what": "How far you travelled across the picture while in the air.",
-        "how": "Hip position at landing minus hip position at takeoff, converted with the entered body height and average body proportions.",
+        "how": "Hip position at landing minus hip position at takeoff, converted with the standing measurement stored in the athlete's profile.",
         "caveat": "Only movement across the picture is seen.",
         "span": [
           0.0,
@@ -459,12 +488,12 @@
     {
       "key": "cm_depth",
       "label": "Dip depth",
-      "value": 25,
+      "value": 23,
       "unit": "cm",
       "note": "how far the hips dropped",
       "explain": {
         "what": "How far the hips went down before the push, relative to their height just before the dip.",
-        "how": "Measured in the picture and converted with the entered body height and average body proportions.",
+        "how": "Measured in the picture and converted with the standing measurement stored in the athlete's profile.",
         "pictures": [
           "lowest"
         ]
@@ -656,7 +685,7 @@
       "t": -0.388,
       "lines": [
         "Knee 170\u00b0, hip 177\u00b0",
-        "Hips 25 cm down"
+        "Hips 23 cm down"
       ]
     },
     {
@@ -684,7 +713,7 @@
       "file": "key_landing.jpg",
       "t": 0.246,
       "lines": [
-        "11 cm from the takeoff spot",
+        "10 cm from the takeoff spot",
         "Knee 180\u00b0"
       ]
     }
