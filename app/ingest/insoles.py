@@ -323,8 +323,9 @@ class InsoleReceiver:
                             link.state = "searching"
                         continue
                     tasks[foot] = asyncio.create_task(self._serve(foot, device))
-            # While one insole is streaming, look for the other less often: scanning shares the radio.
-            await asyncio.sleep(0.5 if not missing else 4.0 if self.any_connected() else 1.0)
+            # While one insole is streaming, look for the other less often: scanning shares the radio
+            # (the 4 s scan above costs the streaming insole pictures).
+            await asyncio.sleep(0.5 if not missing else 8.0 if self.any_connected() else 1.0)
         for task in tasks.values():
             if not task.done():
                 await asyncio.wait([task], timeout=6.0)
@@ -426,7 +427,24 @@ class InsoleReceiver:
             await command("start_recording")
             with self._lock:
                 link.state, link.connected_at = "connected", time.perf_counter()
+            # While the other insole is being connected, this one stops sending. Seen on the
+            # laptop on 06.12: with the left insole streaming (250 Bluetooth packets a second),
+            # connecting the right one was aborted every time, and the left lost half its pictures.
+            paused = False
             while not self._stop.is_set() and not disconnected.is_set():
+                with self._lock:
+                    other_connecting = any(l.state == "connecting" for f, l in self.links.items() if f != foot)
+                if other_connecting and not paused:
+                    try:
+                        await command("stop_recording")
+                        paused = True
+                    except Exception:
+                        pass
+                elif paused and not other_connecting:
+                    with self._lock:
+                        link.reset_stream()
+                    await command("start_recording")
+                    paused = False
                 await asyncio.sleep(0.25)
             if disconnected.is_set():
                 raise RuntimeError("the Bluetooth connection was lost")
