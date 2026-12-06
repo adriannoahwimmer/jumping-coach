@@ -373,8 +373,8 @@
       "note": "depth camera, at takeoff",
       "reason": "No depth camera data for this jump (uploaded video, another camera, or the depth camera is switched off). The picture scale comes from the athlete's body instead.",
       "explain": {
-        "what": "How far the athlete's trunk was from the camera at takeoff, measured by the depth camera. From it comes the picture scale: pixels per metre = focal length / distance.",
-        "caveat": "Stereo depth without its own light: good to a few percent at 4 m, less on plain dark clothes.",
+        "what": "How far the athlete's trunk was from the camera at takeoff, from the depth camera (after adjustment). From it comes the picture scale: pixels per metre = focal length / distance.",
+        "caveat": "Stereo depth without its own light. Against a tape our camera read 10 to 20 % too far at 4 to 5 m before adjustment; how good it is after adjustment has not been measured.",
         "pictures": [
           "takeoff"
         ]

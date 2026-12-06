@@ -6,7 +6,7 @@
     "id": "miras",
     "label": "Miras",
     "body_height_m": 1.81,
-    "reach_tape_cm": null
+    "reach_tape_cm": 236.0
   },
   "streams": {
     "analysis": "color",
@@ -25,12 +25,12 @@
     "key": "hips",
     "label": "Jump height",
     "sub": "hips above standing upright",
-    "value": 25.0,
+    "value": 24.3,
     "unit": "cm",
     "note": "Measured at the hips, because no hand was raised above the head in this jump.",
     "explain": {
       "what": "How much higher your hips are at the top of the jump than when you stand upright. It is measured as a distance in the picture. The dip before the jump does not count.",
-      "how": "Hips 95 cm above the floor when standing (from the standing reach stored in the profile), 120 cm at the top \u2192 25.0 cm. Pixels become centimetres through the standing measurement stored in the athlete's profile.",
+      "how": "Hips 93 cm above the floor when standing (from the standing reach stored in the profile), 117 cm at the top \u2192 24.3 cm. Pixels become centimetres through the standing measurement stored in the athlete's profile.",
       "caveat": "The hip point is the model's estimate of the hip joints under the clothes; pulling the knees up tilts the pelvis and can shift it by a few centimetres.",
       "pictures": [
         "peak"
@@ -42,12 +42,12 @@
     {
       "key": "hips",
       "label": "At the hips",
-      "value": 25.0,
+      "value": 24.3,
       "unit": "cm",
       "text": "hips above standing upright",
       "explain": {
         "what": "How much higher your hips are at the top of the jump than when you stand upright. It is measured as a distance in the picture. The dip before the jump does not count.",
-        "how": "Hips 95 cm above the floor when standing (from the standing reach stored in the profile), 120 cm at the top \u2192 25.0 cm. Pixels become centimetres through the standing measurement stored in the athlete's profile.",
+        "how": "Hips 93 cm above the floor when standing (from the standing reach stored in the profile), 117 cm at the top \u2192 24.3 cm. Pixels become centimetres through the standing measurement stored in the athlete's profile.",
         "caveat": "The hip point is the model's estimate of the hip joints under the clothes; pulling the knees up tilts the pelvis and can shift it by a few centimetres.",
         "pictures": [
           "peak"
@@ -86,7 +86,7 @@
     {
       "key": "hips_flight",
       "label": "Hips after takeoff",
-      "value": 23.2,
+      "value": 22.6,
       "unit": "cm",
       "text": "hip height at the top minus hip height at takeoff",
       "explain": {
@@ -101,7 +101,7 @@
     {
       "key": "feet",
       "label": "Feet above the floor",
-      "value": 24.8,
+      "value": 24.1,
       "unit": "cm",
       "text": "lowest point of the feet at the top",
       "explain": {
@@ -122,10 +122,10 @@
   ],
   "reach": {
     "source": "profile",
-    "standing_reach_cm": 232.0,
+    "standing_reach_cm": 226.0,
     "usable": false,
     "point": "knuckles",
-    "touch_cm": 205.7
+    "touch_cm": 200.4
   },
   "cross_check": {
     "stream": "mono",
@@ -169,14 +169,14 @@
     "rsi": 0.2920932233725039,
     "contact_left_s": 0.16096652748802853,
     "contact_right_s": 0.7619275274880124,
-    "body_height_est_m": 1.8899866007639587,
-    "hip_rise_flight_cm": 23.196098638933037,
-    "hip_rise_cm": 24.980481342044424,
-    "hip_standing_cm": 95.1609672,
-    "hip_peak_cm": 120.14144854204443,
-    "foot_clearance_cm": 24.776608985759804,
-    "standing_reach_cm": 231.9982704,
-    "cm_depth_cm": 16.614946082954834,
+    "body_height_est_m": 1.8412410059143527,
+    "hip_rise_flight_cm": 22.597836394170102,
+    "hip_rise_cm": 24.336197185661934,
+    "hip_standing_cm": 92.70662284075809,
+    "hip_peak_cm": 117.04282002642002,
+    "foot_clearance_cm": 24.137583003840803,
+    "standing_reach_cm": 226.0146863417022,
+    "cm_depth_cm": 16.186421653268198,
     "hip_lowest_deg": 174.89267823922305,
     "knee_lowest_deg": 156.84622042560184,
     "ankle_lowest_deg": 73.55844597044894,
@@ -231,11 +231,11 @@
     "landing_knee_bend_deg": 1.2827944203253594,
     "approach_travel_body": 0.6431322783847929,
     "flight_travel_body": 0.1634554200248942,
-    "flight_distance_cm": 30.892855366929492,
-    "approach_speed_ms": 0.6816968795092438,
+    "flight_distance_cm": 30.096082198878925,
+    "approach_speed_ms": 0.6641148924806763,
     "moved_in_depth": 0.0,
-    "takeoff_angle_deg": 19.138140528543772,
-    "cm_depth_rel": 0.0917952822262698,
+    "takeoff_angle_deg": 18.679180634244165,
+    "cm_depth_rel": 0.08942774394070828,
     "pause_s": 0.267091999999991,
     "side_on_ratio": 0.2579057418567052,
     "side_view": 1.0,
@@ -256,7 +256,7 @@
     ],
     "side": "left",
     "facing": "left",
-    "px_per_m": 205.3271784914085,
+    "px_per_m": 210.76307494505312,
     "scale_source": "profile",
     "t_hand_peak_abs": 421.198631,
     "stance_abs": null,
@@ -401,8 +401,8 @@
       "note": "depth camera, at takeoff",
       "reason": "No depth camera data for this jump (uploaded video, another camera, or the depth camera is switched off). The picture scale comes from the athlete's body instead.",
       "explain": {
-        "what": "How far the athlete's trunk was from the camera at takeoff, measured by the depth camera. From it comes the picture scale: pixels per metre = focal length / distance.",
-        "caveat": "Stereo depth without its own light: good to a few percent at 4 m, less on plain dark clothes.",
+        "what": "How far the athlete's trunk was from the camera at takeoff, from the depth camera (after adjustment). From it comes the picture scale: pixels per metre = focal length / distance.",
+        "caveat": "Stereo depth without its own light. Against a tape our camera read 10 to 20 % too far at 4 to 5 m before adjustment; how good it is after adjustment has not been measured.",
         "pictures": [
           "takeoff"
         ]
@@ -430,7 +430,7 @@
     {
       "key": "distance",
       "label": "Horizontal distance",
-      "value": 31,
+      "value": 30,
       "unit": "cm",
       "note": "takeoff to landing",
       "explain": {
@@ -505,7 +505,7 @@
     {
       "key": "cm_depth",
       "label": "Dip depth",
-      "value": 17,
+      "value": 16,
       "unit": "cm",
       "note": "how far the hips dropped",
       "explain": {
@@ -711,7 +711,7 @@
       "t": -0.779,
       "lines": [
         "Knee 157\u00b0, hip 175\u00b0",
-        "Hips 17 cm down"
+        "Hips 16 cm down"
       ]
     },
     {
@@ -730,7 +730,7 @@
       "file": "key_peak.jpg",
       "t": 0.224,
       "lines": [
-        "25.0 cm (hips above standing upright)"
+        "24.3 cm (hips above standing upright)"
       ]
     },
     {
@@ -739,7 +739,7 @@
       "file": "key_landing.jpg",
       "t": 0.426,
       "lines": [
-        "31 cm from the takeoff spot",
+        "30 cm from the takeoff spot",
         "Knee 172\u00b0"
       ]
     }

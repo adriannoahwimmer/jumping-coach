@@ -65,7 +65,7 @@
       "tip_ratio": 1.379,
       "ref_frac": 0.936,
       "ref_kind": "eyes",
-      "depth_k": null,
+      "depth_bias": null,
       "standing_reach_cm": 229.9,
       "standing_touch_cm": 243.0
     }

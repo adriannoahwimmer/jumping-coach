@@ -17,7 +17,7 @@
       "tip_ratio": 1.3928,
       "ref_frac": 0.936,
       "ref_kind": "eyes",
-      "depth_k": null,
+      "depth_bias": null,
       "standing_reach_cm": 230.8,
       "standing_touch_cm": 244.0,
       "jump_id": "20261205-231027_056"
