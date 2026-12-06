@@ -260,6 +260,7 @@
     "depth_scale_ratio": null,
     "fit_r2": 0.9659150517910389,
     "fit_used": true,
+    "hip_confirmed": false,
     "flight_time_cross_s": 0.5127706550532594
   },
   "jump": {

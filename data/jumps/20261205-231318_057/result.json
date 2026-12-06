@@ -127,7 +127,7 @@
       {
         "key": "fit",
         "level": "warning",
-        "text": "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time, and the height estimated from it, is rougher.",
+        "text": "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time and the height estimated from it are rougher.",
         "about": [
           "flight"
         ],
@@ -249,6 +249,7 @@
     "depth_scale_ratio": null,
     "fit_r2": 0.8069775518254716,
     "fit_used": false,
+    "hip_confirmed": false,
     "flight_time_cross_s": 0.585033941486472
   },
   "jump": {
@@ -357,7 +358,7 @@
       "unit": "m/s",
       "note": "flight-time height \u00f7 ground contact time",
       "careful": [
-        "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time, and the height estimated from it, is rougher."
+        "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time and the height estimated from it are rougher."
       ],
       "explain": {
         "what": "Reactive strength index: how much height you get per second on the ground. Higher is better; it rises when you jump higher or leave the ground faster.",
@@ -411,11 +412,11 @@
       "unit": "ms",
       "note": "both feet off the ground",
       "careful": [
-        "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time, and the height estimated from it, is rougher."
+        "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time and the height estimated from it are rougher."
       ],
       "explain": {
         "what": "Time between leaving the ground and touching it again.",
-        "how": "A parabola is fitted to the lowest point of the feet during the flight; where it meets the floor line is takeoff and landing. Timed with the high-speed camera at 99 pictures per second.",
+        "how": "Takeoff and landing are estimated where the feet leave and return to the local floor line. Timed with the high-speed camera at 99 pictures per second.",
         "span": [
           0.0,
           0.551

@@ -102,7 +102,7 @@
     "confidence": "medium",
     "of": "the jump height estimated from the flight time",
     "reasons": [
-      "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time, and the height estimated from it, is rougher."
+      "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time and the height estimated from it are rougher."
     ],
     "flags": [
       {
@@ -118,7 +118,7 @@
       {
         "key": "fit",
         "level": "warning",
-        "text": "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time, and the height estimated from it, is rougher.",
+        "text": "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time and the height estimated from it are rougher.",
         "about": [
           "flight"
         ],
@@ -265,6 +265,7 @@
     "depth_scale_ratio": null,
     "fit_r2": 0.9796214856968565,
     "fit_used": false,
+    "hip_confirmed": false,
     "flight_time_cross_s": 0.2458736207547929
   },
   "jump": {
@@ -399,11 +400,11 @@
       "unit": "ms",
       "note": "both feet off the ground",
       "careful": [
-        "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time, and the height estimated from it, is rougher."
+        "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time and the height estimated from it are rougher."
       ],
       "explain": {
         "what": "Time between leaving the ground and touching it again.",
-        "how": "A parabola is fitted to the lowest point of the feet during the flight; where it meets the floor line is takeoff and landing. Timed with the colour camera at 30 pictures per second.",
+        "how": "Takeoff and landing are estimated where the feet leave and return to the local floor line. Timed with the colour camera at 30 pictures per second.",
         "span": [
           0.0,
           0.246
@@ -546,7 +547,7 @@
       "unit": "m/s",
       "note": "flight-time height \u00f7 time to takeoff",
       "careful": [
-        "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time, and the height estimated from it, is rougher."
+        "The flight of the feet did not follow a clean curve (legs pulled up or feet hidden), so the flight time and the height estimated from it are rougher."
       ],
       "explain": {
         "what": "Height estimated from the flight time, divided by time to takeoff, for jumps from standing.",
