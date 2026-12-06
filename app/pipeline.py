@@ -455,7 +455,7 @@ SCALE_TEXT = {
 }
 
 
-def _calibration_of(stance: dict, body_height_m: float | None, depth_k: float | None = None,
+def _calibration_of(stance: dict, body_height_m: float | None, depth_bias: float | None = None,
                     tape_reach_m: float | None = None) -> dict:
     """What the athlete's profile keeps from a standing reach: body proportions, relative to
     a reference length that is known in metres (top of the head or eyes). The centimetre
@@ -468,7 +468,7 @@ def _calibration_of(stance: dict, body_height_m: float | None, depth_k: float | 
     return {"reach_ratio": round(stance["reach_ratio"], 4), "seg_ratio": round(stance["seg_ratio"], 4),
             "hip_ratio": round(stance["hip_ratio"], 4), "tip_ratio": None if tip is None else round(tip, 4),
             "ref_frac": stance["ref_frac"], "ref_kind": stance["ref_kind"],
-            "depth_k": None if not depth_k else round(float(depth_k), 2),
+            "depth_bias": None if depth_bias is None else round(float(depth_bias), 5),
             "standing_reach_cm": None if ref_m is None else round(100 * stance["reach_ratio"] * ref_m, 1),
             "standing_touch_cm": None if ref_m is None or tip is None else round(100 * tip * ref_m, 1)}
 
@@ -495,9 +495,9 @@ def _reach_result(folder: Path, result: dict, va: VideoAnalysis, poses: dict, di
         f["counts"] = f["level"] != "info"
     depth = None
     if v.get("distance_m"):
-        by_depth = 100.0 * v["body_height_by_depth_m"]
-        depth = {"distance_m": _num(v["distance_m"], 2), "body_height_by_depth_cm": _num(by_depth, 1),
-                 "difference_percent": _num(100.0 * (by_depth / (100.0 * body_height) - 1.0), 1) if body_height else None}
+        depth = {"distance_m": _num(v["distance_m"], 2), "distance_by_body_m": _num(v["distance_by_body_m"], 2),
+                 "difference_percent": _num(100.0 * (v["distance_m"] / v["distance_by_body_m"] - 1.0), 1),
+                 "adjusted": v.get("depth_bias") is not None, "bias_per_m": _num(v.get("depth_bias"), 4)}
     result["headline"] = {
         "key": "standing_reach", "label": "Standing reach",
         "sub": ("fingertips above the floor, standing flat" if touch else "hand (knuckles) above the floor, standing flat"),
@@ -516,8 +516,9 @@ def _reach_result(folder: Path, result: dict, va: VideoAnalysis, poses: dict, di
                     "Measured against your own body. The ruler in the picture is the distance from the floor to "
                     f"{REF_TEXT[stance['ref_kind']]}. The hand is {stance['reach_ratio']:.2f} times as high as that. "
                     "The same picture also gives the height of your hips when standing.")
-                   + (f" Depth camera, as a check: you stood {v['distance_m']:.2f} m away, and measured with the depth "
-                      f"camera alone you would be {100 * v['body_height_by_depth_m']:.0f} cm tall." if depth else ""),
+                   + (f" Depth camera: it read {v['distance_m']:.2f} m to you, while your size in the picture puts you at "
+                      f"{v['distance_by_body_m']:.2f} m. The camera's readings are adjusted by that difference in your jumps."
+                      if depth else ""),
             "caveat": ("Stand still, heels on the floor, arm fully stretched, as at the wall when you measured."
                        if by_tape else
                        "Without a tape measurement this is good to about ±5 cm: on 15 calibrations of 5 people it was "
@@ -534,7 +535,7 @@ def _reach_result(folder: Path, result: dict, va: VideoAnalysis, poses: dict, di
     result["quality"] = {"confidence": va.confidence, "of": "the standing reach",
                          "reasons": [f["text"] for f in flags if f["counts"]], "flags": flags}
     result["reach"] = {"source": "this clip", "standing_reach_cm": _num(cm, 1),
-                       "calibration": _calibration_of(stance, body_height, v.get("depth_k"), tape_m)}
+                       "calibration": _calibration_of(stance, body_height, v.get("depth_bias"), tape_m)}
     upright = stance.get("upright")
     result["analysis"] = {"stance_abs": [stance["t0"], stance["t1"]], "hand": stance.get("hand"),
                           "upright_abs": [upright["t0"], upright["t1"]] if upright else None,
@@ -830,7 +831,7 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
                            "usable": bool(va.reach.get("usable")), "point": va.reach["point"],
                            "touch_cm": _num(va.reach.get("touch_cm"), 1)}
         if va.stance:
-            result["reach"]["calibration"] = _calibration_of(va.stance, body_height, v.get("depth_k"), tape_m)
+            result["reach"]["calibration"] = _calibration_of(va.stance, body_height, v.get("depth_bias"), tape_m)
     result["streams"]["flight"] = measured_with
     result["cross_check"] = cross
     result["quality"] = {"confidence": confidence, "of": HEIGHT_NAME[main["key"]], "reasons": reasons, "flags": flags}
@@ -951,17 +952,20 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
              "No depth camera data for this jump (uploaded video, another camera, or the depth camera is switched off). "
              "The picture scale comes from the athlete's body instead.",
              about=('distances',),
-             what="How far the athlete's trunk was from the camera at takeoff, measured by the depth camera. From it comes "
-                  "the picture scale: pixels per metre = focal length / distance.",
+             what="How far the athlete's trunk was from the camera at takeoff, from the depth camera (after adjustment). From "
+                  "it comes the picture scale: pixels per metre = focal length / distance.",
              how=((f"Picture scale from the depth camera compared with the one from the body size: "
                    f"{100 * (v['depth_scale_ratio'] - 1):+.1f} %. "
-                   + ("The factor between distance and scale is the one found in this athlete's calibration."
+                   + (f"The camera read {v['distance_read_m']:.2f} m; its readings are adjusted with the bias found in "
+                      "this athlete's calibration (our camera reads too far, more so at larger distances)."
                       if va.notes.get("depth_factor") == "calibration" else
-                      "The camera's factory focal length is used (no calibration with the depth camera yet).")
+                      "The camera's reading is used as it is: there is no calibration with the depth camera yet, so the "
+                      "depth is only shown as a cross-check.")
                    + (f" During the flight the athlete's size in the picture changed by "
                       f"{100 * v['size_change_flight']:+.0f} %." if "size_change_flight" in v else ""))
                   if "depth_scale_ratio" in v else ""),
-             caveat="Stereo depth without its own light: good to a few percent at 4 m, less on plain dark clothes.",
+             caveat="Stereo depth without its own light. Against a tape our camera read 10 to 20 % too far at 4 to 5 m "
+                    "before adjustment; how good it is after adjustment has not been measured.",
              pictures=["takeoff"]),
         tile("flight_time", "Flight time", _num(1000 * T), "ms", "both feet off the ground",
              about=('flight',),

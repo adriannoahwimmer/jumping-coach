@@ -27,6 +27,7 @@ HEADROOM_WANTED_CM = 90.0  # picture wanted above the standing hand, so that a h
 REACH_MAX_SHORT_CM = 8.0   # ... and at most this much less (an arm that is not quite stretched)
 REACH_MAX_EXTRA_CM = 40.0  # the hand may rise this much more than the body before it is called implausible
 HIPS_MAX_EXTRA_CM = 28.0   # the hips may be this much higher above standing than they rose after takeoff
+DEPTH_BIAS_MAX = 0.08      # 1/m: a larger correction of the depth readings is not believed (0.03 was measured)
 PAUSE_SPEED_MS = 0.25      # hips slower than this (metres per second) count as standing still at the lowest point
 SIDE_SEEN = 0.6            # mean visibility above which a body side counts as "seen", not guessed
 OTHER = {"left": "right", "right": "left"}
@@ -188,17 +189,34 @@ def _depth_at_stance(stance: dict, depth: dict | None) -> float:
 def _depth_check(stance: dict, standing: dict, depth: dict | None) -> dict | None:
     """What the depth camera says about the standing athlete, next to the entered body height.
 
-    depth_k is the factor that turns a distance into pixels per metre (pixels per metre =
-    depth_k / distance) so that it agrees with the athlete's body height at this stance.
-    With a perfect camera it equals the focal length.
+    A stereo camera finds distance from the shift between its two pictures. When the two
+    cameras are a little out of adjustment, that shift is off by a constant amount, and the
+    distance it reads is too large (or too small) by more the further away something is.
+    Measured on our OAK-D Lite against a tape: 4.10 m read at about 3.85 m, 6.28 m at about
+    5.25 m. In numbers: 1 / true distance = 1 / read distance + bias, with one bias for the
+    camera. The bias is found here from the athlete, whose size is known: the body-height
+    ruler says how far away somebody of that size in the picture must be.
     """
     distance = _depth_at_stance(stance, depth)
     if not np.isfinite(distance):
         return None
+    focal = float(depth["focal_px"])
     scale = stance["ref_px"] / standing["ref_m"]
-    by_depth = stance["ref_px"] / (depth["focal_px"] / distance) / stance["ref_frac"]
-    return {"distance_m": distance, "depth_k": scale * distance, "focal_px": float(depth["focal_px"]),
+    by_body = focal / scale                               # distance at which the body ruler puts the athlete
+    bias = 1.0 / by_body - 1.0 / distance
+    by_depth = stance["ref_px"] / (focal / distance) / stance["ref_frac"]
+    return {"distance_m": distance, "distance_by_body_m": float(by_body), "focal_px": focal,
+            "depth_bias": float(bias) if abs(bias) <= DEPTH_BIAS_MAX else None,
             "body_height_by_depth_m": float(by_depth)}
+
+
+def _corrected(distance: np.ndarray, bias: float | None) -> np.ndarray:
+    """Depth readings with the camera's bias taken out (see _depth_check)."""
+    if not bias:
+        return distance
+    with np.errstate(invalid="ignore", divide="ignore"):
+        inverse = 1.0 / distance + bias
+        return np.where(inverse > 0.02, 1.0 / inverse, np.nan)
 
 
 def _reach_only(pose: PoseSeries, side: str, stance: dict, body_height_m: float | None,
@@ -417,21 +435,28 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
         chain_m, source, const_scale = None, "assumed", ev.body_px / ASSUMED_BODY_HEIGHT_M
     rulers = {"body": build_ruler(pose, ev, chain_m=chain_m, jump_chain_px=jump_chain, source=source,
                                   const_scale=const_scale)}
-    # Depth camera: the distance to the athlete gives the picture scale directly. To agree
-    # with the standing reach (which is in "body height" metres), the factor between distance
-    # and scale is the one found while the athlete stood for the calibration (depth_k).
+    # Depth camera: the distance to the athlete gives the picture scale directly. The
+    # camera's readings are first corrected with the bias found while the athlete stood for
+    # the calibration (see _depth_check); that also makes the depth ruler agree with the
+    # standing reach, which is in "body height" metres.
     distance = _distance_series(t, depth)
     depth_primary = False
     if distance is not None:
         check = _depth_check(stance, standing, depth) if (stance is not None and standing is not None
                                                            and standing["source"] == "this clip") else None
-        depth_k = (check or {}).get("depth_k") or (calibration or {}).get("depth_k")
+        depth_k = (check or {}).get("depth_bias")
+        if depth_k is None:
+            depth_k = (calibration or {}).get("depth_bias")
+        v["distance_read_m"] = float(np.interp(ev.t_takeoff, t[np.isfinite(distance)], distance[np.isfinite(distance)]))
+        distance = _corrected(distance, depth_k)
+        if depth_k is not None:
+            v["depth_bias"] = float(depth_k)
         candidate = build_ruler(pose, ev, chain_m=None, jump_chain_px=jump_chain, source="depth",
-                                distance_m=distance, focal_px=float(depth_k or depth["focal_px"]))
+                                distance_m=distance, focal_px=float(depth["focal_px"]))
         ratio = candidate.scale(ev.t_takeoff) / rulers["body"].scale(ev.t_takeoff)
         v["distance_takeoff_m"] = float(np.interp(ev.t_takeoff, t[np.isfinite(distance)], distance[np.isfinite(distance)]))
         v["depth_scale_ratio"] = float(ratio)
-        va.notes["depth_factor"] = "calibration" if depth_k else "factory"
+        va.notes["depth_factor"] = "calibration" if depth_k is not None else "factory"
         if not np.isfinite(ratio):
             flags.append(flag("depth_missing", "info", "The depth camera did not see the athlete well enough at takeoff; "
                               "the picture scale comes from the body instead.", "reach", "hips", "distances"))
@@ -442,7 +467,7 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
             rulers["depth"] = candidate
             # Heights that are compared with the stored standing reach need the factor from
             # the same calibration; differences inside one clip do not.
-            depth_primary = bool(depth_k) or standing is None or standing["source"] == "this clip"
+            depth_primary = depth_k is not None or standing is None
     ruler = rulers["depth"] if depth_primary else rulers["body"]
     other = rulers.get("body" if depth_primary else "depth") if len(rulers) > 1 else None
     scale, source = ruler.scale(ev.t_takeoff), ruler.source

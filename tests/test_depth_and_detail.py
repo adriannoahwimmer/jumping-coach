@@ -64,13 +64,39 @@ def test_depth_camera_agrees_with_the_body_when_nobody_moves():
     assert with_depth.cross["reach_cm"] == pytest.approx(plain.values["reach_jump_cm"], abs=0.5)
 
 
+def test_a_depth_camera_that_reads_too_far_is_corrected_by_the_calibration():
+    """Our OAK-D Lite read 4.10 m at about 3.85 m and 6.28 m at about 5.25 m: the error of a
+    stereo camera that is a little out of adjustment (1/true = 1/read + bias). The standing
+    athlete, whose size is known, gives the bias; the jump towards the camera is then right."""
+    pose, truth = make_jump(JumpSpec(fps=30.0, reach_before=1.2, approach_speed=1.0, px_per_m=170.0, flight_time=0.52))
+    depth = _depth(truth, 2)
+    depth["z"] = 1.0 / (1.0 / depth["z"] - 0.03)                    # reads too far, more so far away
+    va = analyse_pose(pose, body_height_m=truth["body_height_m"], depth=depth)
+    assert va.scale_source == "depth" and va.values["depth_bias"] == pytest.approx(0.03, abs=0.004)
+    assert va.values["distance_read_m"] > va.values["distance_takeoff_m"] + 0.2
+    assert va.values["reach_jump_cm"] == pytest.approx(truth["reach_gain_cm"], abs=4.0)
+    # The bias from a calibration clip is kept in the profile and used in a later clip.
+    jump_only, truth2 = make_jump(JumpSpec(fps=30.0, approach_speed=1.0, px_per_m=170.0, flight_time=0.52))
+    read = _depth(truth2, 2)
+    read["z"] = 1.0 / (1.0 / read["z"] - 0.03)
+    later = analyse_pose(jump_only, body_height_m=truth2["body_height_m"], depth=read,
+                         calibration={**_profile_of(va), "depth_bias": va.values["depth_bias"]})
+    assert later.scale_source == "depth"
+    assert later.values["distance_takeoff_m"] == pytest.approx(
+        float(np.interp(truth2["t_takeoff"], truth2["t"], truth2["distance_m"])), abs=0.15)
+
+
+def _profile_of(va) -> dict:
+    return {key: va.stance[key] for key in ("reach_ratio", "seg_ratio", "hip_ratio", "tip_ratio", "ref_frac", "ref_kind")}
+
+
 def test_depth_far_from_the_body_scale_is_not_used():
     pose, truth = make_jump(JumpSpec(fps=30.0, reach_before=1.2))
     depth = _depth(truth, 2)
     depth["z"] = depth["z"] * 1.4                                   # as if the camera looked past the athlete
     va = analyse_pose(pose, body_height_m=truth["body_height_m"], calibration=None, depth={**depth, "focal_px": truth["focal_px"]})
-    # With the standing reach in the same clip the factor is taken from the clip itself, so
-    # a constant error cancels; the depth stays usable and the result right.
+    # An error that large is not believed as a camera bias: the body ruler is used and the result is right.
+    assert va.scale_source == "standing reach" and any(f["key"] == "depth_disagrees" for f in va.flags)
     assert va.values["reach_jump_cm"] == pytest.approx(truth["reach_gain_cm"], abs=2.0)
     # Without a standing reach in the clip, a depth that disagrees with the body by 40 % is dropped.
     jump_only, truth2 = make_jump(JumpSpec(fps=30.0))

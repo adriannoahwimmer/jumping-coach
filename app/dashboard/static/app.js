@@ -83,7 +83,7 @@ function renderStatus(s) {
   }
   if (s.depth && s.depth.wanted && !s.camera_error && /oak/i.test(s.source || "")) {
     chips.push(s.depth.on ? chip(s.depth.fps >= 5 ? "good" : "warning", "Depth",
-        `${s.depth.fps} per second` + (s.depth.athlete_m ? ` · athlete ${s.depth.athlete_m.toFixed(2)} m away` : ""))
+        `${s.depth.fps} per second` + (s.depth.athlete_m ? ` · reads ${s.depth.athlete_m.toFixed(2)} m to the athlete (uncorrected)` : ""))
       : chip("warning", "Depth", "not available"));
   }
   chips.push(chip(s.person ? "good" : "warning", "Athlete", s.person ? "in picture" : "not in picture"));
@@ -213,7 +213,7 @@ function renderAthletes() {
     const touch = reach.standing_touch_cm;
     $("#calibration-text").innerHTML = `Standing reach <b>${Math.round(touch || reach.standing_reach_cm)} cm</b>
       <span class="muted small">${touch ? "fingertips" : "knuckles"}</span>${hips ? ` · hips <b>${hips} cm</b>` : ""}
-      <span class="muted small">ruler: ${a.reach_tape_cm && touch ? "your tape measurement" : reach.ref_kind === "head" ? "top of the head" : "eye height"}${reach.depth_k ? " · depth camera" : ""}</span>
+      <span class="muted small">ruler: ${a.reach_tape_cm && touch ? "your tape measurement" : reach.ref_kind === "head" ? "top of the head" : "eye height"}${reach.depth_bias !== null && reach.depth_bias !== undefined ? " · depth camera adjusted" : ""}</span>
       <span class="muted small">measured ${esc((reach.measured || "").replace("T", " ").slice(5, 16))}</span>`;
     button.textContent = "Measure again";
     button.classList.remove("primary");
@@ -635,8 +635,9 @@ function renderJump() {
             ? `Ruler: your standing reach measured with a tape (${esc(r.calibration.touch_cm)} cm). The camera alone would have said ${esc(r.calibration.camera_touch_cm)} cm.`
             : `Ruler: floor to ${r.calibration.ruler === "head" ? "the top of your head (your body height)" : "your eyes (93.6 % of your body height)"}.
                Not checked with a tape: about ±5 cm. Enter a tape-measured standing reach in the athlete's profile to make it exact.`) : ""}
-          ${r.calibration && r.calibration.depth ? `Depth camera: you stood ${esc(r.calibration.depth.distance_m)} m away; by the depth camera alone you would be
-            ${esc(r.calibration.depth.body_height_by_depth_cm)} cm tall (${r.calibration.depth.difference_percent >= 0 ? "+" : ""}${esc(r.calibration.depth.difference_percent)} % against the entered height).` : ""}
+          ${r.calibration && r.calibration.depth ? `Depth camera: it read ${esc(r.calibration.depth.distance_m)} m to you; your size in the picture says
+            ${esc(r.calibration.depth.distance_by_body_m)} m (${r.calibration.depth.difference_percent >= 0 ? "+" : ""}${esc(r.calibration.depth.difference_percent)} %).
+            ${r.calibration.depth.adjusted ? "That difference is stored and taken out of the depth readings of your jumps." : "Too far apart to adjust: the depth camera is not used for your jumps."}` : ""}
           ${r.calibration && r.calibration.headroom_cm !== null && r.calibration.headroom_cm !== undefined
             ? `The picture has room for a jump of up to about ${esc(r.calibration.headroom_cm)} cm at this distance from the camera.` : ""}
           Next: step 2, jump and reach up with one hand.` : esc(r.message || "")}</div></div>`
