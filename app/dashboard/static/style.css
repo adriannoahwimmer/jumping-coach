@@ -339,3 +339,18 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .tip .training { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border, #303030); }
 .tip .training .small-title { font-size: 15px; }
+
+/* ---------- pressure insoles ---------- */
+.soles { display: flex; gap: 10px; justify-content: center; }
+.sole { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.sole svg { width: 70px; height: auto; display: block; }
+.live-soles .sole svg { width: 64px; }
+.sole-outline { fill: var(--surface-2); stroke: var(--axis); stroke-width: 1.2; }
+.sole rect { stroke: rgba(0, 0, 0, 0.35); stroke-width: 0.6; }
+.sole figcaption { color: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.insoles .tiles { margin-bottom: 12px; }
+.ins-body { display: grid; grid-template-columns: auto auto 1fr; gap: 16px; align-items: start; }
+.ins-feet { display: flex; flex-direction: column; gap: 6px; align-items: center; max-width: 170px; text-align: center; }
+.ins-chart { min-width: 0; }
+.sole-lane .contact { opacity: 0.55; background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgba(0, 0, 0, 0.35) 3px 5px); }
+@media (max-width: 900px) { .ins-body { grid-template-columns: 1fr 1fr; } .ins-chart { grid-column: 1 / -1; } }

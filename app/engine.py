@@ -32,6 +32,7 @@ from app.coaching.voice import GUIDE, Speaker, spoken_parts
 from app.config import JUMPS_DIR, Settings, save_settings
 from app.ingest.clip_recorder import ClipRecorder, clip_summary, new_jump_folder, save_clip
 from app.ingest.frame_source import EndOfStream, Frame, open_source
+from app.ingest.insoles import ClockMap, InsoleReceiver, write_insoles_csv
 from app.worker import AnalysisWorker
 
 PREVIEW_SIDE = 640  # longest side of the live preview in pixels
@@ -78,6 +79,14 @@ class Engine:
         self._restart = threading.Event()
         self._threads: list[threading.Thread] = []
         self.worker = AnalysisWorker()
+        # Pressure insoles: found and read in the background; the app works the same without them.
+        ins = settings.insoles
+        self.insoles = (InsoleReceiver(rate_hz=ins.rate_hz, settle_us=ins.settle_us, post_read_us=ins.post_read_us,
+                                       buffer_seconds=settings.recording.buffer_seconds + 4.0,
+                                       chunk_rate_hz=ins.chunk_rate_hz) if ins.enabled else None)
+        # Laptop clock minus camera clock: by arrival of the pictures, and from the camera's own sync.
+        self._camera_clock = ClockMap()
+        self._camera_synced: float | None = None
         self.speaker = Speaker(on_done=lambda info: self.emit({"type": "voice", **info}))
         self._wording_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="wording")
 
@@ -85,7 +94,9 @@ class Engine:
 
     def start(self) -> None:
         self.worker.start()   # loads the analysis process now, so the first jump is not slow
-        for target in (self._capture_loop, self._pose_loop, self._worker_loop, self._status_loop):
+        if self.insoles is not None:
+            self.insoles.start()
+        for target in (self._capture_loop, self._pose_loop, self._worker_loop, self._status_loop, self._insole_loop):
             thread = threading.Thread(target=target, name=target.__name__, daemon=True)
             thread.start()
             self._threads.append(thread)
@@ -96,6 +107,8 @@ class Engine:
             self._preview_cond.notify_all()
         for thread in self._threads:
             thread.join(timeout=3.0)
+        if self.insoles is not None:
+            self.insoles.stop()
         self.worker.stop()
 
     # ---- events ------------------------------------------------------------------------
@@ -136,6 +149,8 @@ class Engine:
                       "fps": round(self._fps.get("depth", 0.0), 1), "athlete_m": self.depth.get("athlete_m"),
                       "athlete_read_m": self.depth.get("athlete_read_m")},
             "voice": {**self.speaker.describe(), **phrasing.describe()},
+            "insoles": ({"enabled": True, **self.insoles.status()} if self.insoles is not None
+                        else {"enabled": False, "available": False, "error": None, "feet": {}}),
         }
 
     def _status_loop(self) -> None:
@@ -172,6 +187,8 @@ class Engine:
             self.depth = {"on": read_depth is not None, "error": getattr(source, "depth_error", None),
                           "info": getattr(source, "depth_info", None)}
             self._depth.clear()
+            self._camera_clock.reset()
+            self._camera_synced = None
             if self.state in ("starting", "ended"):
                 self.state = "idle"
             raw_first = None
@@ -184,11 +201,15 @@ class Engine:
                     except EndOfStream:
                         ended = True
                         break
+                    arrived = time.perf_counter()
+                    if frames and offset == 0.0:
+                        self._camera_synced = getattr(source, "host_offset", None)
                     for frame in frames:
                         if raw_first is None:
                             raw_first = frame.t
                         frame.t += offset
                         last_t = frame.t
+                        self._camera_clock.add(frame.t, arrived)
                         self.recorder.push(frame)
                         self.latest[frame.stream] = frame
                         self._fps_count[frame.stream] = self._fps_count.get(frame.stream, 0) + 1
@@ -213,6 +234,47 @@ class Engine:
                     self._stop.wait(0.2)
             elif self.camera_error:
                 self._stop.wait(2.0)
+
+    def camera_offset(self) -> tuple[float | None, str | None]:
+        """Laptop clock = camera clock + offset, and how the offset is known.
+
+        The camera's own clock sync is exact to about a millisecond. It is used when it agrees
+        with the arrival times of the pictures (they arrive at most half a second after they were
+        taken). Otherwise the earliest arrival is the estimate: then the insoles are placed a few
+        tens of milliseconds too early on the video's time axis (the camera's transfer time).
+        """
+        arrival = self._camera_clock.offset
+        synced = self._camera_synced
+        if synced is not None and arrival is not None and -0.02 <= arrival - synced <= 0.5:
+            return synced, "camera clock sync"
+        if arrival is not None:
+            return arrival, "arrival time of the pictures"
+        return None, None
+
+    def _insole_loop(self) -> None:
+        """Newest pressure picture of each foot to the dashboard, ten times per second."""
+        while not self._stop.wait(0.1):
+            if self.insoles is None or not self.insoles.any_connected():
+                continue
+            latest = self.insoles.latest()
+            if latest:
+                self.emit({"type": "insoles", "feet": latest})
+
+    def _save_insoles(self, folder, job: dict) -> dict | None:
+        """The pressure pictures of the clip's seconds -> insoles.csv, on the clip's time axis."""
+        if self.insoles is None:
+            return None
+        offset, method = self.camera_offset()
+        if offset is None:
+            return None
+        time.sleep(0.3)      # the last pictures of the clip may still be on their way over Bluetooth
+        feet = self.insoles.window(job["t_start"] + offset - 0.2, job["t_end"] + offset + 0.2)
+        if not feet:
+            return None
+        to_clip = lambda foot, device_s: device_s + feet[foot]["offset"] - offset   # noqa: E731
+        summary = write_insoles_csv(folder / "insoles.csv", feet, to_clip)
+        return {"feet": summary, "sync": method, "file": "insoles.csv",
+                "note": "Raw counts of the 16 pressure zones per foot (channels 0..15, see app/ingest/insole_layout.yaml)."}
 
     def set_depth(self, on: bool) -> None:
         """Switch the depth pictures of the camera on or off (the camera restarts)."""
@@ -514,6 +576,13 @@ class Engine:
                 except Exception:
                     traceback.print_exc()
             threading.Thread(target=write_depth, name="save-depth", daemon=True).start()
+        try:
+            insoles = self._save_insoles(folder, job)
+        except Exception:
+            traceback.print_exc()
+            insoles = None
+        if insoles:
+            meta["insoles"] = insoles
         pipeline.write_meta(folder, meta)
         self._save_live_skeleton(folder, job)
         self.emit({"type": "jump_saved", "id": folder.name})

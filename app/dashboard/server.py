@@ -109,6 +109,17 @@ def create_app(engine: Engine) -> FastAPI:
     def status():
         return engine.status()
 
+    @app.get("/api/insoles/layout")
+    def insole_layout():
+        """Where the 16 pressure zones sit under the foot, for drawing the feet."""
+        from app.ingest.insoles import load_layout
+
+        layout = load_layout()
+        return {"film": layout["film"], "pad_mm": layout["pad_mm"], "outline": layout["outline"],
+                "regions": layout["regions"],
+                "zones": {int(k): {"across": z["across"], "along": z["along"], "place": z["place"]}
+                          for k, z in layout["zones"].items()}}
+
     @app.get("/api/jumps")
     def jumps():
         return store.list_jumps()

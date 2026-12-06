@@ -42,6 +42,9 @@ class OakCamera:
         self.device_name = ""
         self.usb_speed = ""
         self.depth_on = False
+        # Laptop clock (time.perf_counter) minus camera clock, from the camera's own clock sync.
+        # Used to put the pressure insoles on the video's time axis.
+        self.host_offset: float | None = None
         self.depth_error: str | None = None
         self.depth_info: dict | None = None      # size and rate of the depth pictures, focal length of the colour picture
         self._pipeline: dai.Pipeline | None = None
@@ -143,8 +146,15 @@ class OakCamera:
         for name, queue in self._queues.items():
             for msg in queue.tryGetAll():
                 # seq is the device's own frame counter, so dropped frames show up as gaps.
-                frames.append(Frame(name, msg.getSequenceNum(), msg.getTimestampDevice().total_seconds(),
+                t_device = msg.getTimestampDevice().total_seconds()
+                frames.append(Frame(name, msg.getSequenceNum(), t_device,
                                     jpeg=bytes(msg.getData()), rotate=rotate, color=(name == "color")))
+                try:
+                    # getTimestamp() is the same moment on the laptop's steady clock, which on
+                    # Windows is the clock of Python's time.perf_counter.
+                    self.host_offset = msg.getTimestamp().total_seconds() - t_device
+                except Exception:
+                    self.host_offset = None
         if not frames:
             time.sleep(0.002)
             return frames
