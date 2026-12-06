@@ -78,6 +78,8 @@ def _derived(values: dict) -> dict:
         extra["pause_ms"] = 1000.0 * values["pause_s"]
     if _number(values, "cm_depth_rel") is not None:
         extra["cm_depth_pct"] = 100.0 * values["cm_depth_rel"]
+    if _number(values, "insole_landing_heel") is not None:
+        extra["insole_landing_heel_pct"] = 100.0 * values["insole_landing_heel"]
     return extra
 
 

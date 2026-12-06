@@ -58,6 +58,10 @@ class AnalysisSettings:
     clip_model: str = "full"     # skeleton model for saved clips
     # Stream used for timing and angles: "auto" picks the fastest stream that is available.
     analysis_stream: str = "auto"
+    # The big number of a jump. "flight": the height from the time in the air (decided on
+    # Sunday 06.12: it does not depend on the picture scale, so it is the steadiest value).
+    # "measured": the height at the hand, else at the hips, flight time only as the fallback.
+    headline: str = "flight"
 
 
 @dataclass

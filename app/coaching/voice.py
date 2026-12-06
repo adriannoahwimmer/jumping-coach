@@ -64,6 +64,10 @@ def spoken_parts(result: dict) -> list[str]:
                  if kind == "reach" else
                  f"Your hips rose {_cm(value)} above standing." if kind == "hips" else
                  f"About {_cm(value)}, estimated from your time in the air.")
+        # One sentence from the pressure insoles, when they were worn.
+        insoles = ((result.get("insoles") or {}).get("remark") or {}).get("say")
+        if insoles:
+            first += " " + insoles
         tip = (result.get("tip") or {}).get("text")
         return [first] + ([tip] if tip else [])
     if status == "reach":

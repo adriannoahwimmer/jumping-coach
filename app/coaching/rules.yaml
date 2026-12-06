@@ -41,6 +41,13 @@
 #   vs_own_avg, own_jumps                    this jump's flight-time height divided by the athlete's own average
 #                                            over earlier jumps of the same type (needs 3 earlier jumps)
 #   profile_index                            jumper profile: -1 hip and strength driven ... +1 ankle and elastic
+#   Pressure insoles (only when worn; raw pressure counts, not force; see coaching/insole_words.py):
+#   insole_feet                              number of insoles that delivered data (1 or 2)
+#   insole_uneven, insole_side_diff          1 when one foot carried clearly more of the push than when the
+#                                            athlete stands still; by how much (share of the pressure)
+#   insole_push_heel, insole_push_front      share of a foot's pressure on the heel / the balls of the foot
+#                                            in the last quarter second before takeoff
+#   insole_landing_heel                      share of a foot's pressure on the heel at landing
 #   hip_takeoff_deg, knee_takeoff_deg, ankle_takeoff_deg
 #   hip_rom_deg, knee_rom_deg, hip_share     (hip_share = hip part of hip+knee extension)
 #   arm_range_deg, arm_takeoff_deg, arm_peak_velocity_time_s   (negative = before takeoff)
@@ -122,6 +129,18 @@ tips:
     say: "On your last step, punch the free knee up hard as you leave the ground. It lifts you like the arm swing does."
     why: "At takeoff the hip of your free leg was at {free_leg_hip_takeoff_deg:.0f}°; a strong knee drive brings it towards 100°."
 
+  even_push:
+    category: technique
+    title: Push with both legs
+    say: "One leg is doing more of the work. Push the floor away with both feet at the same time."
+    why: "The {insole_strong_foot} insole carried {insole_strong_pct:.0f} % of the pressure in the push; when you stand still it carries {insole_standing_pct:.0f} %. Raw pressure counts, not force."
+
+  land_soft:
+    category: technique
+    title: Land on the balls of your feet
+    say: "You come down on your heels. Land on the balls of your feet first, then let the heels down and bend your knees."
+    why: "At landing {insole_landing_heel_pct:.0f} % of the pressure under a foot was on the heel."
+
   quick_plant:
     category: technique
     title: Get off the ground faster
@@ -202,6 +221,14 @@ rules:
       - {metric: is_one_foot, above: 0.5}
       - {metric: free_leg_hip_takeoff_deg, above: 130}
 
+  # Pressure insoles, two-foot takeoff: one foot carried clearly more of the push than it
+  # does when the athlete stands still. Limits are first guesses, not checked on jumps.
+  - tip: even_push
+    all:
+      - {metric: insole_feet, above: 1.5}
+      - {metric: is_one_foot, below: 0.5}
+      - {metric: insole_uneven, above: 0.5}
+
   # Jumping forwards instead of up. Some forward travel is normal with an approach, and more
   # with a one-foot takeoff, so the limits are generous and differ by jump type. Not judged
   # when the athlete moved towards the camera: the distance across the picture is wrong then.
@@ -276,6 +303,12 @@ rules:
     any:
       - {metric: hip_share, below: 0.40}
       - {metric: hip_rom_deg, below: 55}
+
+  # Pressure insoles: landing on the heels. Late in the list: it does not make the jump
+  # higher, it makes the landing kinder.
+  - tip: land_soft
+    all:
+      - {metric: insole_landing_heel, above: 0.45}
 
   # --- Training recommendation (force rules need the belt sensor) ---
   - tip: max_strength

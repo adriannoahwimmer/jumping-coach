@@ -661,6 +661,8 @@ function renderJump() {
         ${r.training_tip ? `<div class="training"><div class="category">${esc(r.training_tip.category_label || "Next gym session")}</div>
           <div class="title small-title">${esc(r.training_tip.title)}</div><div class="text">${esc(r.training_tip.text)}</div>
           ${r.training_tip.why ? `<div class="why">Why: ${esc(r.training_tip.why)}</div>` : ""}</div>` : ""}
+        ${r.insoles && r.insoles.remark ? `<div class="insole-remark"><b>Insoles:</b> ${esc(r.insoles.remark.say)}
+          ${(r.insoles.remark.notes || []).length ? `<span class="muted small">${esc(r.insoles.remark.notes.join(" "))}</span>` : ""}</div>` : ""}
         <div class="said" id="said">${saidHtml(d.id)}</div>
         <div class="controls"><button class="ghost" id="btn-speak" title="Say the height and this tip through the speaker">Say it again</button></div>`
         : `<div class="category">Tip</div><div class="text muted">No tip for this jump yet.</div>`}

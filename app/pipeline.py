@@ -28,6 +28,7 @@ from app.analysis.pose import IDX, PoseSeries
 from app.analysis.video_events import G, measure_flight
 from app.analysis.video_metrics import flag  # noqa: F401  (used below)
 from app.analysis.video_metrics import VideoAnalysis, analyse_pose
+from app.coaching.insole_words import insole_remark
 from app.coaching.rules import choose_tip, choose_training
 from app.ingest.clip_recorder import write_mp4
 from app.ingest.frame_source import jump_folder_files, read_frame_times
@@ -585,6 +586,11 @@ def _reach_result(folder: Path, result: dict, va: VideoAnalysis, poses: dict, di
     ins = _insoles(folder, stance["t_best"], None, (stance["t0"], stance["t1"]))
     if ins:
         result["insoles"] = ins
+        # How the pressure is split between the feet when standing still: the yardstick for
+        # "one foot pushed more" in this athlete's jumps.
+        left = (ins.get("standing") or {}).get("left_share")
+        if left is not None:
+            result["reach"]["calibration"]["insole_standing_left"] = round(float(left), 3)
     if keyframes and display in poses and poses[display].stream == va.stream:
         pose = poses[display]
         top = stance["tip_y"] if stance.get("tip_y") is not None else stance["hand_y"]
@@ -738,6 +744,10 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
     scale_text = SCALE_TEXT.get(va.scale_source, va.scale_source)
     rel = lambda x: None if x is None or not math.isfinite(x) else round(float(x - t_ref), 3)   # noqa: E731
     insoles = _insoles(folder, t_ref, ev.t_takeoff)
+    remark = insole_remark(insoles, (calibration or {}).get("insole_standing_left"), ph.takeoff_feet == "both")
+    if remark:
+        v.update(remark["values"])
+        insoles["remark"] = {key: remark[key] for key in ("say", "notes", "numbers")}
 
     # ---- the jump height ----
     # Measured at the hand against the standing reach when possible. Otherwise measured at the
@@ -847,17 +857,27 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
     if cross:
         heights.append({"key": "cross", "label": f"Flight time, {cross['label']}", "value": cross["jump_height_cm"],
                         "unit": "cm", "text": "second camera, same estimate"})
+    # Which height is the big number: by default the one from the time in the air; the
+    # heights measured in the picture follow in the list (see settings: analysis.headline).
+    flight_first = getattr(settings.analysis, "headline", "flight") == "flight"
+    if flight_first:
+        heights.sort(key=lambda h: h["key"] != "flight")
     main = heights[0]
     if main["key"] == "reach":
         note = (f"Hand {reach['jump_reach_cm']:.0f} cm at the top, {reach['standing_reach_cm']:.0f} cm standing reach "
                 f"(from {'this clip' if reach['source'] == 'this clip' else 'the calibration in the profile'})")
     elif main["key"] == "hips":
         note = f"Measured at the hips, because {no_reach}."
+    elif flight_first:
+        note = (f"In the air for {1000 * T:.0f} ms. The heights measured in the picture (hand, hips) are listed below; "
+                "they depend on the picture scale, this one does not.")
     else:
         note = f"In the air for {1000 * T:.0f} ms. Only an estimate, because {no_reach}."
     result["headline"] = {
-        "key": main["key"], "label": "Jump height" if main["key"] != "flight" else "Jump height (estimate)",
-        "sub": main["text"], "value": main["value"], "unit": "cm", "note": note, "explain": main["explain"],
+        "key": main["key"],
+        "label": "Jump height" if (main["key"] != "flight" or flight_first) else "Jump height (estimate)",
+        "sub": "from the time in the air" if (main["key"] == "flight" and flight_first) else main["text"],
+        "value": main["value"], "unit": "cm", "note": note, "explain": main["explain"],
         "measured": main["key"] != "flight",
     }
     result["heights"] = heights
@@ -868,7 +888,7 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
     counted = [f for f in flags if f["level"] != "info" and (main["key"] in f["about"] or "all" in f["about"])]
     confidence = "low" if len(counted) >= 2 else "medium" if counted else "high"
     reasons = [f["text"] for f in counted]
-    if main["key"] == "flight" and confidence == "high":
+    if main["key"] == "flight" and confidence == "high" and not flight_first:
         confidence = "medium"
         reasons.append("The height is estimated from the flight time; no distance was measured.")
     for f in flags:

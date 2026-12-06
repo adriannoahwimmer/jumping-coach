@@ -8,6 +8,14 @@ from app.coaching.rules import choose_tip, choose_training, load_rules, rule_mat
 from app.pipeline import build_result, load_folder_pose
 from tests.synth_pose import JumpSpec, make_jump
 
+def _measured() -> Settings:
+    """Settings with the height measured in the picture as the big number (the default is the
+    height from the flight time; see test_flight_time_height_is_the_big_number)."""
+    settings = Settings()
+    settings.analysis.headline = "measured"
+    return settings
+
+
 GOOD = {
     "jump_height_cm": 32.0, "time_to_takeoff_s": 0.75, "rsi_mod": 0.43, "cm_depth_cm": 28.0,
     "knee_min_deg": 95.0, "knee_takeoff_deg": 174.0, "hip_takeoff_deg": 176.0, "hip_share": 0.52,
@@ -113,7 +121,7 @@ def test_every_rule_refers_to_a_tip_and_reason_is_filled():
 def test_result_from_stored_skeleton(tmp_path):
     pose, truth = make_jump(JumpSpec(arm_back=-5.0, arm_takeoff=40.0))
     pose.save(tmp_path / "pose_synthetic.csv")
-    result = build_result(tmp_path, load_folder_pose(tmp_path), Settings())
+    result = build_result(tmp_path, load_folder_pose(tmp_path), _measured())
     assert result["status"] == "ok"
     # A jump from standing without calibration: the height is measured at the hips against the
     # moment of standing still. The flight-time value is listed as an estimate only.
@@ -133,14 +141,14 @@ def test_result_from_stored_skeleton(tmp_path):
     assert {c["key"] for c in series["curves"] if c.get("far")} == {"hip_far", "knee_far", "ankle_far", "arm_far"}
     assert len(series["t"]) == len(series["curves"][0]["values"])
     # The same stored skeleton always gives the same tip.
-    again = build_result(tmp_path, load_folder_pose(tmp_path), Settings())
+    again = build_result(tmp_path, load_folder_pose(tmp_path), _measured())
     assert again["tip"] == result["tip"]
 
 
 def test_good_jump_gets_no_technique_complaint(tmp_path):
     pose, _ = make_jump(JumpSpec())
     pose.save(tmp_path / "pose_synthetic.csv")
-    result = build_result(tmp_path, load_folder_pose(tmp_path), Settings())
+    result = build_result(tmp_path, load_folder_pose(tmp_path), _measured())
     assert result["tip"]["category"] == "training"          # nothing to correct: only the gym recommendation
     assert result["training_tip"] is None
     assert result["values"]["pause_s"] < 0.1 and result["values"]["takeoff_leg_seen"] == 1.0
@@ -163,10 +171,10 @@ def test_high_speed_stream_refines_the_height(tmp_path):
     mono.save(tmp_path / "pose_mono.csv")
     write_meta(tmp_path, {"pose": {"color": {"role": "full"}, "mono": {"role": "flight"}}})
 
-    first = build_result(tmp_path, {"color": color}, Settings(), refining=True)
+    first = build_result(tmp_path, {"color": color}, _measured(), refining=True)
     assert first["status"] == "ok" and first["refining"] and first["streams"]["flight"] == "color"
 
-    result = build_result(tmp_path, load_folder_pose(tmp_path), Settings())
+    result = build_result(tmp_path, load_folder_pose(tmp_path), _measured())
     assert result["streams"]["analysis"] == "color" and result["streams"]["flight"] == "mono"
     flight = next(h for h in result["heights"] if h["key"] == "flight")
     assert flight["value"] == pytest.approx(truth["jump_height_cm"], abs=0.8)
@@ -181,7 +189,7 @@ def test_confidence_counts_only_warnings_about_the_shown_height(tmp_path):
     time) is shown with that number and does not lower the confidence of a measured height."""
     pose, _ = make_jump(JumpSpec())
     pose.save(tmp_path / "pose_synthetic.csv")
-    result = build_result(tmp_path, load_folder_pose(tmp_path), Settings())
+    result = build_result(tmp_path, load_folder_pose(tmp_path), _measured())
     quality = result["quality"]
     assert result["headline"]["key"] == "hips" and quality["confidence"] == "high" and quality["reasons"] == []
     assert all(f["about"] and f["topic"] for f in quality["flags"])
@@ -199,7 +207,7 @@ def test_confidence_counts_only_warnings_about_the_shown_height(tmp_path):
 
     pipeline.analyse_pose = with_flight_warnings
     try:
-        noisy = build_result(tmp_path, load_folder_pose(tmp_path), Settings())
+        noisy = build_result(tmp_path, load_folder_pose(tmp_path), _measured())
     finally:
         pipeline.analyse_pose = real
     assert noisy["quality"]["confidence"] == "high" and noisy["values"]["quality_low"] == 0.0
@@ -223,7 +231,7 @@ def test_two_phases_calibration_then_jump(tmp_path):
     cal_dir.mkdir()
     standing.save(cal_dir / "pose_color.csv")
     write_meta(cal_dir, {"trigger": "reach", "athlete": athlete})
-    cal = build_result(cal_dir, load_folder_pose(cal_dir), Settings(), keyframes=False)
+    cal = build_result(cal_dir, load_folder_pose(cal_dir), _measured(), keyframes=False)
     assert cal["status"] == "reach"
     assert cal["headline"]["value"] == pytest.approx(truth["standing_reach_cm"], abs=1.0)
     assert 0.45 * 100 * truth["body_height_m"] < cal["calibration"]["hip_standing_cm"] < 0.62 * 100 * truth["body_height_m"]
@@ -236,7 +244,7 @@ def test_two_phases_calibration_then_jump(tmp_path):
     jump_dir.mkdir()
     later.save(jump_dir / "pose_color.csv")
     write_meta(jump_dir, {"trigger": "button", "athlete": {**athlete, "reach": calibration}})
-    result = build_result(jump_dir, load_folder_pose(jump_dir), Settings(), keyframes=False)
+    result = build_result(jump_dir, load_folder_pose(jump_dir), _measured(), keyframes=False)
     heights = {h["key"]: h for h in result["heights"]}
     assert result["headline"]["key"] == "reach" and result["headline"]["label"] == "Jump height"
     assert result["headline"]["value"] == pytest.approx(truth2["jump_reach_cm"] - truth["standing_reach_cm"], abs=2.5)
@@ -255,5 +263,18 @@ def test_two_phases_calibration_then_jump(tmp_path):
     miss_dir.mkdir()
     nothing.save(miss_dir / "pose_color.csv")
     write_meta(miss_dir, {"trigger": "reach", "athlete": athlete})
-    missed = build_result(miss_dir, load_folder_pose(miss_dir), Settings(), keyframes=False)
+    missed = build_result(miss_dir, load_folder_pose(miss_dir), _measured(), keyframes=False)
     assert missed["status"] == "no_jump" and "No standing reach was found" in missed["message"]
+
+
+def test_flight_time_height_is_the_big_number(tmp_path):
+    """By default the height from the time in the air is shown large; the heights measured in
+    the picture follow in the list below it."""
+    pose, truth = make_jump(JumpSpec())
+    pose.save(tmp_path / "pose_synthetic.csv")
+    result = build_result(tmp_path, load_folder_pose(tmp_path), Settings())
+    assert result["headline"]["key"] == "flight" and result["headline"]["label"] == "Jump height"
+    assert result["headline"]["value"] == pytest.approx(truth["jump_height_cm"], abs=0.7)
+    assert result["headline"]["sub"] == "from the time in the air" and result["headline"]["measured"] is False
+    assert [h["key"] for h in result["heights"]][:2] == ["flight", "hips"]
+    assert result["quality"]["confidence"] == "high"          # being the flight-time value is no remark by itself
