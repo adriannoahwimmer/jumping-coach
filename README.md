@@ -6,6 +6,12 @@ A depth camera and pressure insoles watch your jump. The laptop measures it, pic
 
 Built in one weekend at **KA:IGNITE 2026** (KIT nova, Karlsruhe), Track 03 *Personal Companion*.
 
+<p align="center">
+  <img src="docs/img/jump.gif" height="360" alt="An approach jump, slowed down">
+  &nbsp;
+  <img src="docs/img/02_height_and_tip.jpg" height="360" alt="Dashboard: jump height and the coaching tip">
+</p>
+
 ---
 
 ## How it works
@@ -34,6 +40,40 @@ Built in one weekend at **KA:IGNITE 2026** (KIT nova, Karlsruhe), Track 03 *Pers
 | **Profile** | hip- and strength-driven ↔ ankle- and elastic |
 
 **Every number in the dashboard explains itself on hover:** how it was computed and from which frames.
+
+## A tour through the dashboard
+
+These are real screenshots. The jump is #048: an approach jump with a two-foot takeoff, recorded on Saturday evening.
+
+![Dashboard overview](docs/img/01_overview.jpg)
+
+**1 · Athlete → calibrate → jump.** The left column guides you through each step. Choose the athlete, measure the standing reach once (the voice guides you through it), then jump. The live picture already shows the skeleton.
+
+<img src="docs/img/00_live_steps.jpg" width="260" alt="Live picture and steps">
+
+**2 · Height and one tip.** Fingertips **47.2 cm** above the standing reach, cross-checked against hip rise, flight time and how far the feet left the floor. Next to it: one technique cue (*"Get off the ground faster"*), one gym focus (*"Train your bounce"*) and the reason for each, with the numbers behind it.
+
+![Height and tip](docs/img/02_height_and_tip.jpg)
+
+**3 · Every number.** Ground contact, RSI, approach speed, flight time, arm swing, knee angle, dip depth, hip share of the push. Hover over any tile and it explains how it was computed from this jump.
+
+![Metrics](docs/img/03_metrics.jpg)
+
+**4 · Phases.** Approach → plant and dip → push → flight → landing, with the ground contacts of each foot. Click to move the video there.
+
+![Phases](docs/img/04_phases.jpg)
+
+**5 · Key moments with the measurements drawn in.** Skeleton, joint angles, standing reach, jump reach, hip and foot heights.
+
+![Key moments](docs/img/06_key_moments.jpg)
+
+**6 · Curves.** Leg joint angles, arm swing and hip height over time; the shaded band is the flight.
+
+![Curves](docs/img/07_curves.jpg)
+
+**7 · Pressure insoles.** Pressure in the 16 zones of each foot at the moment the video shows, the push and the load curve. Flight time from the insoles is cross-checked with the video. (Jump #009; only the left insole was connected.)
+
+![Pressure insoles](docs/img/05_insoles.jpg)
 
 ## Hardware
 
