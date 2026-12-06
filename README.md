@@ -160,7 +160,31 @@ laser cutters on site. We built Jumping Coach for **Track 03, "Personal Companio
 
 In the air, and in condition: that is what the name means, and the logo shows it, a jump's flight above two air vents.
 
-<!-- Add team members here: name · role · GitHub -->
+Four people, one weekend. Every one of us brought ideas to the table; this is where each of us put most of the hours.
+
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <a href="https://github.com/ualinurpeiis-bit"><img src="https://github.com/ualinurpeiis-bit.png?size=160" width="96" alt=""><br><b>Uali</b></a><br>
+      <sub>Hardware and sensors</sub>
+    </td>
+    <td align="center" width="25%">
+      <a href="https://github.com/Mrhrsk"><img src="https://github.com/Mrhrsk.png?size=160" width="96" alt=""><br><b>Miras</b></a><br>
+      <sub>Software: co-developed the app, including the jump detection that copes with swinging feet. One of our most-recorded test jumpers</sub>
+    </td>
+    <td align="center" width="25%">
+      <a href="https://github.com/Aidurochka"><img src="https://github.com/Aidurochka.png?size=160" width="96" alt=""><br><b>Aidu</b></a><br>
+      <sub>Hardware and ideas. The athlete in the hero picture</sub>
+    </td>
+    <td align="center" width="25%">
+      <a href="https://github.com/adriannoahwimmer"><img src="https://github.com/adriannoahwimmer.png?size=160" width="96" alt=""><br><b>Adrian</b></a><br>
+      <sub>Product and software: measurement, coaching rules, voice and dashboard, built with Claude Code</sub>
+    </td>
+  </tr>
+</table>
+
+Thanks to **Alex** ([AlexYcode](https://github.com/AlexYcode)) for lending us his SMOLEs pressure insoles, and to everyone
+who jumped in front of our camera.
 
 ## Credits
 
