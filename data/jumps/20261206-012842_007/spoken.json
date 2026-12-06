@@ -1,0 +1,10 @@
+{
+ "key": {
+  "tip": "plyometrics",
+  "height": 31.9,
+  "fixed": "You take a long time to get off the ground. Next session, train fast: jump squats, drop jumps and bounding."
+ },
+ "text": "You take a long time to get off the ground. Next session, train fast: jump squats, drop jumps and bounding.",
+ "source": "fixed sentence",
+ "problem": "TimeoutError"
+}
