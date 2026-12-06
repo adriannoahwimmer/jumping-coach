@@ -217,17 +217,23 @@
     "right_arm_takeoff_deg": 142.0120037698296,
     "right_arm_min_deg": -54.75671959590002,
     "right_arm_range_deg": 196.4772179176995,
+    "takeoff_leg_seen": 1.0,
     "knee_landing_deg": 172.02965159086432,
     "landing_knee_bend_deg": 5.062324172296371,
     "approach_travel_body": 0.4006873986207997,
     "flight_travel_body": 0.14608179721467476,
     "flight_distance_cm": 23.83973718491695,
     "approach_speed_ms": 0.7366974832525004,
+    "moved_in_depth": 1.0,
+    "takeoff_angle_deg": 8.29893963318685,
+    "cm_depth_rel": 0.09911410594310975,
+    "pause_s": 0.0,
     "side_on_ratio": 0.5444467662072222,
     "side_view": 0.0,
     "profile_index": -0.4009940895799673,
     "quality_low": 0.0,
-    "height_measured": 0.0
+    "height_measured": 0.0,
+    "own_jumps": 0.0
   },
   "analysis": {
     "t_takeoff_abs": 976.842178317916,
@@ -750,12 +756,13 @@
     }
   ],
   "tip": {
-    "id": "solid",
+    "id": "reactive_base",
     "category": "training",
     "category_label": "Next gym session",
-    "title": "Clean jump, now add power",
-    "text": "That was a clean jump. To go higher, build power: heavy squats on one day, loaded jumps on another.",
-    "why": "Arm swing, depth and extension all look good.",
+    "title": "Train your bounce",
+    "text": "You jump with a deep, slow push. Next gym session, add the fast side: pogo jumps, drop jumps and bounding with short ground contacts.",
+    "why": "Jumper profile of this jump: hip and strength driven. A rule of thumb from one jump, not a test.",
     "source": "template"
-  }
+  },
+  "training_tip": null
 }

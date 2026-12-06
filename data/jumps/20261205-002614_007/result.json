@@ -198,17 +198,23 @@
     "right_arm_takeoff_deg": 54.28458239438983,
     "right_arm_min_deg": -49.54108307575359,
     "right_arm_range_deg": 135.3277363067603,
+    "takeoff_leg_seen": 1.0,
     "knee_landing_deg": 168.1717234779929,
     "landing_knee_bend_deg": 2.844633162182703,
     "approach_travel_body": 0.6273690518769514,
     "flight_travel_body": 0.20592479265953445,
     "flight_distance_cm": 40.77310894658782,
     "approach_speed_ms": 0.6113759274851382,
+    "moved_in_depth": 0.0,
+    "takeoff_angle_deg": 18.62073754659276,
+    "cm_depth_rel": 0.07781512735008023,
+    "pause_s": 0.23370600000009745,
     "side_on_ratio": 0.41157381714112057,
     "side_view": 1.0,
     "profile_index": 0.09367718312117401,
     "quality_low": 0.0,
-    "height_measured": 0.0
+    "height_measured": 0.0,
+    "own_jumps": 0.0
   },
   "analysis": {
     "t_takeoff_abs": 715.6648152694552,
@@ -728,6 +734,15 @@
     "title": "Use your arms",
     "text": "Swing your arms back as you dip, then drive them up hard so they are high above your shoulders when you leave the ground.",
     "why": "Your arms travelled 110\u00b0 and were at 24\u00b0 at takeoff. A full swing reaches well above 120\u00b0.",
+    "source": "template"
+  },
+  "training_tip": {
+    "id": "elastic",
+    "category": "training",
+    "category_label": "Next gym session",
+    "title": "Train your bounce",
+    "text": "Your takeoff is slow for the height you get. Next session: pogo jumps, drop jumps and bounding, short ground contacts.",
+    "why": "Reactive strength index 0.42: 29 cm from 698 ms on the ground.",
     "source": "template"
   }
 }

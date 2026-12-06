@@ -226,17 +226,26 @@
     "right_arm_takeoff_deg": 81.53847547209813,
     "right_arm_min_deg": -89.51560750581919,
     "right_arm_range_deg": 168.9147376576883,
+    "takeoff_leg_seen": 1.0,
     "knee_landing_deg": 172.14591626975593,
     "landing_knee_bend_deg": 1.2827944203253594,
     "approach_travel_body": 0.6431322783847929,
     "flight_travel_body": 0.1634554200248942,
     "flight_distance_cm": 30.892855366929492,
     "approach_speed_ms": 0.6816968795092438,
+    "moved_in_depth": 0.0,
+    "takeoff_angle_deg": 19.138140528543772,
+    "cm_depth_rel": 0.0917952822262698,
+    "pause_s": 0.267091999999991,
     "side_on_ratio": 0.2579057418567052,
     "side_view": 1.0,
     "profile_index": -0.8704686680920137,
     "quality_low": 0.0,
-    "height_measured": 1.0
+    "height_measured": 1.0,
+    "own_jumps": 3.0,
+    "own_avg_cm": 50.025373317647166,
+    "own_best_cm": 54.216921667882886,
+    "vs_own_avg": 0.44488197232844345
   },
   "analysis": {
     "t_takeoff_abs": 421.04242502748804,
@@ -734,13 +743,30 @@
       ]
     }
   ],
+  "own": {
+    "jumps": 3,
+    "average_cm": 50.0,
+    "best_cm": 54.2,
+    "this_cm": 22.3,
+    "percent_of_average": 44,
+    "note": "Flight-time height of this jump against this athlete's earlier jumps of the same type."
+  },
   "tip": {
     "id": "quick_plant",
     "category": "technique",
     "category_label": "Technique cue",
     "title": "Get off the ground faster",
     "text": "You sit on the ground too long. Make the last two steps quick, plant, and bounce straight up.",
-    "why": "Your feet were on the ground for 762 ms before takeoff. Quick approach jumps are under 400 ms.",
+    "why": "Your feet were on the ground for 762 ms from the first foot down until takeoff, and the jump was a weak one for it (reactive strength index 0.29).",
+    "source": "template"
+  },
+  "training_tip": {
+    "id": "elastic",
+    "category": "training",
+    "category_label": "Next gym session",
+    "title": "Train your bounce",
+    "text": "Your takeoff is slow for the height you get. Next session: pogo jumps, drop jumps and bounding, short ground contacts.",
+    "why": "Reactive strength index 0.29: 22 cm from 762 ms on the ground.",
     "source": "template"
   }
 }

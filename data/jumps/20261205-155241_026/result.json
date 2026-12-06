@@ -207,17 +207,23 @@
     "right_arm_takeoff_deg": 105.70594446137817,
     "right_arm_min_deg": -58.987616320114455,
     "right_arm_range_deg": 164.88962834461427,
+    "takeoff_leg_seen": 1.0,
     "knee_landing_deg": 155.44212887366027,
     "landing_knee_bend_deg": 21.79336355276169,
     "approach_travel_body": 0.7450990038606791,
     "flight_travel_body": 0.43504600291331064,
     "flight_distance_cm": 73.41649543248352,
     "approach_speed_ms": 1.0585018503503705,
+    "moved_in_depth": 1.0,
+    "takeoff_angle_deg": 39.19728768621758,
+    "cm_depth_rel": 0.09791042672499961,
+    "pause_s": 0.0,
     "side_on_ratio": 0.48520751940702855,
     "side_view": 0.0,
     "profile_index": -0.37136709087189956,
     "quality_low": 0.0,
-    "height_measured": 0.0
+    "height_measured": 0.0,
+    "own_jumps": 0.0
   },
   "analysis": {
     "t_takeoff_abs": 1654.9862259181743,
@@ -737,5 +743,6 @@
     "text": "Your takeoff is slow for the height you get. Next session: pogo jumps, drop jumps and bounding, short ground contacts.",
     "why": "Reactive strength index 0.48: 20 cm from 424 ms on the ground.",
     "source": "template"
-  }
+  },
+  "training_tip": null
 }

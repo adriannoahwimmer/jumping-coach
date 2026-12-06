@@ -226,6 +226,7 @@
     "right_arm_takeoff_deg": -295.7496175029031,
     "right_arm_min_deg": -342.64938530540354,
     "right_arm_range_deg": 369.3292292433891,
+    "takeoff_leg_seen": 1.0,
     "free_leg_hip_takeoff_deg": 122.71298636301083,
     "knee_landing_deg": 179.21104118863437,
     "landing_knee_bend_deg": -0.4629630564465401,
@@ -233,11 +234,16 @@
     "flight_travel_body": 0.10166227377021035,
     "flight_distance_cm": 18.682967234287364,
     "approach_speed_ms": 1.3132386257152049,
+    "moved_in_depth": 1.0,
+    "takeoff_angle_deg": 10.354861646148896,
+    "cm_depth_rel": 0.07659682811392593,
+    "pause_s": 0.16693500000019412,
     "side_on_ratio": 0.6259835164768025,
     "side_view": 0.0,
     "profile_index": 0.114851841903146,
     "quality_low": 0.0,
-    "height_measured": 1.0
+    "height_measured": 1.0,
+    "own_jumps": 0.0
   },
   "analysis": {
     "t_takeoff_abs": 6031.442923723715,
@@ -753,5 +759,6 @@
     "text": "That was a clean jump. To go higher, build power: heavy squats on one day, loaded jumps on another.",
     "why": "Arm swing, depth and extension all look good.",
     "source": "template"
-  }
+  },
+  "training_tip": null
 }

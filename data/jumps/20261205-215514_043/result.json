@@ -213,17 +213,26 @@
     "right_arm_takeoff_deg": 117.48274429553724,
     "right_arm_min_deg": -91.16733261049134,
     "right_arm_range_deg": 209.25285438970863,
+    "takeoff_leg_seen": 1.0,
     "knee_landing_deg": 153.25359928275964,
     "landing_knee_bend_deg": 23.80568891787172,
     "approach_travel_body": 0.7035866360777973,
     "flight_travel_body": 0.20079982482714637,
     "flight_distance_cm": 36.66677379877475,
     "approach_speed_ms": 1.5999312671865795,
+    "moved_in_depth": 0.0,
+    "takeoff_angle_deg": 10.013754570020781,
+    "cm_depth_rel": 0.09391148626420076,
+    "pause_s": 0.0,
     "side_on_ratio": 0.5351978274270341,
     "side_view": 0.0,
     "profile_index": 0.641603593295334,
     "quality_low": 0.0,
-    "height_measured": 1.0
+    "height_measured": 1.0,
+    "own_jumps": 4.0,
+    "own_avg_cm": 43.08287667524076,
+    "own_best_cm": 54.216921667882886,
+    "vs_own_avg": 1.0813159579538942
   },
   "analysis": {
     "t_takeoff_abs": 442.6028429610057,
@@ -726,13 +735,22 @@
       ]
     }
   ],
+  "own": {
+    "jumps": 4,
+    "average_cm": 43.1,
+    "best_cm": 54.2,
+    "this_cm": 46.6,
+    "percent_of_average": 108,
+    "note": "Flight-time height of this jump against this athlete's earlier jumps of the same type."
+  },
   "tip": {
-    "id": "solid",
+    "id": "strength_base",
     "category": "training",
     "category_label": "Next gym session",
-    "title": "Clean jump, now add power",
-    "text": "That was a clean jump. To go higher, build power: heavy squats on one day, loaded jumps on another.",
-    "why": "Arm swing, depth and extension all look good.",
+    "title": "Build maximum strength",
+    "text": "You jump short and bouncy. Next gym session, put more force behind it: heavy squats and hip thrusts, low reps.",
+    "why": "Jumper profile of this jump: ankle and elastic. A rule of thumb from one jump, not a test.",
     "source": "template"
-  }
+  },
+  "training_tip": null
 }

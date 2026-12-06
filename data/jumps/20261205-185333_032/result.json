@@ -22,20 +22,16 @@
     "flight": "mono"
   },
   "headline": {
-    "key": "reach",
+    "key": "hips",
     "label": "Jump height",
-    "sub": "hand above your standing reach",
-    "value": 19.9,
+    "sub": "hips above standing upright",
+    "value": 74.0,
     "unit": "cm",
-    "note": "Hand 252 cm at the top, 232 cm standing reach (from the calibration in the profile)",
+    "note": "Measured at the hips, because the arm was not stretched at the top as in the standing reach.",
     "explain": {
-      "what": "How much higher your hand gets in the jump than when you stand flat and reach up. It is measured as a distance in the picture, like a mark on the wall or a Vertec.",
-      "how": "Hand at the top 252 cm above the floor, standing reach 232 cm \u2192 19.9 cm. Pixels become centimetres through the standing measurement stored in the athlete's profile.",
-      "caveat": "About \u00b15 cm. The hand is followed at the knuckles (the fingertips were not found in both pictures), so both heights are about 9 cm below a fingertip measurement; their difference is not affected. Stretch the arm fully at the top, as in the standing reach.",
-      "span": [
-        0.1,
-        0.1
-      ],
+      "what": "How much higher your hips are at the top of the jump than when you stand upright. It is measured as a distance in the picture. The dip before the jump does not count.",
+      "how": "Hips 95 cm above the floor when standing (from the standing reach stored in the profile), 169 cm at the top \u2192 74.0 cm. Pixels become centimetres through the standing measurement stored in the athlete's profile.",
+      "caveat": "The hip point is the model's estimate of the hip joints under the clothes; pulling the knees up tilts the pelvis and can shift it by a few centimetres.",
       "pictures": [
         "peak"
       ]
@@ -43,25 +39,6 @@
     "measured": true
   },
   "heights": [
-    {
-      "key": "reach",
-      "label": "At the hand",
-      "value": 19.9,
-      "unit": "cm",
-      "text": "hand above your standing reach",
-      "explain": {
-        "what": "How much higher your hand gets in the jump than when you stand flat and reach up. It is measured as a distance in the picture, like a mark on the wall or a Vertec.",
-        "how": "Hand at the top 252 cm above the floor, standing reach 232 cm \u2192 19.9 cm. Pixels become centimetres through the standing measurement stored in the athlete's profile.",
-        "caveat": "About \u00b15 cm. The hand is followed at the knuckles (the fingertips were not found in both pictures), so both heights are about 9 cm below a fingertip measurement; their difference is not affected. Stretch the arm fully at the top, as in the standing reach.",
-        "span": [
-          0.1,
-          0.1
-        ],
-        "pictures": [
-          "peak"
-        ]
-      }
-    },
     {
       "key": "hips",
       "label": "At the hips",
@@ -99,18 +76,12 @@
       }
     },
     {
-      "key": "touch",
-      "label": "Highest point touched",
-      "value": 262,
+      "key": "reach",
+      "label": "At the hand",
+      "value": null,
       "unit": "cm",
-      "text": "fingertips above the floor at the top of the jump",
-      "explain": {
-        "what": "The highest point your fingertips reached: what you could touch on a wall, a rim or a Vertec.",
-        "how": "Your standing fingertip reach from the calibration plus the rise of the hand in this jump (the fingertips were not found at the top of this jump).",
-        "pictures": [
-          "peak"
-        ]
-      }
+      "text": "hand above your standing reach",
+      "reason": "The arm was not stretched at the top as in the standing reach."
     },
     {
       "key": "hips_flight",
@@ -138,7 +109,7 @@
   "reach": {
     "source": "profile",
     "standing_reach_cm": 232.0,
-    "usable": true,
+    "usable": false,
     "point": "knuckles",
     "touch_cm": 262.1
   },
@@ -149,21 +120,19 @@
     "flight_time_ms": 667
   },
   "quality": {
-    "confidence": "medium",
-    "of": "the jump height at the hand",
-    "reasons": [
-      "The hand rose less than the body did: the arm was probably not fully stretched at the top, or the standing reach was taken on tiptoes."
-    ],
+    "confidence": "high",
+    "of": "the jump height at the hips",
+    "reasons": [],
     "flags": [
       {
-        "key": "reach_low",
-        "level": "warning",
-        "text": "The hand rose less than the body did: the arm was probably not fully stretched at the top, or the standing reach was taken on tiptoes.",
+        "key": "arm_not_stretched",
+        "level": "info",
+        "text": "The hand rose only 20 cm above the standing reach while the body rose about 55 cm: the arm was not stretched at the top as it was in the standing reach, so the height at the hand is not shown. Reach up fully at the top of the jump.",
         "about": [
           "reach"
         ],
         "topic": "Height at the hand",
-        "counts": true
+        "counts": false
       },
       {
         "key": "fit",
@@ -213,9 +182,6 @@
     "hip_peak_cm": 169.20289885753104,
     "foot_clearance_cm": 78.52476182392648,
     "standing_reach_cm": 231.9982704,
-    "jump_reach_cm": 251.87721203471418,
-    "reach_jump_cm": 19.878941634714174,
-    "touch_cm": 262.1268800347142,
     "cm_depth_cm": 5.690881437306556,
     "hip_lowest_deg": 177.79576433150004,
     "knee_lowest_deg": 76.22405362952917,
@@ -267,17 +233,23 @@
     "right_arm_takeoff_deg": 139.7732890794122,
     "right_arm_min_deg": -86.52838921098856,
     "right_arm_range_deg": 226.23854952268496,
+    "takeoff_leg_seen": 1.0,
     "knee_landing_deg": 175.53779821888227,
     "landing_knee_bend_deg": 3.952265779893281,
     "approach_travel_body": 0.901790536144662,
     "flight_travel_body": 0.3134800655801748,
     "flight_distance_cm": 60.69352753551404,
     "approach_speed_ms": 2.3788821133338565,
+    "moved_in_depth": 0.0,
+    "takeoff_angle_deg": 15.541662413125245,
+    "cm_depth_rel": 0.03144133390777103,
+    "pause_s": 0.0,
     "side_on_ratio": 0.4783077832630591,
     "side_view": 0.0,
     "profile_index": 1.0,
     "quality_low": 0.0,
-    "height_measured": 1.0
+    "height_measured": 1.0,
+    "own_jumps": 1.0
   },
   "analysis": {
     "t_takeoff_abs": 265.6984969239633,
@@ -768,9 +740,9 @@
       "key": "peak",
       "name": "Peak",
       "file": "key_peak.jpg",
-      "t": 0.1,
+      "t": 0.334,
       "lines": [
-        "19.9 cm (hand above your standing reach)"
+        "74.0 cm (hips above standing upright)"
       ]
     },
     {
@@ -785,12 +757,13 @@
     }
   ],
   "tip": {
-    "id": "solid",
+    "id": "strength_base",
     "category": "training",
     "category_label": "Next gym session",
-    "title": "Clean jump, now add power",
-    "text": "That was a clean jump. To go higher, build power: heavy squats on one day, loaded jumps on another.",
-    "why": "Arm swing, depth and extension all look good.",
+    "title": "Build maximum strength",
+    "text": "You jump short and bouncy. Next gym session, put more force behind it: heavy squats and hip thrusts, low reps.",
+    "why": "Jumper profile of this jump: ankle and elastic. A rule of thumb from one jump, not a test.",
     "source": "template"
-  }
+  },
+  "training_tip": null
 }

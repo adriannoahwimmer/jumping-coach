@@ -225,16 +225,22 @@
     "right_arm_takeoff_deg": 2.052684687574329,
     "right_arm_min_deg": -0.8160556503822467,
     "right_arm_range_deg": 60.6041623603138,
+    "takeoff_leg_seen": 1.0,
     "knee_landing_deg": 117.84362872606573,
     "landing_knee_bend_deg": 53.44131942102075,
     "approach_travel_body": 0.06033378915502379,
     "flight_travel_body": 0.02396268254819369,
     "flight_distance_cm": 4.638508904806178,
+    "moved_in_depth": 0.0,
+    "takeoff_angle_deg": 2.0739989961698133,
+    "cm_depth_rel": 0.19814829653845578,
+    "pause_s": 0.13354800000001887,
     "side_on_ratio": 0.12793343363602586,
     "side_view": 1.0,
     "profile_index": -0.48582816346299246,
     "quality_low": 0.0,
-    "height_measured": 1.0
+    "height_measured": 1.0,
+    "own_jumps": 0.0
   },
   "analysis": {
     "t_takeoff_abs": 694.612286210331,
@@ -730,6 +736,15 @@
     }
   ],
   "tip": {
+    "id": "arm_backswing",
+    "category": "technique",
+    "category_label": "Technique cue",
+    "title": "Swing your arms back first",
+    "text": "Take your arms back behind your hips as you dip, then throw them up. The backswing is where the arm swing gets its power.",
+    "why": "Your arms only went back to -9\u00b0 (0\u00b0 is hanging down, negative is behind the body). A full backswing reaches minus 40\u00b0 and more.",
+    "source": "template"
+  },
+  "training_tip": {
     "id": "plyometrics",
     "category": "training",
     "category_label": "Next gym session",

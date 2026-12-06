@@ -1,0 +1,10 @@
+{
+ "key": {
+  "tip": "quick_plant",
+  "height": 21.7,
+  "fixed": "You sit on the ground too long. Make the last two steps quick, plant, and bounce straight up."
+ },
+ "text": "Your feet stayed down for 711 milliseconds, way too long. Make your last two steps quick, plant, and bounce straight up.",
+ "source": "Claude (claude-opus-5-5)",
+ "problem": null
+}

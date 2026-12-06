@@ -194,6 +194,7 @@
     "right_arm_takeoff_deg": 131.93826525373214,
     "right_arm_min_deg": -56.541660950329344,
     "right_arm_range_deg": 189.02183870522973,
+    "takeoff_leg_seen": 1.0,
     "free_leg_hip_takeoff_deg": 129.8344308619753,
     "knee_landing_deg": 163.36606370570914,
     "landing_knee_bend_deg": 3.03091052632314,
@@ -201,11 +202,16 @@
     "flight_travel_body": 0.47325510576059515,
     "flight_distance_cm": 93.70451094059784,
     "approach_speed_ms": 1.2059902446976483,
+    "moved_in_depth": 0.0,
+    "takeoff_angle_deg": 51.21473217362952,
+    "cm_depth_rel": 0.0719277996799554,
+    "pause_s": 0.033386999999947875,
     "side_on_ratio": 0.37551737370699395,
     "side_view": 1.0,
     "profile_index": -0.19562879966046465,
     "quality_low": 0.0,
-    "height_measured": 0.0
+    "height_measured": 0.0,
+    "own_jumps": 0.0
   },
   "analysis": {
     "t_takeoff_abs": 1713.4437490020862,
@@ -725,6 +731,15 @@
     }
   ],
   "tip": {
+    "id": "jump_up",
+    "category": "technique",
+    "category_label": "Technique cue",
+    "title": "Go up, not forwards",
+    "text": "You are jumping forwards more than up. Plant your last step out in front of you and drive straight up.",
+    "why": "You travelled 94 cm in the air for 19 cm of height: a takeoff 51\u00b0 away from straight up.",
+    "source": "template"
+  },
+  "training_tip": {
     "id": "elastic",
     "category": "training",
     "category_label": "Next gym session",

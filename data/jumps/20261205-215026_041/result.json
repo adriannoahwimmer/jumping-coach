@@ -247,17 +247,23 @@
     "right_arm_takeoff_deg": 147.7523394924371,
     "right_arm_min_deg": -96.10431393113568,
     "right_arm_range_deg": 245.50570811523892,
+    "takeoff_leg_seen": 1.0,
     "knee_landing_deg": 179.72315473803155,
     "landing_knee_bend_deg": -3.048365651437848,
     "approach_travel_body": 0.09244127650250615,
     "flight_travel_body": 0.1286284148818664,
     "flight_distance_cm": 21.641925715144595,
     "approach_speed_ms": 0.005280394956369424,
+    "moved_in_depth": 1.0,
+    "takeoff_angle_deg": 8.204673514262229,
+    "cm_depth_rel": 0.1613342383676375,
+    "pause_s": 0.03338300000001482,
     "side_on_ratio": 0.48484099323055413,
     "side_view": 0.0,
     "profile_index": -0.8030657392847899,
     "quality_low": 0.0,
-    "height_measured": 1.0
+    "height_measured": 1.0,
+    "own_jumps": 2.0
   },
   "analysis": {
     "t_takeoff_abs": 154.39889764785696,
@@ -778,12 +784,13 @@
     }
   ],
   "tip": {
-    "id": "quick_plant",
-    "category": "technique",
-    "category_label": "Technique cue",
-    "title": "Get off the ground faster",
-    "text": "You sit on the ground too long. Make the last two steps quick, plant, and bounce straight up.",
-    "why": "Your feet were on the ground for 511 ms before takeoff. Quick approach jumps are under 400 ms.",
+    "id": "reactive_base",
+    "category": "training",
+    "category_label": "Next gym session",
+    "title": "Train your bounce",
+    "text": "You jump with a deep, slow push. Next gym session, add the fast side: pogo jumps, drop jumps and bounding with short ground contacts.",
+    "why": "Jumper profile of this jump: hip and strength driven. A rule of thumb from one jump, not a test.",
     "source": "template"
-  }
+  },
+  "training_tip": null
 }

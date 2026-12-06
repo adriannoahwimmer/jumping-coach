@@ -215,6 +215,7 @@
     "right_arm_takeoff_deg": 109.15398380895337,
     "right_arm_min_deg": -34.40236946656052,
     "right_arm_range_deg": 132.22971297607916,
+    "takeoff_leg_seen": 1.0,
     "free_leg_hip_takeoff_deg": 105.99348126112618,
     "knee_landing_deg": 151.17269926762498,
     "landing_knee_bend_deg": 21.342385146970855,
@@ -222,11 +223,16 @@
     "flight_travel_body": 0.2786395859826055,
     "flight_distance_cm": 53.322159563301305,
     "approach_speed_ms": 2.0890908177590553,
+    "moved_in_depth": 0.0,
+    "takeoff_angle_deg": 26.05885378795719,
+    "cm_depth_rel": 0.02451523892397379,
+    "pause_s": 0.0,
     "side_on_ratio": 0.4993971157989163,
     "side_view": 0.0,
     "profile_index": 0.3016168353821436,
     "quality_low": 1.0,
-    "height_measured": 0.0
+    "height_measured": 0.0,
+    "own_jumps": 0.0
   },
   "analysis": {
     "t_takeoff_abs": 1862.5317769746928,
@@ -735,5 +741,6 @@
     "text": "I could not see that jump clearly. Keep your whole body in the picture, jump across the picture and not towards the camera, and go again.",
     "why": "The measurement of this jump is not trustworthy.",
     "source": "template"
-  }
+  },
+  "training_tip": null
 }

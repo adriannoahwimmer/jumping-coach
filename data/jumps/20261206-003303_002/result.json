@@ -1,7 +1,7 @@
 {
   "status": "reach",
   "message": "Standing reach measured.",
-  "refining": true,
+  "refining": false,
   "athlete": {
     "id": "adrian",
     "label": "Adrian",
@@ -22,29 +22,29 @@
   "headline": {
     "key": "standing_reach",
     "label": "Standing reach",
-    "sub": "hand (knuckles) above the floor, standing flat",
-    "value": 240.7,
+    "sub": "fingertips above the floor, standing flat",
+    "value": 257.0,
     "unit": "cm",
     "measured": true,
-    "note": "Followed at the knuckles (the fingertips were not found); a fingertip measurement is about 9 cm more. Jump heights are not affected.",
+    "note": "Your tape measurement is the ruler. The camera alone would have said 252 cm (-5 cm).",
     "explain": {
       "what": "How high your hand is when you stand flat on both feet and stretch one arm up. Every jump is compared with this: jump height = hand at the top of the jump minus this standing reach.",
-      "how": "Measured against your own body. The ruler in the picture is the distance from the floor to your eyes, which are at 93.6 % of the entered body height (a standard body proportion; the top of the head was not found in this clip). The hand is 1.30 times as high as that. The same picture also gives the height of your hips when standing.",
-      "caveat": "Without a tape measurement this is good to about \u00b15 cm: on 15 calibrations of 5 people it was 0.5 cm low on average, single ones up to 10 cm off. It relies on the entered body height and on a standard body proportion. Enter a tape-measured standing reach in the profile to make it exact.",
+      "how": "The ruler is the standing reach you measured with a tape: the fingertips found in the picture are set to that height, and hips and knuckles are scaled with it.",
+      "caveat": "Stand still, heels on the floor, arm fully stretched, as at the wall when you measured.",
       "pictures": [
         "reach"
       ]
     }
   },
   "calibration": {
-    "standing_reach_cm": 240.7,
-    "knuckles_cm": 240.7,
-    "touch_cm": null,
-    "hip_standing_cm": 100.2,
-    "ruler": "eyes",
-    "camera_touch_cm": null,
+    "standing_reach_cm": 257.0,
+    "knuckles_cm": 245.0,
+    "touch_cm": 257.0,
+    "hip_standing_cm": 102.0,
+    "ruler": "tape",
+    "camera_touch_cm": 252.5,
     "tape_cm": 257.0,
-    "headroom_cm": 53,
+    "headroom_cm": 42,
     "hand": "right",
     "held_s": 4.91,
     "depth": null
@@ -54,7 +54,7 @@
     "of": "the standing reach",
     "reasons": [
       "The heels looked lifted. Stand flat on both feet for the standing reach, otherwise every jump height comes out too low. Measure again if you were on your toes.",
-      "Only 53 cm of picture are left above the hand. A higher jump takes the hand out of the picture and cannot be measured. Move the camera back or turn it upright (Rotate 90\u00b0)."
+      "Only 42 cm of picture are left above the hand. A higher jump takes the hand out of the picture and cannot be measured. Move the camera back or turn it upright (Rotate 90\u00b0)."
     ],
     "flags": [
       {
@@ -70,7 +70,7 @@
       {
         "key": "headroom",
         "level": "warning",
-        "text": "Only 53 cm of picture are left above the hand. A higher jump takes the hand out of the picture and cannot be measured. Move the camera back or turn it upright (Rotate 90\u00b0).",
+        "text": "Only 42 cm of picture are left above the hand. A higher jump takes the hand out of the picture and cannot be measured. Move the camera back or turn it upright (Rotate 90\u00b0).",
         "about": [
           "reach"
         ],
@@ -81,17 +81,17 @@
   },
   "reach": {
     "source": "this clip",
-    "standing_reach_cm": 240.7,
+    "standing_reach_cm": 257.0,
     "calibration": {
       "reach_ratio": 1.2987,
       "seg_ratio": 0.8464,
       "hip_ratio": 0.5408,
-      "tip_ratio": null,
+      "tip_ratio": 1.3624,
       "ref_frac": 0.936,
       "ref_kind": "eyes",
       "depth_k": null,
-      "standing_reach_cm": 240.7,
-      "standing_touch_cm": null
+      "standing_reach_cm": 245.0,
+      "standing_touch_cm": 257.0
     }
   },
   "analysis": {
@@ -101,7 +101,7 @@
     ],
     "hand": "right",
     "upright_abs": null,
-    "px_per_m": 211.12535136315972,
+    "px_per_m": 207.41536964980554,
     "scale_source": "standing reach"
   },
   "events": {
@@ -114,9 +114,9 @@
       "file": "key_reach.jpg",
       "t": 0.0,
       "lines": [
-        "Hand 241 cm above the floor",
-        "Hips 100 cm above the floor",
-        "Ruler: floor to eyes, taken while reaching"
+        "Fingertips 257 cm above the floor",
+        "Hips 102 cm above the floor",
+        "Ruler: your tape measurement"
       ]
     }
   ]
