@@ -26,7 +26,7 @@ Built in one weekend at **KA:IGNITE 2026** (KIT nova, Karlsruhe), Track 03 *Pers
 
 | | |
 |---|---|
-| **Jump height** | fingertips above your standing reach, cross-checked with hip rise and flight time |
+| **Jump height** | from the time in the air (the big number), next to it the fingertips above your standing reach and the hip rise, measured in the picture |
 | **Jump type** | standing, or an approach with a one- or two-foot takeoff |
 | **Timing** | ground contact, flight time, RSI |
 | **Technique** | countermovement depth; hip, knee and ankle angles; arm swing and its timing |
