@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Team Air Condition logo">
+  <rect x="2" y="2" width="116" height="116" rx="28" fill="#10233A"/>
+  <rect x="2" y="2" width="116" height="116" rx="28" fill="none" stroke="#9FE3FF" stroke-opacity=".35" stroke-width="2"/>
+  <!-- flight: the path of a jump, takeoff to landing -->
+  <path d="M22 78 Q60 -6 98 78" fill="none" stroke="#9FE3FF" stroke-width="7" stroke-linecap="round" stroke-dasharray="0.1 13"/>
+  <circle cx="60" cy="36" r="9" fill="#FFB547"/>
+  <!-- air vents: the conditioning -->
+  <path d="M30 92h60M38 102h44" stroke="#F4F8FB" stroke-width="6" stroke-linecap="round"/>
+</svg>

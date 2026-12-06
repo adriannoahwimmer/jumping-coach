@@ -67,3 +67,6 @@ data/**/*.jpg
 data/**/*.png
 # Machine-local settings (camera rotation, athlete details)
 settings.yaml
+
+# Render tool for README pictures
+tools/readme/node_modules/

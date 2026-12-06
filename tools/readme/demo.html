@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- Template for docs/img/demo.png: the link picture to the demo video; rendered by render.mjs -->
+<html lang="en"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box}html,body{margin:0}
+body{width:1280px;height:640px;overflow:hidden;position:relative;font-family:Archivo,sans-serif;color:#F4F8FB;background:#0A1828}
+.bg{position:absolute;inset:0;display:flex;gap:6px;filter:saturate(.8) brightness(.55)}
+.bg img{height:100%;flex:1;object-fit:cover;min-width:0}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,24,40,.95) 0%,rgba(10,24,40,.55) 55%,rgba(10,24,40,.2) 100%)}
+.t{position:absolute;left:80px;top:50%;transform:translateY(-50%)}
+.play{width:112px;height:112px;border-radius:50%;background:#FFB547;display:grid;place-items:center;margin-bottom:34px;box-shadow:0 18px 40px rgba(0,0,0,.5)}
+.play::after{content:"";margin-left:10px;border-left:38px solid #0A1828;border-top:24px solid transparent;border-bottom:24px solid transparent}
+h2{margin:0 0 12px;font:900 64px/1 Archivo;font-stretch:125%}
+p{margin:0;font:400 24px/1.4 Archivo;color:#C7D4E2}
+</style></head><body>
+<div class="bg"><img src="../../docs/img/key_lowest.jpg"><img src="../../docs/img/key_takeoff.jpg"><img src="../../docs/img/key_peak.jpg"></div>
+<div class="shade"></div>
+<div class="t"><div class="play"></div><h2>Watch the demo</h2><p>Calibration, jump, voice feedback and the dashboard.</p></div>
+</body></html>
