@@ -33,7 +33,7 @@
 ## Demo video
 
 <p align="center">
-  <a href="https://youtu.be/VIDEO_ID"><img src="docs/img/demo.jpg" alt="Watch the demo video on YouTube" width="80%"></a>
+  <a href="https://youtu.be/XUKWs39S9Gw"><img src="docs/img/demo.jpg" alt="Watch the demo video on YouTube" width="80%"></a>
 </p>
 
 ## The idea
