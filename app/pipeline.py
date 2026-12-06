@@ -576,7 +576,7 @@ def _extras(folder: Path, meta: dict, stream: str):
     """Close-up measurements and the depth camera's distance series of one stream, if stored."""
     camera = meta.get("camera") or {}
     distance = load_distance(folder, stream) if camera.get("focal_px") and camera.get("stream", "color") == stream else None
-    depth = {**distance, "focal_px": float(camera["focal_px"])} if distance else None
+    depth = {**distance, "focal_px": float(camera["focal_px"]), "bias": camera.get("depth_bias")} if distance else None
     return load_detail(folder, stream), depth
 
 
@@ -959,8 +959,11 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
                    + (f"The camera read {v['distance_read_m']:.2f} m; its readings are adjusted with the bias found in "
                       "this athlete's calibration (our camera reads too far, more so at larger distances)."
                       if va.notes.get("depth_factor") == "calibration" else
-                      "The camera's reading is used as it is: there is no calibration with the depth camera yet, so the "
-                      "depth is only shown as a cross-check.")
+                      f"The camera read {v['distance_read_m']:.2f} m; its readings are adjusted with the bias measured for "
+                      "this camera with a tape (it reads too far, more so at larger distances). This athlete has no "
+                      "calibration made with the depth camera on, so the standing reach and the depth ruler may differ "
+                      "by a few percent." if va.notes.get("depth_factor") == "camera" else
+                      "The camera's reading is used as it is.")
                    + (f" During the flight the athlete's size in the picture changed by "
                       f"{100 * v['size_change_flight']:+.0f} %." if "size_change_flight" in v else ""))
                   if "depth_scale_ratio" in v else ""),

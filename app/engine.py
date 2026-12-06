@@ -133,7 +133,8 @@ class Engine:
             "auto_trigger": self.auto_trigger and self.detector is not None,
             "rotate": self.settings.camera.rotate,
             "depth": {"wanted": bool(self.settings.camera.use_depth), "on": self.depth["on"], "error": self.depth["error"],
-                      "fps": round(self._fps.get("depth", 0.0), 1), "athlete_m": self.depth.get("athlete_m")},
+                      "fps": round(self._fps.get("depth", 0.0), 1), "athlete_m": self.depth.get("athlete_m"),
+                      "athlete_read_m": self.depth.get("athlete_read_m")},
             "voice": {**self.speaker.describe(), **phrasing.describe()},
         }
 
@@ -281,7 +282,9 @@ class Engine:
                     # Distance of the athlete right now, to compare with a tape measure.
                     try:
                         z, _ = trunk_distance(self._depth[-1].mm, full[:, :2], full_w, full_h)
-                        self.depth["athlete_m"] = round(z, 2) if z == z else None
+                        bias = float(self.settings.camera.depth_bias or 0.0)
+                        self.depth["athlete_read_m"] = round(z, 2) if z == z else None
+                        self.depth["athlete_m"] = round(1.0 / (1.0 / z + bias), 2) if z == z and z > 0 else None
                     except Exception:
                         self.depth["athlete_m"] = None
                 elif full is None:
@@ -501,6 +504,7 @@ class Engine:
         if len(depth) >= 6 and info.get("focal_px") and main == "color":
             span = depth[-1].t - depth[0].t
             meta["camera"] = {"stream": "color", "focal_px": info["focal_px"], "depth_frames": len(depth),
+                              "depth_bias": float(self.settings.camera.depth_bias or 0.0),
                               "depth_fps": round((len(depth) - 1) / span, 1) if span > 0 else None,
                               "depth_size": [int(depth[0].mm.shape[1]), int(depth[0].mm.shape[0])]}
 

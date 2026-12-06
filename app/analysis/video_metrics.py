@@ -447,6 +447,9 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
         depth_k = (check or {}).get("depth_bias")
         if depth_k is None:
             depth_k = (calibration or {}).get("depth_bias")
+        from_calibration = depth_k is not None
+        if depth_k is None and depth.get("bias"):
+            depth_k = float(depth["bias"])        # the camera's own bias, measured once with a tape
         v["distance_read_m"] = float(np.interp(ev.t_takeoff, t[np.isfinite(distance)], distance[np.isfinite(distance)]))
         distance = _corrected(distance, depth_k)
         if depth_k is not None:
@@ -456,7 +459,7 @@ def analyse_pose(pose: PoseSeries, body_height_m: float | None = None,
         ratio = candidate.scale(ev.t_takeoff) / rulers["body"].scale(ev.t_takeoff)
         v["distance_takeoff_m"] = float(np.interp(ev.t_takeoff, t[np.isfinite(distance)], distance[np.isfinite(distance)]))
         v["depth_scale_ratio"] = float(ratio)
-        va.notes["depth_factor"] = "calibration" if depth_k is not None else "factory"
+        va.notes["depth_factor"] = "calibration" if from_calibration else "camera" if depth_k is not None else "factory"
         if not np.isfinite(ratio):
             flags.append(flag("depth_missing", "info", "The depth camera did not see the athlete well enough at takeoff; "
                               "the picture scale comes from the body instead.", "reach", "hips", "distances"))

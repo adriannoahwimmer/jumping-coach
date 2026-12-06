@@ -36,6 +36,12 @@ class CameraSettings:
     use_depth: bool = True
     depth_mono_fps: float = 30.0
     depth_keep_every: int = 3
+    # Bias of this camera's depth readings: 1 / true distance = 1 / read distance + depth_bias.
+    # Measured for our OAK-D Lite on 06.12.2026 with a tape (toes of a standing person to the
+    # point under the camera): read 4.13 / 6.28 / 5.2 / 5.1 m at 3.54 / 5.10 / 4.30 / 4.30 m,
+    # that is 0.036 to 0.040 per metre (a fifth reading, 4.10 at 3.72 m, gave 0.025).
+    # Another camera needs its own value; 0 means "trust the readings".
+    depth_bias: float = 0.037
 
 
 @dataclass

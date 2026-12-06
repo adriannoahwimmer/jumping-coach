@@ -105,9 +105,12 @@ class OakCamera:
                     side.setMaxSize(1)
                 stereo.setLeftRightCheck(True)       # drops pixels the two cameras disagree on
                 stereo.setSubpixel(True)             # finer distance steps, needed beyond 2 m
-                # Depth laid over the colour picture, at half its size: a full-size depth picture
-                # is 1.8 MB, too much for a USB 2 connection next to the two video streams.
-                small = color.requestOutput((int(s.color_size[0]) // 2, int(s.color_size[1]) // 2), fps=s.color_fps)
+                # Depth laid over the colour picture, at a quarter of its size (320x180). Depth
+                # pictures travel uncompressed: at half size (0.46 MB, 30 per second) they took
+                # 14 MB/s of a USB 2 connection, and a real recording then came in at 18 instead
+                # of 30 pictures per second with 88 pictures missing. A quarter is 3.5 MB/s, and
+                # still some hundred pixels on the athlete's trunk at 5 m.
+                small = color.requestOutput((int(s.color_size[0]) // 4, int(s.color_size[1]) // 4), fps=s.color_fps)
                 small.link(stereo.inputAlignTo)
                 self._depth_queue = stereo.depth.createOutputQueue(maxSize=6, blocking=False)
                 self._depth_seen = 0
@@ -159,7 +162,7 @@ class OakCamera:
             if self._depth_seen % keep:
                 continue                               # the distance changes slowly: every n-th picture is enough
             mm = msg.getFrame()
-            if mm.shape[1] > 800:                      # the camera sent it full size after all
+            while mm.shape[1] > 400:                   # the camera sent it larger after all
                 mm = mm[::2, ::2]
             mm = np.ascontiguousarray(rotate_image(mm, self.settings.rotate))
             out.append(DepthFrame(msg.getSequenceNum(), msg.getTimestampDevice().total_seconds(), mm))

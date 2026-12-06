@@ -83,7 +83,7 @@ function renderStatus(s) {
   }
   if (s.depth && s.depth.wanted && !s.camera_error && /oak/i.test(s.source || "")) {
     chips.push(s.depth.on ? chip(s.depth.fps >= 5 ? "good" : "warning", "Depth",
-        `${s.depth.fps} per second` + (s.depth.athlete_m ? ` · reads ${s.depth.athlete_m.toFixed(2)} m to the athlete (uncorrected)` : ""))
+        `${s.depth.fps} per second` + (s.depth.athlete_m ? ` · athlete ${s.depth.athlete_m.toFixed(2)} m away (camera reads ${s.depth.athlete_read_m.toFixed(2)} m, corrected)` : ""))
       : chip("warning", "Depth", "not available"));
   }
   chips.push(chip(s.person ? "good" : "warning", "Athlete", s.person ? "in picture" : "not in picture"));
