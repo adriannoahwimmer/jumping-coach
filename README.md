@@ -47,11 +47,11 @@ simply too little strength. A coach sees it in one look. Jumping Coach tries to 
    make the last two steps quick, plant and bounce straight up."*
 
 <p align="center">
-  <img src="docs/img/jump.gif" height="340" alt="An approach jump, slowed down">
+  <img src="docs/img/jumps.gif" height="340" alt="Six jumps in a loop, slowed down: approach jumps with a two-foot and a one-foot takeoff, and a standing jump">
   &nbsp;
-  <img src="docs/img/key_peak.jpg" height="340" alt="The same jump at its peak, with skeleton, standing reach and jump reach drawn in">
+  <img src="docs/img/key_peak.jpg" height="340" alt="Jump #048 at its peak, with skeleton, standing reach and jump reach drawn in">
 </p>
-<p align="center"><sub>Jump #048: approach, two-foot takeoff. Right: the peak frame with the measurements drawn in.</sub></p>
+<p align="center"><sub><b>43 analysed jumps and 20 calibrations from at least eight people</b> over the weekend: 30 approach jumps with a two-foot takeoff,<br>5 with a one-foot takeoff and 8 standing jumps. Left: six of them, slowed down. Right: jump #048 at its peak, with the measurements drawn in.</sub></p>
 
 ## How it works
 
