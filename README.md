@@ -6,7 +6,7 @@ Built at the KA:IGNITE hardware hackathon (KIT nova, Karlsruhe, 04.–06.12.2026
 
 ## Status (Sat 05.12, night)
 
-The **video track** runs end to end on the laptop: athlete → calibration (standing reach) → jump → skeleton → metrics → one rule-chosen tip → dashboard and voice. It has been run on about 40 real jumps of several people (their skeleton and result files are stored in `data/jumps/` and replayed by the tests). The pressure insoles and the belt sensor are not connected yet. The plan is in [docs/PLAN.md](docs/PLAN.md).
+The **video track** runs end to end on the laptop: athlete → calibration (standing reach) → jump → skeleton → metrics → one rule-chosen tip → dashboard and voice. It has been run on about 40 real jumps of several people (their skeleton and result files are stored in `data/jumps/` and replayed by the tests). The pressure insoles are connected since Sunday night (see below); the belt sensor is not. The plan is in [docs/PLAN.md](docs/PLAN.md).
 
 Added in the night to Sunday: the coach's voice leads through calibration and jump; two extra models find the top of the head and the fingertips; the camera's depth pictures give the picture scale while an athlete runs towards the camera. The depth pictures run on the camera, but **no jump has been measured with them yet** (see "Real vs. faked").
 
@@ -28,7 +28,9 @@ Added in the night to Sunday: the coach's voice leads through calibration and ju
 
 9. **The coach's voice leads through the steps**: calibration ("stand tall, arms down", then "stretch one hand up and hold") and the jump ("three, two, one, jump"). After every new jump the **speaker says the height and the tip**. The voice is ElevenLabs when an API key is set (stored recordings of sentences it has already spoken when offline, the built-in Windows voice as the last fallback). The tip is still chosen by the rules; with a Claude API key, Claude puts that tip into one or two spoken sentences that fit this jump (every number it says is checked against the measurements, otherwise the fixed sentence is spoken). The dashboard shows which voice spoke and who worded the tip.
 
-Still to come: pressure insoles (ground contact and pressure under the feet), belt sensor (force curve).
+10. **Pressure insoles** (brought hardware, see "Hardware"): the app finds both insoles over Bluetooth by itself and shows the pressure of their 16 zones per foot live in the dashboard. Every saved clip gets the insoles' raw values of the same seconds (`insoles.csv`). From them come, per foot, the moments of touching down and leaving the ground, and from those: flight time and the height estimated from it, ground contact time, how the push was shared between left and right and between forefoot and heel, which part of the foot landed first, and how far the insoles' takeoff is from the video's. The jump view shows the contacts of both insoles in the phase timeline next to the ones seen in the video, the pressure under each foot at the moment the video is showing, the pressure during the push, and the load curve of each foot. The values are raw counts, not newton: the insoles give times and shares, not forces.
+
+Still to come: belt sensor (force curve).
 
 ## Running it
 
@@ -42,6 +44,7 @@ uv run python -m app.main            # dashboard on http://127.0.0.1:8000, stop 
 uv run python -m app.cli check       # camera check: frame rates, test pictures, depth pictures
 uv run python -m app.cli voice       # fetch the coach's fixed sentences once, so they work without internet
 uv run python -m app.cli redo        # analyse every stored recording again with the current analysis and profiles
+uv run python -m app.cli insoles     # find the pressure insoles and print their 16 values per foot twice a second
 uv run pytest                        # tests, no hardware needed (simulated and recorded jumps)
 ```
 
@@ -62,15 +65,15 @@ Recorded jumps are saved automatically in `data/jumps/<date-time>_<number>/` and
 
 - Luxonis OAK-D Lite on a tripod, USB 3 (borrowed at the event)
 - Laptop: Surface Book 2 (own hardware)
-- Pressure insoles "SMOLEs" by Alex (16 pressure sensors and a motion sensor per foot, Bluetooth). **Brought hardware, built before the event**; firmware: [AlexYcode/smoles_firmware](https://github.com/AlexYcode/smoles_firmware), used with his permission. Not connected to the app yet.
+- Pressure insoles "SMOLEs" by Alex (16 pressure sensors and a motion sensor per foot, Bluetooth). **Brought hardware, built before the event**; firmware: [AlexYcode/smoles_firmware](https://github.com/AlexYcode/smoles_firmware), used with his permission, not modified. Read by the app over Bluetooth (`app/ingest/insoles.py`).
 - Planned: Arduino Nano ESP32 + Boardoza BNO055 IMU on a belt, powerbank with on/off switch; Hama USB speaker
 
 ## Repository layout
 
 | Folder | Content |
 |---|---|
-| `app/ingest/` | Camera, video-file and webcam sources; rolling clip recorder |
-| `app/analysis/` | Skeleton extraction, joint angles, jump events, jump type and ground contacts, heights, video metrics; `perspective.py` (floor row and picture scale per moment), `depth.py` (distance of the athlete from the depth pictures), `detail.py` (top of the head, fingertips) |
+| `app/ingest/` | Camera, video-file and webcam sources; rolling clip recorder; Bluetooth receiver for the pressure insoles (`insoles.py`) and the place of their 16 zones (`insole_layout.yaml`) |
+| `app/analysis/` | Skeleton extraction, joint angles, jump events, jump type and ground contacts, heights, video metrics; `perspective.py` (floor row and picture scale per moment), `depth.py` (distance of the athlete from the depth pictures), `detail.py` (top of the head, fingertips), `insoles.py` (contacts, flight and load shares from the insoles) |
 | `app/coaching/` | `rules.yaml` and the rule engine; voice output (`voice.py`); wording of the chosen tip by Claude (`phrasing.py`) |
 | `app/dashboard/` | Web server and the dashboard page |
 | `app/engine.py`, `app/worker.py`, `app/pipeline.py` | Live engine, analysis process, clip-to-result pipeline |
@@ -113,8 +116,14 @@ Recorded jumps are saved automatically in `data/jumps/<date-time>_<number>/` and
 - Voice output through ElevenLabs (run with a real key: about 1–2 s per sentence); without a key or internet the built-in Windows voice speaks, and the dashboard says so. The spoken guidance through calibration and jump was run end to end with the Windows voice on a replayed clip, not yet with ElevenLabs and a live athlete.
 - Wording of the tip by Claude. The request is built and tested against a simulated answer, but had **not been run against the real API** when this was written (no key yet). Without a key, without internet, or when the answer fails a check, the fixed sentence of the tip is spoken, and the dashboard says so. Claude never chooses the tip, and no name, picture, body height or weight is sent to it.
 
+**Real, but only partly run on the hardware (pressure insoles, Sunday 06.12, 1–2 a.m.):**
+- The receiver ran with the **left insole only**: it connected, set the insole to send without falling asleep, and received 5031 pressure pictures at 25 per second with 97 lost (2 %). Unloaded, all 16 zones read 0. The right insole could not be found that night. **No jump has been recorded with the insoles yet.** No zone has been pressed to check the zone layout (big toe = channel 6).
+- The insoles run firmware older than the copy in `firmware/insoles/`: it sends every pressure picture in ten Bluetooth pieces. Measured with the left insole: 25 asked → 24 per second arrive; 50 asked → 36–38 arrive. So the app asks for 25 per second (one picture every 40 ms). The newer firmware sends whole pictures and should allow 100; it has not been flashed.
+- The analysis (contacts, flight, shares) is tested on a made-up jump at 25 per second: takeoff and landing within 3–7 ms of the true moments. The joining of insoles and video on one time axis is tested only with made-up data. On the camera it uses the camera's own clock sync with the laptop; that this sync uses the same clock as Python's `time.perf_counter` is read from the libraries, not measured. The dashboard shows the difference between the insoles' and the video's takeoff for every jump as the check.
+- The insole values are raw counts of pressure-sensitive film. They rise with pressure but not in proportion, so the app shows no force from them, only times and shares of the load.
+
 **Not built yet (nothing is faked in their place):**
-- Pressure insoles, belt sensor, force curve, force-based tips (those rules are skipped while no force value exists).
+- Belt sensor, force curve, force-based tips (those rules are skipped while no force value exists).
 
 **By design, not a measurement:**
 - The tips come from thresholds we chose ourselves. They are heuristics, not validated limits. They were retuned on Sunday night on our 36 analysed jumps, after "get off the ground faster" had been the tip for 14 of them, including the best ones (now 9, none of them a good jump). The newer rules (arm backswing, jumping forwards instead of up, pause at the lowest point, training direction from the jumper profile) have only been run on those stored jumps.
@@ -150,11 +159,12 @@ Recorded jumps are saved automatically in `data/jumps/<date-time>_<number>/` and
 | [FastAPI](https://fastapi.tiangolo.com/), [Uvicorn](https://www.uvicorn.org/) | Web server | MIT / BSD |
 | [uPlot](https://github.com/leeoniya/uPlot) | Charts (vendored in `app/dashboard/static/vendor/uplot/`) | MIT |
 | [PyYAML](https://pyyaml.org/) | Reading `rules.yaml` | MIT |
+| [Bleak](https://github.com/hbldh/bleak) | Bluetooth Low Energy connection to the pressure insoles | MIT |
 | [FFmpeg](https://ffmpeg.org/) | Writing video clips | LGPL/GPL |
 | [pytest](https://pytest.org/), [uv](https://docs.astral.sh/uv/) | Tests, environment | MIT / Apache 2.0 |
 | [ElevenLabs](https://elevenlabs.io/) text-to-speech API | Speaking the height and the tip | commercial API |
 | [Claude API](https://platform.claude.com/) with the [Anthropic Python SDK](https://github.com/anthropics/anthropic-sdk-python) | Wording the rule-chosen tip for this jump (model `claude-opus-5-5` by default) | commercial API / MIT |
 | Manufacturer's wiring drawing of the 16-zone insole film (FS-INS-16Z) | Positions of the pressure zones in `app/ingest/insole_layout.yaml` (the drawing itself is not in the repository) | — |
-| [SMOLEs firmware](https://github.com/AlexYcode/smoles_firmware) (Alex) | Pressure insoles: data format and sensor layout (`app/ingest/insole_layout.yaml`); not connected yet | no licence file, used with the author's permission |
+| [SMOLEs firmware](https://github.com/AlexYcode/smoles_firmware) (Alex) | Pressure insoles: data format, Bluetooth commands and sensor layout (`app/ingest/insole_layout.yaml`); the receiver's frame and command handling follows its `tools/ble_benchmark.py` | no licence file, used with the author's permission |
 
 All application code in this repository was written during the event, with Claude Code.

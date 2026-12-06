@@ -87,6 +87,7 @@ function renderStatus(s) {
       : chip("warning", "Depth", "not available"));
   }
   chips.push(chip(s.person ? "good" : "warning", "Athlete", s.person ? "in picture" : "not in picture"));
+  if (insoleChip(s.insoles)) chips.push(insoleChip(s.insoles));
   if (s.processing) chips.push(chip("warning", "Analysing", "jump " + s.processing.slice(-3)));
   $("#chips").innerHTML = chips.join("");
 
@@ -104,6 +105,7 @@ function renderStatus(s) {
     : s.depth.error ? "could not be started: scale from the body instead" : "only with the OAK camera";
   $("#depth-state").title = (s.depth && s.depth.error) || "";
   renderVoice(s.voice);
+  renderInsoleStatus(s.insoles);
 }
 
 function renderVoice(v) {
@@ -440,9 +442,16 @@ async function loadJump(id) {
   if (seriesFile && detail.files[seriesFile]) {
     try { series = await api(`${detail.files[seriesFile]}?v=${Date.now()}`); } catch (e) { series = null; }
   }
+  let insSeries = null;
+  const insFile = detail.result && detail.result.insoles && detail.result.insoles.series_file;
+  if (insFile && detail.files[insFile]) {
+    await loadInsoleLayout();
+    try { insSeries = await api(`${detail.files[insFile]}?v=${Date.now()}`); } catch (e) { insSeries = null; }
+  }
   if (version !== state.version) return;
   state.detail = detail;
   state.series = series;
+  state.insSeries = insSeries;
   renderJump();
 }
 
@@ -499,6 +508,9 @@ function phasesHtml(r) {
   const feet = ["left", "right"].map((foot) => `<div class="lane"><span class="lane-name">${foot} foot</span>
     <div class="lane-track">${((ph.feet || {})[foot] || []).map(([a, b]) =>
       `<span class="contact" style="left:${x(a)};width:${w(a, b)};background:${FOOT_COLORS[foot]}"></span>`).join("")}</div></div>`).join("");
+  const soles = ph.soles ? ["left", "right"].filter((foot) => ph.soles[foot]).map((foot) => `<div class="lane sole-lane"><span class="lane-name">${foot} insole</span>
+    <div class="lane-track">${ph.soles[foot].map(([a, b]) =>
+      `<span class="contact" style="left:${x(a)};width:${w(a, b)};background:${FOOT_COLORS[foot]}"></span>`).join("")}</div></div>`).join("") : "";
   return `<div class="card phases">
     <div class="card-head"><h2>Phases of the jump</h2>
       <span class="muted small">coloured bars: foot on the ground · click to move the video there · ±${esc(ph.resolution_ms)} ms</span></div>
@@ -506,7 +518,7 @@ function phasesHtml(r) {
       <div class="lane"><span class="lane-name">phase</span><div class="lane-track segs">${ph.segments.map((s) =>
         `<span class="seg ${esc(s.key)}" style="left:${x(s.from)};width:${w(s.from, s.to)}" title="${esc(s.label)}: ${((s.to - s.from) * 1000).toFixed(0)} ms">
           <span>${esc(s.label)}</span></span>`).join("")}</div></div>
-      ${feet}
+      ${feet}${soles}
       <div class="lane axis"><span class="lane-name"></span><div class="lane-track">${ticks.join("")}</div></div>
       <div class="cursor" id="timeline-cursor" hidden></div>
     </div></div>`;
@@ -667,10 +679,12 @@ function renderJump() {
       }).join("")}</div>`);
     }
     parts.push(phasesHtml(r));
+    parts.push(insolesHtml(r));
   } else if (r.status) {
     parts.push(`<div class="card"><b>${r.status === "no_person" ? "No person found in this clip"
       : r.status === "no_jump" ? "No jump found in this clip" : "Analysis problem"}</b>
       <p class="muted" style="margin-top:4px">${esc(r.message || "")}</p></div>`);
+    parts.push(insolesHtml(r));
   }
 
   // Video + key frames
@@ -742,6 +756,9 @@ function renderJump() {
   }
   if (streams.length) setupPlayer();
   if ($("#charts")) buildCharts();
+  buildInsoleChart();
+  updateJumpSoles();
+  drawPushSoles();
 }
 
 function moveTimelineCursor() {
@@ -854,6 +871,7 @@ function setupPlayer() {
     state.videoT = video.currentTime + streamOffset(p.loaded);
     moveTimelineCursor();
     for (const chart of state.charts) { chart.plot.redraw(false); chart.readout(); }
+    updateJumpSoles();
   };
   video.ontimeupdate = onTime;
   video.onseeked = onTime;
@@ -934,6 +952,7 @@ function destroyCharts() {
   for (const chart of state.charts) chart.plot.destroy();
   state.charts = [];
   if (state.resizeObserver) { state.resizeObserver.disconnect(); state.resizeObserver = null; }
+  if (state.insObserver) { state.insObserver.disconnect(); state.insObserver = null; }
 }
 
 function nearestIndex(t, value) {
@@ -1041,6 +1060,286 @@ function buildCharts() {
   state.resizeObserver.observe(root);
 }
 
+/* ---------- pressure insoles ---------- */
+
+// Sequential colour ramp for pressure: dark (no load) to bright yellow (most load).
+const HEAT_STOPS = [[0, [48, 48, 56]], [0.2, [72, 30, 120]], [0.45, [178, 50, 120]], [0.7, [243, 112, 64]], [1, [252, 236, 150]]];
+const FOOT_NAMES = { left: "Left", right: "Right" };
+
+function heat(v) {
+  const x = Math.max(0, Math.min(1, v));
+  for (let i = 1; i < HEAT_STOPS.length; i++) {
+    const [b, cb] = HEAT_STOPS[i];
+    const [a, ca] = HEAT_STOPS[i - 1];
+    if (x <= b) {
+      const f = (x - a) / (b - a);
+      return `rgb(${ca.map((c, k) => Math.round(c + f * (cb[k] - c))).join(",")})`;
+    }
+  }
+  return "rgb(252,236,150)";
+}
+
+async function loadInsoleLayout() {
+  if (!state.insoleLayout) {
+    try { state.insoleLayout = await api("/api/insoles/layout"); } catch (e) { state.insoleLayout = null; }
+  }
+  return state.insoleLayout;
+}
+
+// One foot seen from above, toes up. `values` are 16 numbers (channels 0..15) or null; value / scale = 0..1.
+function footSvg(foot, values, scale, caption) {
+  const L = state.insoleLayout;
+  if (!L) return "";
+  const W = L.film.width_mm, H = L.film.length_mm;
+  const X = (a) => (foot === "left" ? a : 1 - a) * W;
+  const outline = L.outline.map(([a, b]) => `${X(a).toFixed(1)},${(b * H).toFixed(1)}`).join(" ");
+  const [pw, ph] = L.pad_mm;
+  const zones = Object.entries(L.zones).map(([k, z]) => {
+    const raw = values ? values[k] : null;
+    const fill = raw === null || raw === undefined ? "#2a2a2a" : heat(raw / scale);
+    return `<rect x="${(X(z.across) - pw / 2).toFixed(1)}" y="${(z.along * H - ph / 2).toFixed(1)}" width="${pw}" height="${ph}"
+      rx="4" fill="${fill}"><title>${esc(z.place)} (channel ${k}): ${raw === null || raw === undefined ? "–" : Math.round(raw)}</title></rect>`;
+  }).join("");
+  return `<figure class="sole"><svg viewBox="-3 -3 ${W + 6} ${H + 6}" role="img" aria-label="${foot} foot: pressure of the 16 zones">
+    <polygon class="sole-outline" points="${outline}"/>${zones}</svg>
+    <figcaption>${esc(caption || FOOT_NAMES[foot])}</figcaption></figure>`;
+}
+
+function solesPair(valuesByFoot, scale, captions) {
+  return ["left", "right"].map((foot) => footSvg(foot, valuesByFoot ? valuesByFoot[foot] || null : null, scale,
+    (captions || {})[foot])).join("");
+}
+
+function insoleWord(f) {
+  if (!f) return "–";
+  if (f.state === "connected") return f.rate_hz ? `${Math.round(f.rate_hz)}/s` : "starting";
+  return f.state === "connecting" ? "connecting" : f.state === "off" ? "off" : "searching";
+}
+
+function renderInsoleStatus(ins) {
+  const step = $("#step-insoles");
+  state.insoleStatus = ins || null;
+  if (!ins || !ins.enabled) { step.hidden = true; return; }
+  step.hidden = false;
+  const feet = ins.feet || {};
+  const on = ["left", "right"].filter((f) => (feet[f] || {}).state === "connected");
+  $("#insoles-state").innerHTML = `<span class="dot ${on.length === 2 ? "good" : on.length ? "warning" : ""}"></span>${
+    on.length === 2 ? "both connected" : on.length ? `only ${on[0]} connected` : "searching"}`;
+  const lines = ["left", "right"].map((foot) => {
+    const f = feet[foot] || {};
+    const lost = f.frames ? ` · ${f.missing} of ${f.frames + f.missing} pictures lost` : "";
+    const why = f.state !== "connected" && f.error ? ` (last problem: ${f.error})` : "";
+    return `<b>${FOOT_NAMES[foot]}</b>: ${esc(insoleWord(f))}${f.silent_s ? `, silent for ${f.silent_s} s` : ""}${esc(lost)}${esc(why)}`;
+  });
+  const help = !ins.available ? `Not usable: ${esc(ins.error || "")}`
+    : ins.error ? esc(ins.error)
+    : on.length < 2 ? "Move the insoles so they wake up; switch Bluetooth on and close other apps connected to them." : "";
+  $("#insoles-text").innerHTML = lines.join("<br>") + (help ? `<br>${help}` : "");
+  if (!on.length && !$("#live-soles").dataset.drawn) {
+    loadInsoleLayout().then(() => { $("#live-soles").innerHTML = solesPair(null, 1); $("#live-soles").dataset.drawn = "empty"; });
+  }
+}
+
+function insoleChip(ins) {
+  if (!ins || !ins.enabled) return "";
+  const feet = ins.feet || {};
+  const on = ["left", "right"].filter((f) => (feet[f] || {}).state === "connected").length;
+  return chip(on === 2 ? "good" : on ? "warning" : null, "Insoles",
+    `L ${insoleWord(feet.left)} · R ${insoleWord(feet.right)}`);
+}
+
+function renderLiveSoles(feet) {
+  if (!state.insoleLayout || $("#step-insoles").hidden) return;
+  const values = Object.values(feet || {}).flat();
+  const top = values.length ? Math.max(...values) : 0;
+  // The colour scale follows the largest value of the last seconds, so standing and pushing both show.
+  state.liveScale = Math.max(300, (state.liveScale || 300) * 0.985, top);
+  $("#live-soles").innerHTML = solesPair(feet, state.liveScale,
+    { left: `Left${feet.left ? ` · ${feet.left.reduce((a, b) => a + b, 0)}` : " · –"}`,
+      right: `Right${feet.right ? ` · ${feet.right.reduce((a, b) => a + b, 0)}` : " · –"}` });
+  $("#live-soles").dataset.drawn = "live";
+}
+
+const pct = (x) => (x === null || x === undefined ? null : Math.round(100 * x));
+
+function insolesHtml(r) {
+  const ins = r.insoles;
+  if (!ins) return "";
+  if (ins.error) {
+    return `<div class="card"><div class="card-head"><h2>Pressure insoles</h2></div>
+      <div class="muted">The insole data of this clip could not be analysed: ${esc(ins.error)}</div></div>`;
+  }
+  const fl = ins.flight;
+  const tiles = [];
+  const tile = (key, label, value, unit, note, explain, reason) => {
+    const id = `ins:${key}`;
+    const missing = value === null || value === undefined;
+    state.explains[id] = explainHtml(label, missing ? "" : `${value} ${unit}`, explain, missing ? reason : "");
+    tiles.push(`<div class="tile ${missing ? "missing" : ""}" tabindex="0" data-explain="${esc(id)}">
+      <div class="label">${esc(label)} <span class="help">?</span></div>
+      <div class="value">${missing ? "–" : esc(value)}<small>${missing ? "" : esc(unit)}</small></div>
+      <div class="note">${esc(missing ? "hover for why" : note)}</div></div>`);
+  };
+  const rates = Object.entries(ins.feet).map(([foot, f]) => `${foot} ${f.rate_hz ?? "–"}/s, ${f.lost} lost`).join(" · ");
+  const rawNote = "The values are raw counts of pressure-sensitive film: they rise with pressure but not in proportion to it "
+    + "and are not newton. Shares compare zones with each other, not forces.";
+  if (r.status === "reach") {
+    const st = ins.standing;
+    const lr = st && st.left_share !== undefined && st.left_share !== null ? `${pct(st.left_share)} / ${100 - pct(st.left_share)}` : null;
+    tile("stand_lr", "Standing: left / right", lr, "%", "share of the load while standing still",
+      { what: "How the load was shared between the feet while you stood still for the calibration.",
+        how: "Sum of all 16 zones of each foot over the still part of the clip.", caveat: rawNote },
+      "Both insoles are needed for this.");
+    for (const foot of ["left", "right"]) {
+      const f = st && st.feet && st.feet[foot];
+      tile(`stand_front_${foot}`, `${FOOT_NAMES[foot]}: front / heel`, f ? `${pct(f.front)} / ${pct(f.heel)}` : null, "%",
+        "toes and ball / heel, standing",
+        { what: "Share of the load on the toes and the ball of the foot, and on the heel (the midfoot is the rest).",
+          caveat: rawNote }, "No data from this insole.");
+    }
+  } else {
+    tile("flight", "Flight time", fl ? fl.flight_ms : null, "ms", "no load on either insole",
+      { what: "From the moment the last foot leaves the ground until the first foot touches down, measured by the pressure under the feet.",
+        how: fl ? `Takeoff ${fl.takeoff >= 0 ? "+" : ""}${(1000 * fl.takeoff).toFixed(0)} ms, landing ${(1000 * fl.landing).toFixed(0)} ms (video takeoff = 0). `
+          + `A foot counts as down above 8 % of the way from its unloaded to its loaded level in this clip; the moment is interpolated between two pressure pictures.` : "",
+        caveat: fl ? `The pictures around the edges are at most ${fl.uncertainty_ms} ms apart. ${rates}.` : "",
+        span: fl ? [fl.takeoff, fl.landing] : null },
+      "No flight was found in the insole data: both feet were never unloaded for 0.12–1.3 s between two contacts.");
+    tile("contact", "Ground contact", fl ? fl.contact_ms : null, "ms", "first foot down to takeoff",
+      { what: "How long the feet that pushed off were on the ground before takeoff, from the pressure under the feet.",
+        how: fl && fl.contact_ms !== null ? `${fl.pushing.join(" and ")} foot pushed off.` : "" },
+      fl ? "The feet were loaded from the start of the clip (jump from standing): there is no contact to time." : "No flight found.");
+    const lr = fl && fl.left_share !== null && fl.left_share !== undefined ? `${pct(fl.left_share)} / ${100 - pct(fl.left_share)}` : null;
+    tile("lr", "Push left / right", lr, "%", "last 0.25 s before takeoff",
+      { what: "How the push was shared between the feet in the last quarter second on the ground.",
+        how: "Sum of all 16 zones of each foot over that time.", caveat: rawNote },
+      fl ? "Only one foot pushed off (one-foot takeoff), or one insole is missing." : "No flight found.");
+    const fronts = fl && fl.push ? Object.values(fl.push).filter(Boolean).map((x) => x.front) : [];
+    tile("front", "Push on the forefoot", fronts.length ? pct(fronts.reduce((a, b) => a + b, 0) / fronts.length) : null, "%",
+      "toes and ball, last 0.25 s",
+      { what: "Share of the load on the toes and the ball of the foot in the last quarter second before takeoff. A jump "
+          + "that ends on the toes shows a high value; a push that stays on the heels a low one.",
+        how: fl && fl.push ? Object.entries(fl.push).filter(([, x]) => x).map(([foot, x]) =>
+          `${foot}: front ${pct(x.front)} %, midfoot ${pct(x.mid)} %, heel ${pct(x.heel)} %`).join(" · ") : "",
+        caveat: rawNote }, "No flight found.");
+    const diff = fl ? fl.video_takeoff_diff_ms : null;
+    tile("sync", "Takeoff: insoles vs video", diff === null || diff === undefined ? null : Math.abs(diff), "ms",
+      diff === null || diff === undefined ? "" : diff > 0 ? "insoles earlier than the video" : diff < 0 ? "insoles later than the video" : "same moment",
+      { what: "Insoles and video find the takeoff independently. Their difference checks both: the clock sync between "
+          + "insoles and camera, and the video's estimate of when the feet leave the ground.",
+        how: `Insole and camera clocks are put onto the laptop's clock (${ins.sync || "unknown"}).`,
+        caveat: "A few tens of milliseconds are expected: one video picture is 33 ms, and the video sees the toes leave the "
+          + "floor line while the insoles see the load fall below 8 %." },
+      "Needs a takeoff in both the video and the insoles.");
+    const landing = fl ? Object.values(fl.per_foot).map((x) => x.landing_shares).filter(Boolean) : [];
+    const lf = landing.length ? landing.reduce((a, x) => a + x.front, 0) / landing.length : null;
+    const lh = landing.length ? landing.reduce((a, x) => a + x.heel, 0) / landing.length : null;
+    tile("landing", "Landing on", lf === null ? null : lf > 0.6 ? "forefoot" : lh > 0.5 ? "heel" : "whole foot", "",
+      lf === null ? "" : `first 60 ms: front ${pct(lf)} %, heel ${pct(lh)} %`,
+      { what: "Which part of the foot carried the load in the first 60 ms after touching down.", caveat: rawNote },
+      "No landing found.");
+  }
+  const missing = (ins.missing_feet || []).length ? ` · no data from the ${ins.missing_feet.join(" and ")} insole` : "";
+  return `<div class="card insoles"><div class="card-head"><h2>Pressure insoles</h2>
+      <span class="muted small">${esc(rates)}${esc(missing)} · clocks: ${esc(ins.sync || "–")}</span></div>
+    <div class="tiles">${tiles.join("")}</div>
+    <div class="ins-body">
+      <div class="ins-feet"><div class="soles" id="ins-now"></div><div class="muted small" id="ins-now-text"></div></div>
+      ${fl ? `<div class="ins-feet"><div class="soles" id="ins-push"></div><div class="muted small">Push: average of the last 0.25 s before each foot left the ground</div></div>` : ""}
+      <div class="ins-chart"><div class="chart-head"><h3>Load under each foot</h3><div class="legend" id="ins-legend"></div></div>
+        <div class="chart-body" id="ins-chart"></div>
+        <div class="chart-foot">${esc((state.insSeries || {}).note || "")} The shaded band is the flight seen by the insoles.</div></div>
+    </div></div>`;
+}
+
+// Zones of one foot at a time (seconds relative to takeoff): the nearest pressure picture.
+function zonesAt(foot, t) {
+  const f = state.insSeries && state.insSeries.feet[foot];
+  if (!f || !f.t.length || t < f.t[0] - 0.1 || t > f.t[f.t.length - 1] + 0.1) return null;
+  return f.zones[nearestIndex(f.t, t)];
+}
+
+function updateJumpSoles() {
+  const box = $("#ins-now");
+  if (!box || !state.insSeries || !state.insoleLayout) return;
+  const t = state.videoT ?? 0;
+  box.innerHTML = solesPair({ left: zonesAt("left", t), right: zonesAt("right", t) }, 100);
+  $("#ins-now-text").textContent = `At the video position: ${t >= 0 ? "+" : ""}${t.toFixed(2)} s (0 = takeoff)`;
+}
+
+function drawPushSoles() {
+  const box = $("#ins-push");
+  const fl = state.detail && state.detail.result && state.detail.result.insoles && state.detail.result.insoles.flight;
+  if (!box || !fl || !state.insSeries) return;
+  const avg = {};
+  for (const foot of ["left", "right"]) {
+    const f = state.insSeries.feet[foot], x = fl.per_foot[foot];
+    if (!f || !x) continue;
+    const rows = f.t.map((t, i) => [t, f.zones[i]]).filter(([t]) => t >= x.takeoff - 0.25 && t <= x.takeoff);
+    if (!rows.length) continue;
+    avg[foot] = rows[0][1].map((_, k) => rows.reduce((a, [, z]) => a + z[k], 0) / rows.length);
+  }
+  const top = Math.max(1, ...Object.values(avg).flat());
+  box.innerHTML = solesPair(avg, top);
+}
+
+function buildInsoleChart() {
+  const body = $("#ins-chart");
+  const s = state.insSeries;
+  if (!body || !s) return;
+  const feet = ["left", "right"].filter((f) => s.feet[f]);
+  // Both feet on one time axis: each foot has its own picture times, the other foot's value is a gap there.
+  const times = [...new Set(feet.flatMap((f) => s.feet[f].t))].sort((a, b) => a - b);
+  const columns = feet.map((foot) => {
+    const at = new Map(s.feet[foot].t.map((t, i) => [t, s.feet[foot].load[i]]));
+    return times.map((t) => (at.has(t) ? at.get(t) : null));
+  });
+  const fl = state.detail.result.insoles.flight;
+  const video = state.series && state.series.t && state.series.t.length ? state.series.t : null;
+  const axis = { stroke: INK.secondary, grid: { stroke: INK.grid, width: 1 }, ticks: { stroke: INK.axis, width: 1 },
+                 font: "11px system-ui, sans-serif" };
+  const draw = (u) => {
+    const ctx = u.ctx;
+    const { left, top, width, height } = u.bbox;
+    const x = (v) => u.valToPos(v, "x", true);
+    ctx.save();
+    if (fl) {
+      const a = Math.max(left, x(fl.takeoff)), b = Math.min(left + width, x(fl.landing));
+      if (b > a) { ctx.fillStyle = "rgba(255,255,255,0.06)"; ctx.fillRect(a, top, b - a, height); }
+    }
+    if (state.videoT !== null && state.videoT !== undefined) {
+      const px = x(state.videoT);
+      if (px >= left && px <= left + width) {
+        ctx.strokeStyle = INK.text; ctx.lineWidth = Math.max(1, devicePixelRatio);
+        ctx.beginPath(); ctx.moveTo(px, top); ctx.lineTo(px, top + height); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  };
+  const legend = $("#ins-legend");
+  const plot = new uPlot({
+    width: Math.max(200, body.clientWidth), height: 170, legend: { show: false },
+    cursor: { sync: { key: "jump" }, y: false },
+    scales: { x: { time: false, range: video ? [video[0], video[video.length - 1]] : undefined }, y: { range: [0, 105] } },
+    axes: [{ ...axis, values: (u, vals) => vals.map((v) => v.toFixed(1) + " s") },
+           { ...axis, size: 56, values: (u, vals) => vals.map((v) => `${Math.round(v)} %`) }],
+    series: [{}, ...feet.map((foot) => ({ label: FOOT_NAMES[foot], stroke: FOOT_COLORS[foot], width: 2, spanGaps: true,
+      points: { show: s.feet[foot].t.length < 120, size: 4 } }))],
+    hooks: { draw: [draw], setCursor: [() => readout()] },
+  }, [times, ...columns], body);
+  const readout = () => {
+    const idx = plot.cursor.idx;
+    legend.innerHTML = feet.map((foot, i) => `<span class="key"><span class="swatch" style="background:${FOOT_COLORS[foot]}"></span>${FOOT_NAMES[foot]}
+      <b>${idx === null || idx === undefined || columns[i][idx] === null ? "–" : columns[i][idx].toFixed(0) + " %"}</b></span>`).join("");
+  };
+  plot.over.addEventListener("click", () => { if (plot.cursor.left >= 0) seekTo(plot.posToVal(plot.cursor.left, "x")); });
+  plot.over.style.cursor = "pointer";
+  state.charts.push({ plot, readout, body });
+  readout();
+  state.insObserver = new ResizeObserver(() => plot.setSize({ width: Math.max(200, body.clientWidth), height: 170 }));
+  state.insObserver.observe(body);
+}
+
 /* ---------- events from the server ---------- */
 
 function onMessage(msg) {
@@ -1048,6 +1347,7 @@ function onMessage(msg) {
   else if (msg.type === "countdown") showCountdown(msg);
   else if (msg.type === "athletes") refreshAthletes();
   else if (msg.type === "voice") renderVoice(msg);
+  else if (msg.type === "insoles") renderLiveSoles(msg.feet);
   else if (msg.type === "jump_saved") {
     state.progress[msg.id] = { stage: "saved", fraction: 0 };
     refreshJumps(msg.id);
@@ -1084,6 +1384,7 @@ function connect() {
   };
   ws.onopen = async () => {
     setOffline(false);
+    loadInsoleLayout();
     // The live picture stops when the server restarts; reconnect it too.
     $("#live-img").src = `/live.mjpg?t=${Date.now()}`;
     await refreshAthletes();

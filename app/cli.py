@@ -1,6 +1,7 @@
 """Command line tools.
 
     python -m app.cli check                      camera check: model, USB speed, real frame rates, depth pictures
+    python -m app.cli insoles --save             find the pressure insoles, show their values live, keep them
     python -m app.cli voice                      fetch the coach's fixed sentences, so they work without internet
     python -m app.cli redo                       go through every stored recording again with the current analysis
     python -m app.cli record --seconds 6         record a clip into data/jumps/
@@ -241,9 +242,65 @@ def cmd_redo(args) -> int:
     return 0
 
 
+def cmd_insoles(args) -> int:
+    """Find both insoles, connect, and print what they measure twice per second."""
+    from app.ingest.insoles import FEET, InsoleReceiver, write_insoles_csv
+
+    settings = load_settings().insoles
+    receiver = InsoleReceiver(rate_hz=args.rate or settings.rate_hz, settle_us=settings.settle_us,
+                              post_read_us=settings.post_read_us, buffer_seconds=max(30.0, args.seconds + 5),
+                              chunk_rate_hz=args.rate or settings.chunk_rate_hz)
+    receiver.start()
+    if not receiver.available:
+        print(f"Insoles cannot be used: {receiver.error}")
+        return 1
+    print("Looking for SMOLEsDevice-Left and SMOLEsDevice-Right. Move both insoles so they wake up.")
+    print("Each line: foot, state, pressure pictures per second, then the 16 raw values (channels 0..15) and their sum.")
+    print("Press a zone and its number must change. Big toe = channel 6. Stop with Ctrl+C.\n")
+    t_start = time.perf_counter()
+    t_end = t_start + args.seconds if args.seconds > 0 else float("inf")
+    try:
+        while time.perf_counter() < t_end:
+            time.sleep(0.5)
+            status = receiver.status()
+            latest = receiver.latest()
+            elapsed = time.perf_counter() - t_start
+            for foot in FEET:
+                st = status["feet"][foot]
+                rate = f"{st['rate_hz']:5.1f}/s" if st["rate_hz"] else "   -   "
+                values = latest.get(foot)
+                shown = " ".join(f"{v:4d}" for v in values) + f"  sum {sum(values):6d}" if values else ""
+                note = f"  ({st['error']})" if st["error"] and st["state"] != "connected" else ""
+                print(f"{elapsed:6.1f}s {foot:5s} {st['state']:10s} {rate} {shown}{note}")
+            if status["error"]:
+                print(f"        {status['error']}")
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if args.save:
+            now = time.perf_counter()
+            feet = receiver.window(now - 3600, now + 1)
+            if feet:
+                out = Path("data") / "sessions" / f"insoles_{datetime.now():%Y%m%d-%H%M%S}.csv"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                summary = write_insoles_csv(out, feet, lambda foot, device_s: device_s + feet[foot]["offset"] - t_start)
+                print(f"\nSaved to {out}: {summary}")
+        receiver.stop()
+    status = receiver.status()
+    print("\nSummary: " + ", ".join(f"{foot} {st['frames']} pictures, {st['missing']} lost, {st['damaged']} damaged"
+                                    for foot, st in status["feet"].items()))
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Jumping Coach tools")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("insoles", help="find the pressure insoles and show their values live")
+    p.add_argument("--seconds", type=float, default=0.0, help="stop after this many seconds (0 = until Ctrl+C)")
+    p.add_argument("--rate", type=int, help="pressure pictures per second (default from settings: 100, or 25 with older firmware)")
+    p.add_argument("--save", action="store_true", help="write everything received to data/sessions/ at the end")
+    p.set_defaults(func=cmd_insoles)
 
     p = sub.add_parser("check", help="camera check")
     p.add_argument("--seconds", type=float, default=6.0)

@@ -478,6 +478,47 @@ REF_TEXT = {"head": "the top of your head, found by the head model, which is you
                     "of the head was not found in this clip)"}
 
 
+def _insoles(folder: Path, t_ref: float | None, t_hint: float | None = None, stance=None) -> dict | None:
+    """The pressure insoles' part of the result; None without insole data. Never breaks the video result."""
+    if not (folder / "insoles.csv").exists():
+        return None
+    try:
+        from app.analysis.insoles import insole_result
+
+        return insole_result(folder, read_meta(folder), t_ref, t_hint, stance)
+    except Exception as exc:
+        import traceback
+
+        traceback.print_exc()
+        return {"error": f"{type(exc).__name__}: {exc}"}
+
+
+def _insole_height(ins: dict | None) -> dict | None:
+    """The flight-time height from the insoles, as one more way to look at the height."""
+    fl = (ins or {}).get("flight")
+    if not fl or fl.get("height_cm") is None:
+        return None
+    rates = " and ".join(f"{foot} {f['rate_hz']:.0f}" for foot, f in ins["feet"].items() if f.get("rate_hz"))
+    diff = fl.get("video_takeoff_diff_ms")
+    return {
+        "key": "insoles", "label": "Insoles: from flight time", "value": fl["height_cm"], "unit": "cm",
+        "text": "time without load on either insole, not measured as a distance",
+        "explain": {
+            "what": "The same flight-time estimate as above, but takeoff and landing come from the pressure under the "
+                    "feet instead of the picture: the flight is the time in which neither insole carries load.",
+            "how": f"No load from {1000 * fl['takeoff']:+.0f} ms to {1000 * fl['landing']:+.0f} ms (video takeoff = 0) → "
+                   f"{fl['flight_ms']:.0f} ms in the air → ½ × 9.81 × ({fl['flight_ms'] / 2000:.3f} s)² = {fl['height_cm']:.1f} cm. "
+                   f"Pressure pictures per second: {rates}. Takeoff and landing are interpolated between the two pictures "
+                   f"around them." + (f" The insoles' takeoff is {abs(diff):.0f} ms {'before' if diff > 0 else 'after'} "
+                                      "the video's." if diff is not None else ""),
+            "caveat": f"Each edge lies between two pressure pictures at most {fl.get('uncertainty_ms') or 0:.0f} ms apart; "
+                      "interpolating between them places it closer (on a made-up jump at 25 pictures per second: within "
+                      "3–7 ms). Left and right insole have separate clocks, put onto the laptop clock separately. Like "
+                      "every flight-time height it is too large when you land with bent knees or pulled-up legs.",
+            "span": [fl["takeoff"], fl["landing"]],
+        }}
+
+
 def _reach_result(folder: Path, result: dict, va: VideoAnalysis, poses: dict, display: str, keyframes: bool) -> dict:
     """Result of a calibration clip: the athlete standing with one hand stretched up, no jump."""
     stance = va.stance
@@ -541,6 +582,9 @@ def _reach_result(folder: Path, result: dict, va: VideoAnalysis, poses: dict, di
                           "upright_abs": [upright["t0"], upright["t1"]] if upright else None,
                           "px_per_m": va.px_per_m, "scale_source": va.scale_source}
     result["events"] = {"reach": 0.0}
+    ins = _insoles(folder, stance["t_best"], None, (stance["t0"], stance["t1"]))
+    if ins:
+        result["insoles"] = ins
     if keyframes and display in poses and poses[display].stream == va.stream:
         pose = poses[display]
         top = stance["tip_y"] if stance.get("tip_y") is not None else stance["hand_y"]
@@ -631,6 +675,9 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
         if meta.get("trigger") == "reach" and va.status != "no_person":
             result["message"] = ("No standing reach was found in this clip. Stand still for two seconds, flat on both "
                                  "feet, with one hand stretched up, and keep the whole body and the hand in the picture.")
+        ins = _insoles(folder, t_ref)      # same time axis as the video player
+        if ins:
+            result["insoles"] = ins
         (folder / "result.json").write_text(json.dumps(_clean(result), indent=2), encoding="utf-8")
         return result
 
@@ -690,6 +737,7 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
     camera_text = (f"the {STREAM_LABEL.get(measured_with, measured_with)} at {measured_fps:.0f} pictures per second")
     scale_text = SCALE_TEXT.get(va.scale_source, va.scale_source)
     rel = lambda x: None if x is None or not math.isfinite(x) else round(float(x - t_ref), 3)   # noqa: E731
+    insoles = _insoles(folder, t_ref, ev.t_takeoff)
 
     # ---- the jump height ----
     # Measured at the hand against the standing reach when possible. Otherwise measured at the
@@ -755,6 +803,8 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
                       "off: pulled-up legs or bent knees keep you in the air longer and make it too large.",
             "span": [0.0, round(T, 3)], "pictures": ["takeoff", "peak", "landing"],
         }})
+    if _insole_height(insoles):
+        heights.append(_insole_height(insoles))
     if reach and reach.get("touch_cm") is not None:
         heights.append({"key": "touch", "label": "Highest point touched", "value": _num(reach["touch_cm"]), "unit": "cm",
                         "text": "fingertips above the floor at the top of the jump",
@@ -898,6 +948,21 @@ def build_result(folder: Path, poses: dict[str, PoseSeries], settings, keyframes
         feet[foot] = [[rel(max(a, t0)), rel(min(b, t1))] for a, b in contact.intervals if b > t0 and a < t1]
     result["phases"] = {"t0": rel(t0), "t1": rel(t1), "segments": segments, "feet": feet,
                         "resolution_ms": _num(1000 * ph.time_resolution)}
+    if insoles and insoles.get("contacts"):
+        lo, hi = rel(t0), rel(t1)
+        result["phases"]["soles"] = {foot: [[max(a, lo), min(b, hi)] for a, b in spans if b > lo and a < hi]
+                                     for foot, spans in insoles["contacts"].items()}
+    if insoles:
+        result["insoles"] = insoles
+        fl = insoles.get("flight") or {}
+        for key, value in (("insole_flight_time_s", fl.get("flight_ms")), ("insole_contact_s", fl.get("contact_ms"))):
+            if value is not None:
+                v[key] = value / 1000.0
+        if fl.get("left_share") is not None:
+            v["push_left_share"] = fl["left_share"]
+        fronts = [x["front"] for x in (fl.get("push") or {}).values() if x]
+        if fronts:
+            v["push_front_share"] = float(np.mean(fronts))
 
     # ---- tiles: the same set for every jump; a number that does not exist says why ----
     frame_ms = 1000.0 / pose.fps

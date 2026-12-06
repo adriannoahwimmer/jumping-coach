@@ -68,11 +68,29 @@ class AthleteSettings:
 
 
 @dataclass
+class InsoleSettings:
+    # Pressure insoles (SMOLEs, brought hardware). The app looks for them in the background;
+    # without them everything works as before.
+    enabled: bool = True
+    # Pressure pictures per second and foot. 100 = one every 10 ms, the time resolution of
+    # takeoff and landing. settle_us is how long each of the 16 zones settles before it is read:
+    # 16 × 300 µs = 4.8 ms per picture, which leaves room for 100 per second.
+    rate_hz: int = 100
+    settle_us: int = 300
+    post_read_us: int = 0
+    # The firmware on the insoles on 06.12. is older than the repository copy: it sends every
+    # picture in ten pieces. Measured with the left insole on this laptop: 25 asked -> 24 per
+    # second arrive, 50 asked -> 36-38 arrive (the rest is lost). Newer firmware sends whole pictures.
+    chunk_rate_hz: int = 25
+
+
+@dataclass
 class Settings:
     camera: CameraSettings = field(default_factory=CameraSettings)
     recording: RecordingSettings = field(default_factory=RecordingSettings)
     analysis: AnalysisSettings = field(default_factory=AnalysisSettings)
     athlete: AthleteSettings = field(default_factory=AthleteSettings)
+    insoles: InsoleSettings = field(default_factory=InsoleSettings)
 
 
 def _apply(obj, values: dict) -> None:
@@ -107,6 +125,7 @@ def load_settings(path: Path = SETTINGS_FILE) -> Settings:
         _apply(settings.recording, data.get("recording"))
         _apply(settings.analysis, data.get("analysis"))
         _apply(settings.athlete, data.get("athlete"))
+        _apply(settings.insoles, data.get("insoles"))
     # "Save last 15 s" needs the buffer; an older settings file may still hold 10 s.
     settings.recording.buffer_seconds = max(settings.recording.buffer_seconds, 16.0)
     return settings
