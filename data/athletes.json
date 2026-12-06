@@ -1,5 +1,5 @@
 {
-  "current": "miras",
+  "current": "aidu",
   "athletes": [
     {
       "id": "athlete-1",
@@ -18,11 +18,10 @@
         "tip_ratio": 1.4299,
         "ref_frac": 0.936,
         "ref_kind": "eyes",
-        "depth_bias": null,
         "standing_reach_cm": 226.0,
         "standing_touch_cm": 236.0,
         "jump_id": "20261205-214935_039",
-        "measured": "2026-12-06T01:42:01"
+        "measured": "2026-12-06T03:33:12"
       },
       "created": "2026-12-05T18:49:53",
       "name": "Miras",
@@ -47,11 +46,10 @@
         "tip_ratio": 1.4387,
         "ref_frac": 0.936,
         "ref_kind": "eyes",
-        "depth_bias": null,
         "standing_reach_cm": 228.2,
         "standing_touch_cm": 240.0,
         "jump_id": "20261205-224650_047",
-        "measured": "2026-12-06T01:42:04"
+        "measured": "2026-12-06T03:34:07"
       },
       "created": "2026-12-05T18:59:44",
       "name": "Aidu",
@@ -76,11 +74,10 @@
         "tip_ratio": 1.3441,
         "ref_frac": 0.936,
         "ref_kind": "eyes",
-        "depth_bias": null,
         "standing_reach_cm": 247.7,
         "standing_touch_cm": 257.0,
         "jump_id": "20261206-003527_004",
-        "measured": "2026-12-06T01:42:18"
+        "measured": "2026-12-06T03:39:01"
       },
       "created": "2026-12-05T22:49:26",
       "name": "Adrian",
@@ -97,11 +94,10 @@
         "tip_ratio": 1.3919,
         "ref_frac": 0.936,
         "ref_kind": "eyes",
-        "depth_bias": null,
         "standing_reach_cm": 232.2,
         "standing_touch_cm": 244.0,
         "jump_id": "20261205-231612_060",
-        "measured": "2026-12-06T01:42:09"
+        "measured": "2026-12-06T03:36:08"
       },
       "created": "2026-12-05T23:09:57",
       "name": "Simon",
@@ -118,11 +114,10 @@
         "tip_ratio": 1.4121,
         "ref_frac": 0.936,
         "ref_kind": "eyes",
-        "depth_bias": null,
         "standing_reach_cm": 234.2,
         "standing_touch_cm": 247.0,
         "jump_id": "20261205-232100_063",
-        "measured": "2026-12-06T01:42:11"
+        "measured": "2026-12-06T03:36:42"
       },
       "created": "2026-12-05T23:19:46",
       "name": "Ayan",
@@ -139,11 +134,10 @@
         "tip_ratio": 1.4193,
         "ref_frac": 0.936,
         "ref_kind": "eyes",
-        "depth_bias": null,
         "standing_reach_cm": 232.9,
         "standing_touch_cm": 243.0,
         "jump_id": "20261205-232746_069",
-        "measured": "2026-12-06T01:42:13"
+        "measured": "2026-12-06T03:37:21"
       },
       "created": "2026-12-05T23:24:50",
       "name": "Schaq",

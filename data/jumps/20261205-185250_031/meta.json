@@ -9,7 +9,7 @@
     "label": "Miras",
     "body_mass_kg": 85.0,
     "body_height_m": 1.81,
-    "reach_tape_cm": null,
+    "reach_tape_cm": 236.0,
     "reach": {
       "reach_ratio": 1.3694,
       "seg_ratio": 0.8914,
@@ -17,9 +17,8 @@
       "tip_ratio": 1.4299,
       "ref_frac": 0.936,
       "ref_kind": "eyes",
-      "depth_k": null,
-      "standing_reach_cm": 232.0,
-      "standing_touch_cm": 242.2,
+      "standing_reach_cm": 226.0,
+      "standing_touch_cm": 236.0,
       "jump_id": "20261205-214935_039"
     }
   },

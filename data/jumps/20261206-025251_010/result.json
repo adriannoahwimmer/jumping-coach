@@ -1,0 +1,311 @@
+{
+  "status": "ok",
+  "message": "",
+  "refining": false,
+  "athlete": {
+    "id": "aidu",
+    "label": "Aidu",
+    "body_height_m": 1.83,
+    "reach_tape_cm": 240.0
+  },
+  "streams": {
+    "analysis": "color",
+    "display": "color",
+    "offsets": {
+      "color": -4.983302447028748,
+      "mono": -4.983576447028753
+    },
+    "fps": {
+      "color": 30.0,
+      "mono": 30.0
+    },
+    "flight": "color"
+  },
+  "heights": [
+    {
+      "key": "reach",
+      "label": "At the hand",
+      "value": null,
+      "unit": "cm",
+      "text": "hand above your standing reach",
+      "reason": "No hand was raised above the head in this jump."
+    },
+    {
+      "key": "flight",
+      "label": "From flight time",
+      "value": 10.9,
+      "unit": "cm",
+      "text": "298 ms in the air",
+      "confidence": "high",
+      "careful": [],
+      "explain": {
+        "what": "Once the feet have left the ground only gravity acts, so the time in the air fixes how far the body went up: it rises for half of that time and falls for the other half, and a falling body covers \u00bd \u00d7 9.81 m/s\u00b2 \u00d7 time\u00b2. Jump mats work the same way.",
+        "how": "In the air for 298 ms, so falling for 149 ms: \u00bd \u00d7 9.81 \u00d7 0.149\u00b2 = 10.9 cm. A parabola is fitted to the lowest point of the feet during the flight; where it meets the floor line is takeoff and landing. Timed with the colour camera at 30 pictures per second.",
+        "caveat": "This is the rise after the feet leave the ground, so it leaves out the stretch onto the toes and the arm, and is smaller than the height at the hand. It is only right if you land as stretched as you took off: pulled-up legs or bent knees keep you in the air longer and make it too large.",
+        "span": [
+          0.0,
+          0.298
+        ],
+        "pictures": [
+          "takeoff",
+          "peak",
+          "landing"
+        ]
+      }
+    }
+  ],
+  "headline": {
+    "key": "flight",
+    "label": "Jump height",
+    "sub": "298 ms in the air",
+    "value": 10.9,
+    "unit": "cm",
+    "explain": {
+      "what": "Once the feet have left the ground only gravity acts, so the time in the air fixes how far the body went up: it rises for half of that time and falls for the other half, and a falling body covers \u00bd \u00d7 9.81 m/s\u00b2 \u00d7 time\u00b2. Jump mats work the same way.",
+      "how": "In the air for 298 ms, so falling for 149 ms: \u00bd \u00d7 9.81 \u00d7 0.149\u00b2 = 10.9 cm. A parabola is fitted to the lowest point of the feet during the flight; where it meets the floor line is takeoff and landing. Timed with the colour camera at 30 pictures per second.",
+      "caveat": "This is the rise after the feet leave the ground, so it leaves out the stretch onto the toes and the arm, and is smaller than the height at the hand. It is only right if you land as stretched as you took off: pulled-up legs or bent knees keep you in the air longer and make it too large.",
+      "span": [
+        0.0,
+        0.298
+      ],
+      "pictures": [
+        "takeoff",
+        "peak",
+        "landing"
+      ]
+    },
+    "measured": false
+  },
+  "quality": {
+    "confidence": "high",
+    "of": "the jump height from the flight time",
+    "reasons": [],
+    "flags": [
+      {
+        "key": "not_side_on",
+        "level": "info",
+        "text": "Filmed from the front or at an angle: heights and timing are measured as usual, but joint angles are not reliable. Film from the side for the angles.",
+        "about": [
+          "angles"
+        ],
+        "topic": "Joint angles",
+        "counts": false
+      },
+      {
+        "key": "fps",
+        "level": "info",
+        "text": "Flight time measured at 30 pictures per second: one picture of timing error is about 2.4 cm in the height from it.",
+        "about": [
+          "flight"
+        ],
+        "topic": "Flight time",
+        "counts": false
+      },
+      {
+        "key": "high_speed",
+        "level": "info",
+        "text": "The high-speed camera could not confirm the flight time (no flight found in the high-speed pictures).",
+        "about": [
+          "flight"
+        ],
+        "topic": "Flight time",
+        "counts": false
+      }
+    ]
+  },
+  "reach": {
+    "source": "profile",
+    "standing_reach_cm": 228.2,
+    "usable": false,
+    "point": "knuckles",
+    "touch_cm": 179.7
+  },
+  "cross_check": null,
+  "events": {
+    "start": -0.8327148855474178,
+    "lowest": -0.25074244702875603,
+    "takeoff": 0.0,
+    "peak": 0.14727065275910434,
+    "landing": 0.2982186904878432
+  },
+  "values": {
+    "flight_time_s": 0.2982186904878432,
+    "jump_height_cm": 10.90557924956433,
+    "fps": 29.952674773863556,
+    "body_height_est_m": 1.7112739676470636,
+    "hip_rise_flight_cm": 17.84411281792466,
+    "standing_reach_cm": 228.17265586988248,
+    "left_visibility": 0.9824782608695651,
+    "left_hip_lowest_deg": 163.5482981479411,
+    "left_hip_takeoff_deg": 172.5769097954086,
+    "left_hip_min_deg": 162.99434694686582,
+    "left_knee_lowest_deg": 168.53975603855196,
+    "left_knee_takeoff_deg": 174.97524058199616,
+    "left_knee_min_deg": 167.70317458641398,
+    "left_ankle_lowest_deg": 178.51122277486766,
+    "left_ankle_takeoff_deg": 176.28369501096475,
+    "left_ankle_min_deg": 175.7376816735057,
+    "left_arm_takeoff_deg": 36.68802975285665,
+    "left_arm_min_deg": 21.46192504598773,
+    "left_arm_max_deg": 40.0924957513328,
+    "left_arm_range_deg": 18.630570705345068,
+    "right_visibility": 0.9709048913043479,
+    "right_hip_lowest_deg": 159.58229143300005,
+    "right_hip_takeoff_deg": 164.29815181725866,
+    "right_hip_min_deg": 156.5486493841346,
+    "right_knee_lowest_deg": 158.34693537056697,
+    "right_knee_takeoff_deg": 172.38981676954955,
+    "right_knee_min_deg": 158.1431585372439,
+    "right_ankle_lowest_deg": 153.4862231540063,
+    "right_ankle_takeoff_deg": 165.43463629947496,
+    "right_ankle_min_deg": 150.79656066762337,
+    "right_arm_takeoff_deg": 38.59369646019663,
+    "right_arm_min_deg": 13.540243166502986,
+    "right_arm_max_deg": 39.32030630547834,
+    "right_arm_range_deg": 25.780063138975354,
+    "knee_landing_deg": 174.47338445480338,
+    "landing_knee_bend_deg": 0.5018561271927808,
+    "side_on_ratio": 0.7653097160933565,
+    "side_view": 0.0
+  },
+  "analysis": {
+    "t_takeoff_abs": 114.71746644702876,
+    "t_landing_abs": 115.0156851375166,
+    "side": "left",
+    "facing": "right",
+    "px_per_m": 171.5019137214555,
+    "scale_source": "profile",
+    "t_hand_peak_abs": 114.76662,
+    "stance_abs": null,
+    "upright_abs": null,
+    "fit_r2": 0.9598415853820743,
+    "fit_used": true,
+    "hip_confirmed": false,
+    "flight_time_cross_s": 0.31312265231100866
+  },
+  "view": {
+    "t0": -1.433,
+    "t1": 0.748
+  },
+  "joints": {
+    "sides": {
+      "left": {
+        "state": "seen from the front",
+        "visibility": 0.98
+      },
+      "right": {
+        "state": "seen from the front",
+        "visibility": 0.97
+      }
+    },
+    "note": "Angles are measured in the picture. 180\u00b0 is a straight joint. From the front, knee and hip bend are hardly visible: film from the side for these angles.",
+    "columns": [
+      "Deepest in the dip",
+      "At takeoff"
+    ],
+    "rows": [
+      {
+        "label": "Hip",
+        "key": "hip",
+        "left": [
+          "163\u00b0",
+          "173\u00b0"
+        ],
+        "right": [
+          "157\u00b0",
+          "164\u00b0"
+        ]
+      },
+      {
+        "label": "Knee",
+        "key": "knee",
+        "left": [
+          "168\u00b0",
+          "175\u00b0"
+        ],
+        "right": [
+          "158\u00b0",
+          "172\u00b0"
+        ]
+      },
+      {
+        "label": "Ankle",
+        "key": "ankle",
+        "left": [
+          "176\u00b0",
+          "176\u00b0"
+        ],
+        "right": [
+          "151\u00b0",
+          "165\u00b0"
+        ]
+      }
+    ],
+    "arm": {
+      "left": {
+        "backswing": "21\u00b0",
+        "takeoff": "37\u00b0",
+        "range": "19\u00b0"
+      },
+      "right": {
+        "backswing": "14\u00b0",
+        "takeoff": "39\u00b0",
+        "range": "26\u00b0"
+      }
+    },
+    "arm_note": "Upper arm against the trunk: 0\u00b0 hanging down, 90\u00b0 horizontal in front, 180\u00b0 overhead, negative = behind the body. The swing is measured from the rearmost point (backswing) to takeoff."
+  },
+  "series_file": "series.json",
+  "keyframes": [
+    {
+      "key": "start",
+      "name": "Start of the dip",
+      "file": "key_start.jpg",
+      "t": -0.833,
+      "lines": [
+        "Before the dip"
+      ]
+    },
+    {
+      "key": "lowest",
+      "name": "Lowest point",
+      "file": "key_lowest.jpg",
+      "t": -0.251,
+      "lines": [
+        "Knee L 169\u00b0 \u00b7 R 158\u00b0",
+        "Hip L 164\u00b0 \u00b7 R 160\u00b0",
+        "Ankle L 179\u00b0 \u00b7 R 153\u00b0"
+      ]
+    },
+    {
+      "key": "takeoff",
+      "name": "Takeoff",
+      "file": "key_takeoff.jpg",
+      "t": 0.0,
+      "lines": [
+        "Knee L 175\u00b0 \u00b7 R 172\u00b0",
+        "Hip L 173\u00b0 \u00b7 R 164\u00b0",
+        "Arms L 37\u00b0 \u00b7 R 39\u00b0"
+      ]
+    },
+    {
+      "key": "peak",
+      "name": "Peak",
+      "file": "key_peak.jpg",
+      "t": 0.147,
+      "lines": [
+        "10.9 cm from the flight time"
+      ]
+    },
+    {
+      "key": "landing",
+      "name": "Landing",
+      "file": "key_landing.jpg",
+      "t": 0.298,
+      "lines": [
+        "Knee 174\u00b0 (left)",
+        "298 ms after takeoff"
+      ]
+    }
+  ]
+}

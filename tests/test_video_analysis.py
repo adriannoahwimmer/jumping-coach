@@ -40,20 +40,18 @@ def test_events_and_scale():
     assert ev.t_start == pytest.approx(truth["t_start"], abs=0.08)
     assert va.scale_source == "gravity"
     assert va.px_per_m == pytest.approx(truth["px_per_m"], rel=0.03)
-    assert va.values["cm_depth_cm"] == pytest.approx(truth["cm_depth_cm"], abs=1.5)
 
 
 def test_joint_angles():
     pose, truth = make_jump(JumpSpec())
     va = analyse_pose(pose)
-    v = va.values
+    v = {k.removeprefix(f"{va.side}_"): x for k, x in va.values.items()}     # the camera side
     assert v["knee_min_deg"] == pytest.approx(truth["knee_min_deg"], abs=3)
     assert v["hip_lowest_deg"] == pytest.approx(truth["hip_min_deg"], abs=3)
     assert v["knee_takeoff_deg"] > 170
     assert v["hip_takeoff_deg"] > 170
     assert v["arm_takeoff_deg"] == pytest.approx(truth["arm_takeoff_deg"], abs=6)
     assert v["arm_range_deg"] == pytest.approx(truth["arm_range_deg"], abs=8)
-    assert v["time_to_takeoff_s"] == pytest.approx(0.75, abs=0.08)
 
 
 @pytest.mark.parametrize("facing,near", [(1, "right"), (-1, "left")])
@@ -62,22 +60,21 @@ def test_facing_either_way(facing, near):
     va = analyse_pose(pose)
     assert va.side == near
     assert va.facing == facing
-    assert va.values["arm_takeoff_deg"] == pytest.approx(truth["arm_takeoff_deg"], abs=6)
-    assert va.values["arm_min_deg"] < -20
+    assert va.values[f"{near}_arm_takeoff_deg"] == pytest.approx(truth["arm_takeoff_deg"], abs=6)
+    assert va.values[f"{near}_arm_min_deg"] < -20
 
 
 def test_weak_arm_swing_is_measured():
     pose, _ = make_jump(JumpSpec(arm_back=-5.0, arm_takeoff=40.0))
     va = analyse_pose(pose)
-    assert va.values["arm_range_deg"] < 60
-    assert va.values["arm_takeoff_deg"] < 60
+    assert va.values[f"{va.side}_arm_range_deg"] < 60
+    assert va.values[f"{va.side}_arm_takeoff_deg"] < 60
 
 
 def test_shallow_countermovement_is_measured():
     deep, _ = make_jump(JumpSpec(crouch=1.0))
     shallow, _ = make_jump(JumpSpec(crouch=0.4))
-    assert analyse_pose(shallow).values["knee_min_deg"] > analyse_pose(deep).values["knee_min_deg"] + 30
-    assert analyse_pose(shallow).values["cm_depth_cm"] < analyse_pose(deep).values["cm_depth_cm"] - 8
+    assert analyse_pose(shallow).values["right_knee_min_deg"] > analyse_pose(deep).values["right_knee_min_deg"] + 30
 
 
 def test_no_jump_and_no_person():
@@ -169,16 +166,14 @@ def test_high_speed_window_measures_the_flight():
     assert flight.flight_time == pytest.approx(0.47, abs=0.006)
 
 
-# ---- jump type and the heights measured in the picture ----
+# ---- where the jump starts, both body sides, and the height at the hand ----
 
 def test_standing_jump_is_recognised_as_standing():
     pose, _ = make_jump(JumpSpec(fps=30.0))
     va = analyse_pose(pose)
     assert va.phases.jump_type == "standing"
     assert va.phases.takeoff_feet == "both"
-    assert "ground_contact_s" not in va.values           # no plant: the feet never left the floor
-    assert va.values["is_standing"] == 1.0 and va.values["side_view"] == 1.0
-    assert va.values["time_to_takeoff_s"] == pytest.approx(0.75, abs=0.08)
+    assert va.values["side_view"] == 1.0
 
 
 def test_both_body_sides_are_reported():
@@ -203,7 +198,6 @@ def test_reach_height_from_a_standing_reach_in_the_clip(fps):
     assert va.values["reach_jump_cm"] > va.values["jump_height_cm"]
     # (The simulated figure gains its takeoff speed in an instant, which costs accuracy between two pictures.)
     assert va.values["hip_rise_flight_cm"] == pytest.approx(truth["jump_height_cm"], abs=1.5 if fps > 50 else 2.5)
-    assert va.values["hip_rise_cm"] > va.values["hip_rise_flight_cm"]
 
 
 def test_reach_height_from_the_profile_at_another_distance():

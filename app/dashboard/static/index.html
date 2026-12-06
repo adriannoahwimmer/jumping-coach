@@ -42,7 +42,6 @@
           <form class="athlete-form" id="athlete-form" hidden>
             <label>Name <input type="text" id="athlete-name" maxlength="40" required></label>
             <label>Height <input type="number" id="athlete-height" min="100" max="250" step="1" placeholder="cm" required> cm</label>
-            <label>Weight <input type="number" id="athlete-mass" min="20" max="250" step="0.5" placeholder="kg" required> kg</label>
             <label title="Optional. Stand flat at a wall, stretch one hand up, and measure the fingertips above the floor with a tape. With it every height is exact for this athlete; without it the body height is the ruler (about ±5 cm).">Standing reach by tape
               <input type="number" id="athlete-tape" min="120" max="330" step="0.5" placeholder="optional"> cm</label>
             <div class="controls">
@@ -61,7 +60,7 @@
           </div>
           <div class="step-text" id="calibration-text"></div>
           <div class="controls">
-            <button id="btn-reach" title="The voice leads through it: stand tall, then one hand up and hold (about 10 s)">Measure standing reach</button>
+            <button id="btn-reach" title="The picture above leads through it: stand tall with the arms down, then one hand up and hold (about 7 s)">Measure standing reach</button>
           </div>
         </div>
 
@@ -71,10 +70,10 @@
             <span class="step-state" id="jump-state"></span>
           </div>
           <div class="controls">
-            <button class="primary" id="btn-record" title="The voice counts three, two, one, jump; then 5 s are recorded">Record jump</button>
+            <button class="primary" id="btn-record" title="Counts down three, two, one; then 5 s are recorded">Record jump</button>
             <button id="btn-last" title="Save the last 8 seconds the camera has seen; the jump is found in the clip">Save last 8 s</button>
             <button id="btn-last-long" title="Save the last 15 seconds; the jump is found in the clip">Save last 15 s</button>
-            <button id="btn-upload" title="Analyse a video file, for example from a phone">Upload video</button>
+            <button id="btn-upload" title="Analyse a video file, for example from a phone: a jump, a standing reach, or both in one video">Upload video</button>
             <input type="file" id="upload-file" accept="video/*,.mp4,.mov,.m4v,.avi,.mkv,.webm" hidden>
           </div>
           <div class="step-text" id="jump-text"></div>
@@ -85,28 +84,8 @@
             </label>
             <button class="ghost" id="btn-rotate" title="Rotate the camera picture by 90°: upright gives more room above the head">Rotate 90°</button>
           </div>
-          <div class="controls minor">
-            <label class="switch" title="Say the jump height and the tip through the speaker after every new jump">
-              <input type="checkbox" id="voice-on"> <span>Speak the result</span>
-            </label>
-            <span class="muted small" id="voice-state"></span>
-          </div>
-          <div class="controls minor">
-            <label class="switch" title="Depth pictures of the OAK camera: the distance to the athlete gives the picture scale, also while running towards the camera. With depth on, the high-speed camera runs at 30 instead of 99 pictures per second (the camera cannot do both). The camera restarts when this is switched.">
-              <input type="checkbox" id="depth-on"> <span>Depth camera</span>
-            </label>
-            <span class="muted small" id="depth-state"></span>
-          </div>
         </div>
 
-        <div class="step" id="step-insoles" hidden>
-          <div class="step-head">
-            <span class="step-name">Pressure insoles</span>
-            <span class="step-state" id="insoles-state"></span>
-          </div>
-          <div class="soles live-soles" id="live-soles"></div>
-          <div class="step-text" id="insoles-text"></div>
-        </div>
       </section>
 
       <section class="card history">
@@ -121,7 +100,7 @@
     <section class="jump" id="jump">
       <div class="empty">
         <h1>No jump yet</h1>
-        <p>Keep your whole body in the picture, then press <b>Record jump</b>.</p>
+        <p>Keep your whole body in the picture, then press <b>Record jump</b>, or upload a video.</p>
       </div>
     </section>
   </main>

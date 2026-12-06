@@ -51,8 +51,6 @@ class AthleteChoice(BaseModel):
 class SettingsRequest(BaseModel):
     rotate: int | None = None
     auto_trigger: bool | None = None
-    voice: bool | None = None
-    depth: bool | None = None
     athlete_label: str | None = None
     body_mass_kg: float | None = None
     body_height_m: float | None = None
@@ -109,17 +107,6 @@ def create_app(engine: Engine) -> FastAPI:
     def status():
         return engine.status()
 
-    @app.get("/api/insoles/layout")
-    def insole_layout():
-        """Where the 16 pressure zones sit under the foot, for drawing the feet."""
-        from app.ingest.insoles import load_layout
-
-        layout = load_layout()
-        return {"film": layout["film"], "pad_mm": layout["pad_mm"], "outline": layout["outline"],
-                "regions": layout["regions"],
-                "zones": {int(k): {"across": z["across"], "along": z["along"], "place": z["place"]}
-                          for k, z in layout["zones"].items()}}
-
     @app.get("/api/jumps")
     def jumps():
         return store.list_jumps()
@@ -169,14 +156,6 @@ def create_app(engine: Engine) -> FastAPI:
         if store.jump_folder(jump_id) is None:
             raise HTTPException(404, "unknown jump")
         engine.reprocess(jump_id)
-        return {"ok": True}
-
-    @app.post("/api/jumps/{jump_id}/speak")
-    def speak(jump_id: str):
-        """Say the result of this jump again through the speaker."""
-        folder = store.jump_folder(jump_id)
-        if folder is None or not engine.speak_result(folder):
-            raise HTTPException(404, "no result to say for this jump")
         return {"ok": True}
 
     @app.post("/api/jumps/{jump_id}/athlete")
@@ -239,11 +218,11 @@ def create_app(engine: Engine) -> FastAPI:
     def record(request: RecordRequest):
         # The athlete comes first: without the body height nothing can be measured in centimetres.
         if not athletes.snapshot(settings=engine.settings).get("body_height_m"):
-            raise HTTPException(409, "Choose the athlete first: name, height and weight.")
+            raise HTTPException(409, "Choose the athlete first: name and body height.")
         if request.mode == "last":
             ok = engine.save_last(min(max(request.seconds, 1.0), engine.settings.recording.buffer_seconds - 0.5))
         elif request.mode == "reach":
-            ok = engine.record_countdown(3.0, 4.0, trigger="reach")
+            ok = engine.record_countdown(3.0, 3.0, trigger="reach")
         else:
             ok = engine.record_countdown(min(max(request.delay, 0.0), 10.0), min(max(request.seconds, 1.0), 8.0))
         if not ok:
@@ -267,10 +246,6 @@ def create_app(engine: Engine) -> FastAPI:
             a.body_height_m = request.body_height_m if 1.0 <= request.body_height_m <= 2.5 else None
         if request.auto_trigger is not None:
             engine.auto_trigger = request.auto_trigger
-        if request.voice is not None:
-            engine.speaker.enabled = request.voice
-        if request.depth is not None and request.depth != engine.settings.camera.use_depth:
-            engine.set_depth(request.depth)
         if request.rotate is not None and request.rotate % 90 == 0:
             engine.set_rotation(request.rotate)   # also saves
         else:

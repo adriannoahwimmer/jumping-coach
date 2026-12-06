@@ -1,0 +1,98 @@
+{
+  "created": "2026-12-06T02:53:01",
+  "source": "oak",
+  "device": "OAK-D-LITE",
+  "trigger": "button",
+  "rotate": 0,
+  "athlete": {
+    "id": "aidu",
+    "label": "Aidu",
+    "body_mass_kg": 79.0,
+    "body_height_m": 1.83,
+    "reach_tape_cm": 240.0,
+    "reach": {
+      "reach_ratio": 1.3678,
+      "seg_ratio": 0.9051,
+      "hip_ratio": 0.5584,
+      "tip_ratio": 1.4387,
+      "ref_frac": 0.936,
+      "ref_kind": "eyes",
+      "standing_reach_cm": 228.2,
+      "standing_touch_cm": 240.0,
+      "jump_id": "20261205-224650_047"
+    }
+  },
+  "streams": {
+    "color": {
+      "frames": 154,
+      "fps": 23.79,
+      "duration_s": 6.432,
+      "t_start": 109.734164,
+      "t_end": 116.166376,
+      "dropped": 40
+    },
+    "mono": {
+      "frames": 155,
+      "fps": 23.82,
+      "duration_s": 6.466,
+      "t_start": 109.73389,
+      "t_end": 116.199457,
+      "dropped": 40
+    }
+  },
+  "camera": {
+    "stream": "color",
+    "focal_px": 915.8145141601562,
+    "depth_frames": 43,
+    "depth_bias": 0.037,
+    "depth_fps": 6.6,
+    "depth_size": [
+      320,
+      180
+    ]
+  },
+  "insoles": {
+    "feet": {
+      "left": {
+        "frames": 38,
+        "missing": 75,
+        "rate_hz": 5.5,
+        "requested_hz": 25,
+        "transport": "chunks"
+      }
+    },
+    "sync": "camera clock sync",
+    "file": "insoles.csv",
+    "note": "Raw counts of the 16 pressure zones per foot (channels 0..15, see app/ingest/insole_layout.yaml)."
+  },
+  "coarse": {
+    "color": {
+      "role": "full",
+      "model": "live skeleton",
+      "frames": 35,
+      "found": 35
+    }
+  },
+  "pose": {
+    "color": {
+      "role": "full",
+      "model": "full",
+      "frames": 154,
+      "found": 154,
+      "ms_per_frame": 504.2
+    },
+    "mono": {
+      "role": "flight",
+      "model": "full",
+      "frames": 21,
+      "found": 13,
+      "ms_per_frame": 318.2,
+      "windows": [
+        [
+          114.517,
+          115.216
+        ]
+      ]
+    }
+  }
+}

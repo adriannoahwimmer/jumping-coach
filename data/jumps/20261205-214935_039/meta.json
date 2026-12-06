@@ -11,15 +11,15 @@
     "body_height_m": 1.81,
     "reach_tape_cm": 236.0,
     "reach": {
-      "reach_ratio": 1.3515,
-      "seg_ratio": 0.8717,
-      "hip_ratio": 0.5474,
-      "tip_ratio": 1.3825,
+      "reach_ratio": 1.3694,
+      "seg_ratio": 0.8914,
+      "hip_ratio": 0.5617,
+      "tip_ratio": 1.4299,
       "ref_frac": 0.936,
       "ref_kind": "eyes",
-      "standing_reach_cm": 230.7,
+      "standing_reach_cm": 226.0,
       "standing_touch_cm": 236.0,
-      "jump_id": "20261206-012842_007"
+      "jump_id": "20261205-214935_039"
     }
   },
   "streams": {

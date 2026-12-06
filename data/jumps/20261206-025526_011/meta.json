@@ -1,0 +1,104 @@
+{
+  "created": "2026-12-06T02:55:32",
+  "source": "oak",
+  "device": "OAK-D-LITE",
+  "trigger": "button",
+  "rotate": 0,
+  "athlete": {
+    "id": "aidu",
+    "label": "Aidu",
+    "body_mass_kg": 79.0,
+    "body_height_m": 1.83,
+    "reach_tape_cm": 240.0,
+    "reach": {
+      "reach_ratio": 1.3678,
+      "seg_ratio": 0.9051,
+      "hip_ratio": 0.5584,
+      "tip_ratio": 1.4387,
+      "ref_frac": 0.936,
+      "ref_kind": "eyes",
+      "standing_reach_cm": 228.2,
+      "standing_touch_cm": 240.0,
+      "jump_id": "20261205-224650_047"
+    }
+  },
+  "streams": {
+    "color": {
+      "frames": 169,
+      "fps": 30.01,
+      "duration_s": 5.599,
+      "t_start": 266.274186,
+      "t_end": 271.873235,
+      "dropped": 0
+    },
+    "mono": {
+      "frames": 170,
+      "fps": 30.01,
+      "duration_s": 5.632,
+      "t_start": 266.273939,
+      "t_end": 271.906315,
+      "dropped": 0
+    }
+  },
+  "camera": {
+    "stream": "color",
+    "focal_px": 915.8145141601562,
+    "depth_frames": 56,
+    "depth_bias": 0.037,
+    "depth_fps": 10.0,
+    "depth_size": [
+      320,
+      180
+    ]
+  },
+  "insoles": {
+    "feet": {
+      "left": {
+        "frames": 49,
+        "missing": 60,
+        "rate_hz": 8.3,
+        "requested_hz": 25,
+        "transport": "chunks"
+      }
+    },
+    "sync": "camera clock sync",
+    "file": "insoles.csv",
+    "note": "Raw counts of the 16 pressure zones per foot (channels 0..15, see app/ingest/insole_layout.yaml)."
+  },
+  "coarse": {
+    "color": {
+      "role": "full",
+      "model": "live skeleton",
+      "frames": 42,
+      "found": 42
+    }
+  },
+  "pose": {
+    "color": {
+      "role": "full",
+      "model": "full",
+      "frames": 85,
+      "found": 85,
+      "ms_per_frame": 208.3,
+      "windows": [
+        [
+          265.841,
+          269.074
+        ]
+      ]
+    },
+    "mono": {
+      "role": "flight",
+      "model": "full",
+      "frames": 21,
+      "found": 12,
+      "ms_per_frame": 224.0,
+      "windows": [
+        [
+          267.708,
+          268.435
+        ]
+      ]
+    }
+  }
+}

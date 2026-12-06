@@ -37,7 +37,6 @@ def _summary(folder: Path) -> dict:
     meta = _read_json(folder / "meta.json")
     result = _read_json(folder / "result.json")
     headline = result.get("headline") or {}
-    tip = result.get("tip") or {}
     date, clock = folder.name.split("_")[0].split("-")
     return {
         "id": folder.name,
@@ -47,15 +46,11 @@ def _summary(folder: Path) -> dict:
         "trigger": meta.get("trigger"),
         "status": result.get("status", "recorded" if meta else "unknown"),
         "headline": headline,
-        "tip_title": tip.get("title"),
         "confidence": (result.get("quality") or {}).get("confidence"),
         "athlete": {"id": (meta.get("athlete") or {}).get("id"), "label": (meta.get("athlete") or {}).get("label")},
-        "jump_type": (result.get("jump") or {}).get("type"),
-        "jump_label": (result.get("jump") or {}).get("label"),
         # A few numbers per jump, for the history of an athlete.
         "numbers": {key: _rounded((result.get("values") or {}).get(key))
-                    for key in ("jump_height_cm", "reach_jump_cm", "hip_rise_cm", "ground_contact_s", "rsi", "time_to_takeoff_s",
-                                "rsi_mod", "flight_time_s", "profile_index")},
+                    for key in ("jump_height_cm", "reach_jump_cm", "flight_time_s")},
     }
 
 
@@ -77,7 +72,6 @@ def get_jump(jump_id: str) -> dict | None:
         **_summary(folder),
         "meta": _read_json(folder / "meta.json"),
         "result": _read_json(folder / "result.json"),
-        "spoken": _read_json(folder / "spoken.json") or None,     # what the speaker said for the tip, if Claude worded it
         "files": files,
     }
 

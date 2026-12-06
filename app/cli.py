@@ -1,8 +1,6 @@
 """Command line tools.
 
-    python -m app.cli check                      camera check: model, USB speed, real frame rates, depth pictures
-    python -m app.cli insoles --save             find the pressure insoles, show their values live, keep them
-    python -m app.cli voice                      fetch the coach's fixed sentences, so they work without internet
+    python -m app.cli check                      camera check: model, USB speed, real frame rates
     python -m app.cli redo                       go through every stored recording again with the current analysis
     python -m app.cli record --seconds 6         record a clip into data/jumps/
     python -m app.cli pose <jump folder|video>   extract the skeleton, write preview + contact sheet
@@ -10,7 +8,6 @@
 from __future__ import annotations
 
 import argparse
-import shutil
 import sys
 import time
 from datetime import datetime
@@ -34,14 +31,12 @@ def cmd_check(args) -> int:
     print(f"camera: {source.device_name}   USB: {source.usb_speed}")
     times: dict[str, list[float]] = {name: [] for name in source.streams}
     last = {}
-    depth = []
     t_end = time.monotonic() + args.seconds
     try:
         while time.monotonic() < t_end:
             for frame in source.read():
                 times[frame.stream].append(frame.t)
                 last[frame.stream] = frame
-            depth.extend(source.read_depth())
     finally:
         source.stop()
     ok = True
@@ -62,34 +57,13 @@ def cmd_check(args) -> int:
         cv2.imwrite(str(out), image)
         print(f"   test picture: {out}")
         ok = ok and dropped <= max(2, len(ts) // 100)
-    # Depth pictures: how many arrive, how much of the picture has a distance, and what
-    # distance the middle of the picture shows (stand there and compare with a tape measure).
-    if not settings.camera.use_depth:
-        print("depth: switched off (camera.use_depth in settings.yaml, or the switch in the dashboard)")
-    elif not source.depth_on:
-        print(f"depth: could NOT be started ({source.depth_error}); the camera runs without it")
-    elif len(depth) < 5:
-        print("depth: started, but no depth pictures arrived")
-        ok = False
-    else:
-        span = depth[-1].t - depth[0].t
-        mm = depth[-1].mm
-        h, w = mm.shape
-        centre = mm[h // 2 - h // 10:h // 2 + h // 10, w // 2 - w // 10:w // 2 + w // 10]
-        known = centre[centre > 0]
-        print(f"depth: {w}x{h}  {(len(depth) - 1) / span:.1f} per second  {100 * (mm > 0).mean():.0f} % of the picture has a distance")
-        print("   middle of the picture: " + (f"{np.median(known) / 1000:.2f} m" if len(known) else "no distance")
-              + f"   focal length {source.depth_info.get('focal_px', float('nan')):.0f} px")
-        np.save(VIDEOS_DIR / "_camera_check_depth.npy", mm)
-        cv2.imwrite(str(VIDEOS_DIR / "_camera_check_depth.jpg"),
-                    cv2.applyColorMap(np.clip(mm / 8000.0 * 255, 0, 255).astype(np.uint8), cv2.COLORMAP_TURBO))
-        print(f"   test picture (near = blue, far = red, up to 8 m): {VIDEOS_DIR / '_camera_check_depth.jpg'}")
     print("camera OK" if ok else "camera has problems (see above)")
     return 0 if ok else 1
 
 
 def record_clip(source_spec: str, seconds: float, settings, warmup: float = 1.0) -> Path:
     """Capture `seconds` of video from a source and save it as a new jump folder."""
+    from app import athletes
     from app.pipeline import write_meta
 
     source = open_source(source_spec, settings)
@@ -120,7 +94,7 @@ def record_clip(source_spec: str, seconds: float, settings, warmup: float = 1.0)
         "source": source_spec,
         "trigger": "manual",
         "rotate": settings.camera.rotate,
-        "athlete": settings.athlete.label,
+        "athlete": athletes.snapshot(settings=settings),
         "streams": summary,
     })
     return folder
@@ -179,20 +153,6 @@ def cmd_pose(args) -> int:
     return 0 if poses else 1
 
 
-def cmd_voice(args) -> int:
-    """Fetch every fixed sentence of the coach once, so it is played from disk afterwards."""
-    import yaml
-
-    from app.coaching import voice
-
-    rules = yaml.safe_load((Path(__file__).parent / "coaching" / "rules.yaml").read_text(encoding="utf-8"))
-    tips = [tip["say"] for tip in (rules.get("tips") or {}).values() if isinstance(tip, dict) and tip.get("say")]
-    for text in list(voice.GUIDE.values()) + tips:
-        path, source, problem = voice.synthesize(text)
-        print(f"  {source:32s} {text[:60]}" + (f"   ({problem})" if problem else ""))
-    return 0
-
-
 def cmd_redo(args) -> int:
     """Every stored recording again, oldest first, with the current analysis and the athletes'
     current profiles (body height, tape-measured reach, latest calibration).
@@ -242,73 +202,14 @@ def cmd_redo(args) -> int:
     return 0
 
 
-def cmd_insoles(args) -> int:
-    """Find both insoles, connect, and print what they measure twice per second."""
-    from app.ingest.insoles import FEET, InsoleReceiver, write_insoles_csv
-
-    settings = load_settings().insoles
-    receiver = InsoleReceiver(rate_hz=args.rate or settings.rate_hz, settle_us=settings.settle_us,
-                              post_read_us=settings.post_read_us, buffer_seconds=max(30.0, args.seconds + 5),
-                              chunk_rate_hz=args.rate or settings.chunk_rate_hz)
-    receiver.start()
-    if not receiver.available:
-        print(f"Insoles cannot be used: {receiver.error}")
-        return 1
-    print("Looking for SMOLEsDevice-Left and SMOLEsDevice-Right. Move both insoles so they wake up.")
-    print("Each line: foot, state, pressure pictures per second, then the 16 raw values (channels 0..15) and their sum.")
-    print("Press a zone and its number must change. Big toe = channel 6. Stop with Ctrl+C.\n")
-    t_start = time.perf_counter()
-    t_end = t_start + args.seconds if args.seconds > 0 else float("inf")
-    try:
-        while time.perf_counter() < t_end:
-            time.sleep(0.5)
-            status = receiver.status()
-            latest = receiver.latest()
-            elapsed = time.perf_counter() - t_start
-            for foot in FEET:
-                st = status["feet"][foot]
-                rate = f"{st['rate_hz']:5.1f}/s" if st["rate_hz"] else "   -   "
-                values = latest.get(foot)
-                shown = " ".join(f"{v:4d}" for v in values) + f"  sum {sum(values):6d}" if values else ""
-                note = f"  ({st['error']})" if st["error"] and st["state"] != "connected" else ""
-                print(f"{elapsed:6.1f}s {foot:5s} {st['state']:10s} {rate} {shown}{note}")
-            if status["error"]:
-                print(f"        {status['error']}")
-    except KeyboardInterrupt:
-        pass
-    finally:
-        if args.save:
-            now = time.perf_counter()
-            feet = receiver.window(now - 3600, now + 1)
-            if feet:
-                out = Path("data") / "sessions" / f"insoles_{datetime.now():%Y%m%d-%H%M%S}.csv"
-                out.parent.mkdir(parents=True, exist_ok=True)
-                summary = write_insoles_csv(out, feet, lambda foot, device_s: device_s + feet[foot]["offset"] - t_start)
-                print(f"\nSaved to {out}: {summary}")
-        receiver.stop()
-    status = receiver.status()
-    print("\nSummary: " + ", ".join(f"{foot} {st['frames']} pictures, {st['missing']} lost, {st['damaged']} damaged"
-                                    for foot, st in status["feet"].items()))
-    return 0
-
-
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Jumping Coach tools")
     sub = parser.add_subparsers(dest="command", required=True)
-
-    p = sub.add_parser("insoles", help="find the pressure insoles and show their values live")
-    p.add_argument("--seconds", type=float, default=0.0, help="stop after this many seconds (0 = until Ctrl+C)")
-    p.add_argument("--rate", type=int, help="pressure pictures per second (default from settings: 100, or 25 with older firmware)")
-    p.add_argument("--save", action="store_true", help="write everything received to data/sessions/ at the end")
-    p.set_defaults(func=cmd_insoles)
 
     p = sub.add_parser("check", help="camera check")
     p.add_argument("--seconds", type=float, default=6.0)
     p.add_argument("--rotate", type=int, choices=[0, 90, 180, 270])
     p.set_defaults(func=cmd_check)
-
-    p = sub.add_parser("voice", help="fetch the coach's fixed sentences for offline use")
-    p.set_defaults(func=cmd_voice)
 
     p = sub.add_parser("redo", help="analyse every stored recording again")
     p.add_argument("--fast", action="store_true", help="numbers only: do not look at the videos again")

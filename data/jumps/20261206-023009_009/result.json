@@ -1,0 +1,340 @@
+{
+  "status": "ok",
+  "message": "",
+  "refining": false,
+  "athlete": {
+    "id": "aidu",
+    "label": "Aidu",
+    "body_height_m": 1.83,
+    "reach_tape_cm": 240.0
+  },
+  "streams": {
+    "analysis": "color",
+    "display": "color",
+    "offsets": {
+      "color": -1.2585546153737255,
+      "mono": -1.2588136153737253
+    },
+    "fps": {
+      "color": 30.0,
+      "mono": 30.0
+    },
+    "flight": "color"
+  },
+  "heights": [
+    {
+      "key": "reach",
+      "label": "At the fingertips",
+      "value": 14.6,
+      "unit": "cm",
+      "text": "fingertips above your standing reach",
+      "confidence": "high",
+      "careful": [],
+      "explain": {
+        "what": "How much higher your hand gets in the jump than when you stand flat and reach up. It is measured as a distance in the picture, like a mark on the wall or a Vertec.",
+        "how": "Fingertips at the top 255 cm above the floor, standing reach 240 cm (from the calibration in the profile) \u2192 14.6 cm. Pixels become centimetres through the standing measurement stored in the athlete's profile.",
+        "caveat": "About \u00b15 cm. Both heights are fingertip heights, found by the hand model in the calibration picture and at the top of the jump. Jump at the same distance from the camera as in the calibration, across the picture, and stretch the arm fully at the top.",
+        "span": [
+          0.241,
+          0.241
+        ],
+        "pictures": [
+          "peak"
+        ]
+      }
+    },
+    {
+      "key": "flight",
+      "label": "From flight time",
+      "value": 14.0,
+      "unit": "cm",
+      "text": "338 ms in the air",
+      "confidence": "high",
+      "careful": [],
+      "explain": {
+        "what": "Once the feet have left the ground only gravity acts, so the time in the air fixes how far the body went up: it rises for half of that time and falls for the other half, and a falling body covers \u00bd \u00d7 9.81 m/s\u00b2 \u00d7 time\u00b2. Jump mats work the same way.",
+        "how": "In the air for 338 ms, so falling for 169 ms: \u00bd \u00d7 9.81 \u00d7 0.169\u00b2 = 14.0 cm. A parabola is fitted to the lowest point of the feet during the flight; where it meets the floor line is takeoff and landing. Timed with the colour camera at 30 pictures per second.",
+        "caveat": "This is the rise after the feet leave the ground, so it leaves out the stretch onto the toes and the arm, and is smaller than the height at the hand. It is only right if you land as stretched as you took off: pulled-up legs or bent knees keep you in the air longer and make it too large.",
+        "span": [
+          0.0,
+          0.338
+        ],
+        "pictures": [
+          "takeoff",
+          "peak",
+          "landing"
+        ]
+      }
+    },
+    {
+      "key": "touch",
+      "label": "Highest point touched",
+      "value": 255,
+      "unit": "cm",
+      "text": "fingertips above the floor at the top of the jump",
+      "explain": {
+        "what": "The highest point your fingertips reached: what you could touch on a wall, a rim or a Vertec.",
+        "how": "Fingertips found by the hand model at the top of the jump.",
+        "pictures": [
+          "peak"
+        ]
+      }
+    }
+  ],
+  "headline": {
+    "key": "reach",
+    "label": "Jump height",
+    "sub": "fingertips above your standing reach",
+    "value": 14.6,
+    "unit": "cm",
+    "explain": {
+      "what": "How much higher your hand gets in the jump than when you stand flat and reach up. It is measured as a distance in the picture, like a mark on the wall or a Vertec.",
+      "how": "Fingertips at the top 255 cm above the floor, standing reach 240 cm (from the calibration in the profile) \u2192 14.6 cm. Pixels become centimetres through the standing measurement stored in the athlete's profile.",
+      "caveat": "About \u00b15 cm. Both heights are fingertip heights, found by the hand model in the calibration picture and at the top of the jump. Jump at the same distance from the camera as in the calibration, across the picture, and stretch the arm fully at the top.",
+      "span": [
+        0.241,
+        0.241
+      ],
+      "pictures": [
+        "peak"
+      ]
+    },
+    "measured": true
+  },
+  "quality": {
+    "confidence": "high",
+    "of": "the jump height at the hand",
+    "reasons": [],
+    "flags": [
+      {
+        "key": "not_side_on",
+        "level": "info",
+        "text": "Filmed from the front or at an angle: heights and timing are measured as usual, but joint angles are not reliable. Film from the side for the angles.",
+        "about": [
+          "angles"
+        ],
+        "topic": "Joint angles",
+        "counts": false
+      },
+      {
+        "key": "fps",
+        "level": "info",
+        "text": "Flight time measured at 30 pictures per second: one picture of timing error is about 2.8 cm in the height from it.",
+        "about": [
+          "flight"
+        ],
+        "topic": "Flight time",
+        "counts": false
+      },
+      {
+        "key": "high_speed",
+        "level": "info",
+        "text": "The high-speed camera could not confirm the flight time (no flight found in the high-speed pictures).",
+        "about": [
+          "flight"
+        ],
+        "topic": "Flight time",
+        "counts": false
+      }
+    ]
+  },
+  "reach": {
+    "source": "profile",
+    "standing_reach_cm": 240.0,
+    "usable": true,
+    "point": "fingertips",
+    "touch_cm": 254.6
+  },
+  "cross_check": null,
+  "events": {
+    "start": -1.0690045372509616,
+    "lowest": -0.35866261537373134,
+    "takeoff": 0.0,
+    "peak": 0.16912112862159745,
+    "landing": 0.33826263357748587
+  },
+  "values": {
+    "flight_time_s": 0.33826263357748587,
+    "jump_height_cm": 14.030949837319465,
+    "fps": 29.998950036746674,
+    "body_height_est_m": 1.6795434855048064,
+    "hip_rise_flight_cm": 14.863981712486707,
+    "standing_reach_cm": 240.0,
+    "jump_reach_cm": 254.62520675571017,
+    "reach_jump_cm": 14.625206755710174,
+    "touch_cm": 254.62520675571017,
+    "left_visibility": 0.9752384259259259,
+    "left_hip_lowest_deg": 166.08541072609515,
+    "left_hip_takeoff_deg": 170.6945027462283,
+    "left_hip_min_deg": 166.0284661416211,
+    "left_knee_lowest_deg": 169.1929236965182,
+    "left_knee_takeoff_deg": 175.6413601211644,
+    "left_knee_min_deg": 169.1929236965182,
+    "left_ankle_lowest_deg": 176.9529155573803,
+    "left_ankle_takeoff_deg": 172.05919189974662,
+    "left_ankle_min_deg": 165.93188795756893,
+    "left_arm_takeoff_deg": -74.20095066685619,
+    "left_arm_min_deg": -76.85681160659331,
+    "left_arm_max_deg": -32.85994408285847,
+    "left_arm_range_deg": 43.99686752373484,
+    "right_visibility": 0.9701550925925925,
+    "right_hip_lowest_deg": 166.0691198859655,
+    "right_hip_takeoff_deg": 171.01695230124204,
+    "right_hip_min_deg": 164.00378829612848,
+    "right_knee_lowest_deg": 161.3245632702724,
+    "right_knee_takeoff_deg": 172.727938886483,
+    "right_knee_min_deg": 156.72856741252005,
+    "right_ankle_lowest_deg": 148.74512594558567,
+    "right_ankle_takeoff_deg": 170.34955150650808,
+    "right_ankle_min_deg": 145.58120945137793,
+    "right_arm_takeoff_deg": 125.80146381543754,
+    "right_arm_min_deg": 26.30385693970761,
+    "right_arm_max_deg": 119.33884440581929,
+    "right_arm_range_deg": 93.03498746611167,
+    "knee_landing_deg": 178.08210378135837,
+    "landing_knee_bend_deg": -2.4407436601939594,
+    "side_on_ratio": 0.6980758175716595,
+    "side_view": 0.0
+  },
+  "analysis": {
+    "t_takeoff_abs": 85.36235161537373,
+    "t_landing_abs": 85.70061424895121,
+    "side": "left",
+    "facing": "left",
+    "px_per_m": 191.10917483039245,
+    "scale_source": "profile",
+    "t_hand_peak_abs": 85.603585,
+    "stance_abs": null,
+    "upright_abs": null,
+    "fit_r2": 0.9971445488934586,
+    "fit_used": true,
+    "hip_confirmed": false,
+    "flight_time_cross_s": 0.3569938255632934
+  },
+  "view": {
+    "t0": -1.259,
+    "t1": 0.788
+  },
+  "joints": {
+    "sides": {
+      "left": {
+        "state": "seen from the front",
+        "visibility": 0.98
+      },
+      "right": {
+        "state": "seen from the front",
+        "visibility": 0.97
+      }
+    },
+    "note": "Angles are measured in the picture. 180\u00b0 is a straight joint. From the front, knee and hip bend are hardly visible: film from the side for these angles.",
+    "columns": [
+      "Deepest in the dip",
+      "At takeoff"
+    ],
+    "rows": [
+      {
+        "label": "Hip",
+        "key": "hip",
+        "left": [
+          "166\u00b0",
+          "171\u00b0"
+        ],
+        "right": [
+          "164\u00b0",
+          "171\u00b0"
+        ]
+      },
+      {
+        "label": "Knee",
+        "key": "knee",
+        "left": [
+          "169\u00b0",
+          "176\u00b0"
+        ],
+        "right": [
+          "157\u00b0",
+          "173\u00b0"
+        ]
+      },
+      {
+        "label": "Ankle",
+        "key": "ankle",
+        "left": [
+          "166\u00b0",
+          "172\u00b0"
+        ],
+        "right": [
+          "146\u00b0",
+          "170\u00b0"
+        ]
+      }
+    ],
+    "arm": {
+      "left": {
+        "backswing": "-77\u00b0",
+        "takeoff": "-74\u00b0",
+        "range": "44\u00b0"
+      },
+      "right": {
+        "backswing": "26\u00b0",
+        "takeoff": "126\u00b0",
+        "range": "93\u00b0"
+      }
+    },
+    "arm_note": "Upper arm against the trunk: 0\u00b0 hanging down, 90\u00b0 horizontal in front, 180\u00b0 overhead, negative = behind the body. The swing is measured from the rearmost point (backswing) to takeoff."
+  },
+  "series_file": "series.json",
+  "keyframes": [
+    {
+      "key": "start",
+      "name": "Start of the dip",
+      "file": "key_start.jpg",
+      "t": -1.069,
+      "lines": [
+        "Before the dip"
+      ]
+    },
+    {
+      "key": "lowest",
+      "name": "Lowest point",
+      "file": "key_lowest.jpg",
+      "t": -0.359,
+      "lines": [
+        "Knee L 169\u00b0 \u00b7 R 161\u00b0",
+        "Hip L 166\u00b0 \u00b7 R 166\u00b0",
+        "Ankle L 177\u00b0 \u00b7 R 149\u00b0"
+      ]
+    },
+    {
+      "key": "takeoff",
+      "name": "Takeoff",
+      "file": "key_takeoff.jpg",
+      "t": 0.0,
+      "lines": [
+        "Knee L 176\u00b0 \u00b7 R 173\u00b0",
+        "Hip L 171\u00b0 \u00b7 R 171\u00b0",
+        "Arms L -74\u00b0 \u00b7 R 126\u00b0"
+      ]
+    },
+    {
+      "key": "peak",
+      "name": "Peak",
+      "file": "key_peak.jpg",
+      "t": 0.241,
+      "lines": [
+        "14.6 cm fingertips above your standing reach",
+        "14.0 cm from the flight time"
+      ]
+    },
+    {
+      "key": "landing",
+      "name": "Landing",
+      "file": "key_landing.jpg",
+      "t": 0.338,
+      "lines": [
+        "Knee 178\u00b0 (left)",
+        "338 ms after takeoff"
+      ]
+    }
+  ]
+}

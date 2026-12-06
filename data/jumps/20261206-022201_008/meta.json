@@ -1,0 +1,90 @@
+{
+  "created": "2026-12-06T02:22:08",
+  "source": "oak",
+  "device": "OAK-D-LITE",
+  "trigger": "button",
+  "rotate": 0,
+  "athlete": {
+    "id": "aidu",
+    "label": "Aidu",
+    "body_mass_kg": 79.0,
+    "body_height_m": 1.83,
+    "reach_tape_cm": 240.0,
+    "reach": {
+      "reach_ratio": 1.3678,
+      "seg_ratio": 0.9051,
+      "hip_ratio": 0.5584,
+      "tip_ratio": 1.4387,
+      "ref_frac": 0.936,
+      "ref_kind": "eyes",
+      "standing_reach_cm": 228.2,
+      "standing_touch_cm": 240.0,
+      "jump_id": "20261205-224650_047"
+    }
+  },
+  "streams": {
+    "color": {
+      "frames": 174,
+      "fps": 30.0,
+      "duration_s": 5.766,
+      "t_start": 62.93682,
+      "t_end": 68.702573,
+      "dropped": 0
+    },
+    "mono": {
+      "frames": 175,
+      "fps": 30.01,
+      "duration_s": 5.799,
+      "t_start": 62.93657,
+      "t_end": 68.735584,
+      "dropped": 0
+    }
+  },
+  "camera": {
+    "stream": "color",
+    "focal_px": 915.8145141601562,
+    "depth_frames": 58,
+    "depth_bias": 0.037,
+    "depth_fps": 10.0,
+    "depth_size": [
+      320,
+      180
+    ]
+  },
+  "coarse": {
+    "color": {
+      "role": "full",
+      "model": "live skeleton",
+      "frames": 42,
+      "found": 42
+    }
+  },
+  "pose": {
+    "color": {
+      "role": "full",
+      "model": "full",
+      "frames": 98,
+      "found": 98,
+      "ms_per_frame": 171.1,
+      "windows": [
+        [
+          63.703,
+          66.936
+        ]
+      ]
+    },
+    "mono": {
+      "role": "flight",
+      "model": "full",
+      "frames": 22,
+      "found": 21,
+      "ms_per_frame": 129.9,
+      "windows": [
+        [
+          65.574,
+          66.312
+        ]
+      ]
+    }
+  }
+}

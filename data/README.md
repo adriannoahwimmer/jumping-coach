@@ -4,13 +4,14 @@ Recorded jumps, so every feature can be tested without hardware.
 
 | Path | Content | In git |
 |---|---|---|
-| `jumps/<YYYYMMDD-HHMMSS>_<nnn>/imu.csv` | Raw IMU samples around one jump | yes |
-| `jumps/<...>/meta.json` | Athlete label, body mass, firmware version, notes | yes |
-| `jumps/<...>/pose.csv` | Skeleton landmarks per video frame | yes |
-| `jumps/<...>/result.json` | Metrics, quality flags, chosen tip | yes |
-| `jumps/<...>/video.mp4` | Original clip | no (local only) |
-| `videos/` | Drop zone for phone videos | no (local only) |
-| `sessions/` | Continuous stream logs | no (local only) |
+| `athletes.json` | Athlete profiles: name, body height, tape-measured standing reach, latest calibration | yes |
+| `jumps/<YYYYMMDD-HHMMSS>_<nnn>/meta.json` | Athlete at the time of the recording, camera streams, how the clip was made | yes |
+| `jumps/<...>/frames_<stream>.csv` | Time stamp of every picture | yes |
+| `jumps/<...>/pose_<stream>.csv` | Skeleton landmarks per picture | yes |
+| `jumps/<...>/detail_<stream>.json` | Top of the head and fingertips in the pictures that matter | yes |
+| `jumps/<...>/result.json`, `series.json` | The two jump heights, joint angles, curves, quality remarks | yes |
+| `jumps/<...>/video_<stream>.mp4`, `key_*.jpg` | Clip and key pictures | no (local only) |
+| `videos/` | Uploads while they are imported | no (local only) |
 
 Raw videos are not committed: they are large and show people. Add one deliberately only with the filmed person's consent.
 

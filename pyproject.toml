@@ -1,7 +1,7 @@
 [project]
 name = "jumping-coach"
 version = "0.1.0"
-description = "Camera + belt sensor that analyse a countermovement jump and coach the athlete by voice."
+description = "Camera that measures the jump height and the joint angles of a jump (minimal version)."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -12,8 +12,6 @@ dependencies = [
     "fastapi",
     "uvicorn[standard]",
     "pyyaml",
-    "anthropic>=2.17.0",
-    "bleak==3.1.0",
 ]
 
 [dependency-groups]

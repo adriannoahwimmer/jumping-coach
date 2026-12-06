@@ -29,7 +29,7 @@
     "note": "Your tape measurement is the ruler. The camera alone would have said 242 cm (+6 cm).",
     "explain": {
       "what": "How high your hand is when you stand flat on both feet and stretch one arm up. Every jump is compared with this: jump height = hand at the top of the jump minus this standing reach.",
-      "how": "The ruler is the standing reach you measured with a tape: the fingertips found in the picture are set to that height, and hips and knuckles are scaled with it.",
+      "how": "The ruler is the standing reach you measured with a tape: the fingertips found in the picture are set to that height.",
       "caveat": "Stand still, heels on the floor, arm fully stretched, as at the wall when you measured.",
       "pictures": [
         "reach"
@@ -40,14 +40,12 @@
     "standing_reach_cm": 236.0,
     "knuckles_cm": 226.0,
     "touch_cm": 236.0,
-    "hip_standing_cm": 92.7,
     "ruler": "tape",
     "camera_touch_cm": 242.2,
     "tape_cm": 236.0,
     "headroom_cm": 29,
     "hand": "right",
-    "held_s": 1.37,
-    "depth": null
+    "held_s": 1.37
   },
   "quality": {
     "confidence": "low",
@@ -89,7 +87,6 @@
       "tip_ratio": 1.4299,
       "ref_frac": 0.936,
       "ref_kind": "eyes",
-      "depth_bias": null,
       "standing_reach_cm": 226.0,
       "standing_touch_cm": 236.0
     }
@@ -115,7 +112,6 @@
       "t": 0.0,
       "lines": [
         "Fingertips 236 cm above the floor",
-        "Hips 93 cm above the floor",
         "Ruler: your tape measurement"
       ]
     }
