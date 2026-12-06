@@ -8,11 +8,11 @@ Built at the KA:IGNITE hardware hackathon (KIT nova, Karlsruhe, 04.–06.12.2026
 
 The **video track** runs end to end on the laptop: athlete → calibration (standing reach) → jump → skeleton → metrics → one rule-chosen tip → dashboard and voice. It has been run on about 40 real jumps of several people (their skeleton and result files are stored in `data/jumps/` and replayed by the tests). The pressure insoles and the belt sensor are not connected yet. The plan is in [docs/PLAN.md](docs/PLAN.md).
 
-Added in the night to Sunday: the coach's voice leads through calibration and jump; two extra models find the top of the head and the fingertips; the camera's depth pictures give the picture scale while an athlete runs towards the camera. **The depth part has not been run on the camera yet** (see "Real vs. faked").
+Added in the night to Sunday: the coach's voice leads through calibration and jump; two extra models find the top of the head and the fingertips; the camera's depth pictures give the picture scale while an athlete runs towards the camera. The depth pictures run on the camera, but **no jump has been measured with them yet** (see "Real vs. faked").
 
 ## What it does today
 
-1. A Luxonis OAK-D Lite films the athlete: colour at 30 pictures per second, a global-shutter camera at 99 pictures per second, and depth pictures (distance per pixel, from its two global-shutter cameras) about 16 times per second. A video file (for example from a phone) can be uploaded instead; it has no depth.
+1. A Luxonis OAK-D Lite films the athlete: colour at 30 pictures per second, a global-shutter camera, and depth pictures (distance per pixel, from its two global-shutter cameras), of which 10 per second are kept. The camera cannot do everything at once: with depth on, the global-shutter camera runs at 30 pictures per second; with depth off (switch in the dashboard) at 99. A video file (for example from a phone) can be uploaded instead; it has no depth.
 2. The laptop watches the live skeleton, notices a jump by itself and saves the clip. "Save last 8 s / 15 s" saves what the camera has just seen; the jump is found in the clip.
 3. The skeleton of the clip is extracted (MediaPipe Pose, on the laptop), only around the jump.
 4. It recognises the **jump type** (standing, approach with two-foot takeoff, approach with one-foot takeoff) from the ground contacts of each foot.
@@ -87,8 +87,8 @@ Recorded jumps are saved automatically in `data/jumps/<date-time>_<number>/` and
 - Camera capture from the OAK-D Lite, automatic jump detection, clip recording, video upload.
 - Skeleton extraction, jump type, all video metrics, the rule-based tip, the dashboard.
 
-**Built, tested only on simulated data, NOT yet run on the camera:**
-- Depth pictures from the OAK-D Lite and everything that uses them. The camera pipeline (second global-shutter camera, stereo depth laid over the colour picture) was written without access to the camera. If it does not start, the app falls back to running without depth and says so in the dashboard; `python -m app.cli check` reports whether depth pictures arrive and what distance they show. The maths behind it (scale from distance, floor line during the flight) is tested on a simulated athlete who comes towards the camera: the reach height is then within about 4 cm with depth and far off without.
+**Runs on the camera, but no jump measured with it yet:**
+- Depth pictures from the OAK-D Lite. On the camera (Sunday, about 1 a.m.): colour 30, global-shutter 30 and depth 10 pictures per second without dropped pictures, over a USB 2 connection; a clip was recorded and its depth pictures stored. About 63 % of the picture gets a distance; plain white boards and glass do not. With depth at the full 99 pictures per second the camera broke down (high-speed stream at 35 with gaps), which is why the rate is lowered while depth is on. **Not done yet:** comparing a measured distance with a tape, and recording a calibration and a jump of a person with depth. The maths that uses the distance (scale from distance, floor line during the flight) is tested on a simulated athlete who comes towards the camera: the reach height is then within about 4 cm with depth and far off without. If depth does not start, the app runs without it and says so in the dashboard; `python -m app.cli check` reports the depth pictures, and the dashboard shows the athlete's distance live next to "Depth".
 
 **Real, and checked against a tape measure (standing reach only):**
 - Five athletes measured their standing reach at a wall with a tape (fingertips). Against it, on their 15 calibration clips:
@@ -132,7 +132,7 @@ Recorded jumps are saved automatically in `data/jumps/<date-time>_<number>/` and
 - The depth camera measures by stereo vision without its own light: a few percent at 4 m, less on plain dark clothes. Hands and feet are taken to be as far away as the trunk.
 - Joint angles are measured in the picture plane and are only meaningful in a view from the side. The body side away from the camera is partly hidden; its angles are the model's estimate. Left and right can be swapped by the model in a side view.
 - Movement towards or away from the camera is only followed with the depth pictures. Approach speed and horizontal distance never see it. The system flags it.
-- The colour camera delivers 30 pictures per second; the 99-pictures-per-second camera is used only to time the flight.
+- The colour camera delivers 30 pictures per second; the 99-pictures-per-second camera is used only to time the flight, and only exists while depth is switched off.
 - The laptop has two CPU cores: the first result takes roughly 10–20 seconds (a voice-led calibration clip is analysed as a whole and took about 40 seconds in a test run), and the live skeleton pauses while a jump is analysed. The more accurate "heavy" skeleton model takes about three times as long; on three real jumps it placed the body the same at the top of the jump and mainly changed the takeoff timing, so it is not the default (`analysis.clip_model` in `settings.yaml`).
 - With several people in the picture the skeleton model follows one of them and can switch; keep the background clear.
 - A slow-motion phone video that is stored at playback speed has the wrong time base and gives no valid result; record at normal speed.
